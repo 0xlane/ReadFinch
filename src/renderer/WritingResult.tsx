@@ -18,9 +18,10 @@ export function WritingResult({
 }) {
   const [showAnalysis, setShowAnalysis] = useState(true);
   const [showDiff, setShowDiff] = useState(false);
-  const [hideFixes, setHideFixes] = useState(false);
+  const [studyMode, setStudyMode] = useState(false);
   const [showImproved, setShowImproved] = useState(true);
   const revision = revisionText(data.revision || data.improved);
+  const unchanged = !pending && !!revision && revision === source;
   const { copy, copied, copyError } = useCopyFeedback(revision);
   const revisedParts = useMemo(
     () =>
@@ -34,6 +35,8 @@ export function WritingResult({
   const ranges = locateAnnotations(source, data.annotations).sort(
     (a, b) => a.start - b.start,
   );
+  const canPractice = !unchanged || ranges.some((mark) => mark.tier !== "good");
+  const hideFixes = canPractice && studyMode;
   const waiting = (
     <div className="writing-pending" role="status" aria-label={t("正在生成")} />
   );
@@ -50,25 +53,27 @@ export function WritingResult({
           {summary && <span className="writing-summary">{summary}</span>}
         </p>
       )}
-      <div className="writing-switches">
-        <button
-          aria-pressed={hideFixes}
-          onClick={() => setHideFixes(!hideFixes)}
-        >
-          {hideFixes ? t("显示答案") : t("藏答案")}
-        </button>
-        <span className="grow" />
-        {(["error", "awkward", "good"] as const).map((tier, index) => {
-          const count = ranges.filter(
-            (item) => (item.tier || "awkward") === tier,
-          ).length;
-          return count ? (
-            <span className={tier} key={tier}>
-              {t(["错误", "欠妥", "亮点"][index])} {count}
-            </span>
-          ) : null;
-        })}
-      </div>
+      {canPractice && (
+        <div className="writing-switches">
+          <button
+            aria-pressed={hideFixes}
+            onClick={() => setStudyMode(!studyMode)}
+          >
+            {hideFixes ? t("显示答案") : t("藏答案")}
+          </button>
+          <span className="grow" />
+          {(["error", "awkward", "good"] as const).map((tier, index) => {
+            const count = ranges.filter(
+              (item) => (item.tier || "awkward") === tier,
+            ).length;
+            return count ? (
+              <span className={tier} key={tier}>
+                {t(["错误", "欠妥", "亮点"][index])} {count}
+              </span>
+            ) : null;
+          })}
+        </div>
+      )}
       {hideFixes && (
         <p className="microcopy">{t("先自己想想怎么改，再看答案。")}</p>
       )}
@@ -77,13 +82,19 @@ export function WritingResult({
           {revision ? (
             <section className="writing-revision">
               <header>
-                <button
-                  className="writing-show"
-                  aria-expanded={showImproved}
-                  onClick={() => setShowImproved(!showImproved)}
-                >
-                  {showImproved ? t("改后") : t("显示改后版本")}
-                </button>
+                {unchanged ? (
+                  <span className="writing-show">
+                    {t("改后版本与原文相同")}
+                  </span>
+                ) : (
+                  <button
+                    className="writing-show"
+                    aria-expanded={showImproved}
+                    onClick={() => setShowImproved(!showImproved)}
+                  >
+                    {showImproved ? t("改后") : t("显示改后版本")}
+                  </button>
+                )}
                 <button
                   aria-label={copied ? t("已复制") : t("复制结果")}
                   disabled={pending}
@@ -92,7 +103,7 @@ export function WritingResult({
                   {copied ? <Check size={14} /> : <Copy size={14} />}
                 </button>
               </header>
-              {showImproved && (
+              {showImproved && !unchanged && (
                 <p className="revision">
                   {revisedParts.map((part, index) =>
                     part.removed ? null : part.added ? (
@@ -135,7 +146,7 @@ export function WritingResult({
               </ol>
             </details>
           )}
-          {revision && (
+          {revision && !unchanged && (
             <details
               open={showDiff}
               onToggle={(e) => setShowDiff(e.currentTarget.open)}

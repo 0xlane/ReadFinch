@@ -252,6 +252,34 @@ try {
   console.log(
     "Empty fixes never turn a strength into a deletion, while actual removals remain clear",
   );
+  const unchanged = "Reading a little every day makes a difference.";
+  revision = unchanged;
+  annotations = [annotations[0]];
+  await select(6, unchanged);
+  await panel.getByText("改后版本与原文相同", { exact: true }).waitFor();
+  await button("重新生成").waitFor();
+  assert.equal(await replace.count(), 0);
+  assert.equal(await panel.locator(".revision").count(), 0);
+  assert.equal(await panel.getByText("查看修改对比").count(), 0);
+  assert.equal(await button("藏答案").count(), 0);
+  assert.match(await details.innerText(), /表达自然/);
+  assert.ok(await copy.isEnabled());
+  await panel.locator(".writing-revision button").click();
+  await panel
+    .locator(".writing-revision")
+    .getByRole("button", { name: "已复制" })
+    .waitFor();
+  assert.equal(await app.evaluate(() => globalThis.writes.at(-1)), unchanged);
+  // Even a one-character punctuation edit is a real revision.
+  annotations = [];
+  revision = unchanged;
+  await select(7, unchanged.slice(0, -1));
+  await replace.waitFor();
+  assert.equal(await panel.locator(".revision").innerText(), unchanged);
+  assert.equal(await panel.getByText("查看修改对比").count(), 1);
+  console.log(
+    "An unchanged revision stays copyable without a redundant diff or replacement",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   if (panel && !panel.isClosed()) {

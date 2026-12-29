@@ -1679,6 +1679,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     session.selection?.canReplace &&
                     phase === "done" &&
                     !!revision &&
+                    revision !== resultSource &&
                     resultSource === session.selection.text && (
                       <button
                         className="text-button"
