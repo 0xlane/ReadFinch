@@ -1,4 +1,5 @@
 import { franc, francAll } from "franc";
+import { z } from "zod";
 import type { Config, TextProfile } from "../shared/config";
 import { complete } from "./providers";
 
@@ -17,6 +18,28 @@ function languageTag(result: string): string {
   } catch {
     return "und";
   }
+}
+
+const detectionReply = z.union([
+  z.string(),
+  z.strictObject({ code: z.string(), reason: z.string().optional() }),
+]);
+
+// Some models wrap even a one-tag answer. Accept a complete value only,
+// never a tag extracted from an explanation or list of candidates.
+function modelLanguage(reply: string): string {
+  let value = reply
+    .trim()
+    .replace(/^```(?:(?:json|text|plaintext)[ \t]*\r?\n)?([\s\S]*?)```$/i, "$1")
+    .trim()
+    .replace(/^(['`])([a-z0-9_-]+)\1$/i, "$2");
+  if (value.startsWith("{") || value.startsWith('"')) {
+    const parsed = detectionReply.parse(JSON.parse(value));
+    value = typeof parsed === "string" ? parsed : parsed.code;
+  }
+  const tag = value.trim().replaceAll("_", "-");
+  if (/^(?:mul|zxx|und|mis)(?:-|$)/i.test(tag)) return "und";
+  return languageTag(tag);
 }
 
 function francLanguage(sample: string): string {
@@ -120,7 +143,7 @@ export async function detectLanguage(
           signal,
           () => {},
         );
-        const code = languageTag(reply);
+        const code = modelLanguage(reply);
         if (code !== "und") return code;
       } catch {
         signal.throwIfAborted();

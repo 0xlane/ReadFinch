@@ -93,3 +93,62 @@ test("inline examples use the surrounding language while standalone quotes keep 
   ])
     assert.equal(basicLanguage(sample), language, sample);
 });
+
+test("a single model tag can be quoted, fenced or returned in a code object", async () => {
+  const config = defaultConfig();
+  config.languageDetection = {
+    mode: "llm",
+    providerId: config.defaults.textProfileId,
+  };
+  let calls = 0;
+  const detect = (reply: string) =>
+    detectLanguage(
+      config,
+      "请帮我看一下这个词是什么意思。",
+      new AbortController().signal,
+      async () => ({}),
+      async (profile) => {
+        calls++;
+        assert.equal(profile.stream, false);
+        return reply;
+      },
+    );
+
+  const valid = [
+    ["en-US", "en-US"],
+    [" en_us ", "en-US"],
+    ["zh_Hant_TW", "zh-Hant-TW"],
+    ["'es_419'", "es-419"],
+    ["`en-GB`", "en-GB"],
+    ["```text\r\nfr\r\n```", "fr"],
+    ["```\nDE\n```", "de"],
+    ['"ja"', "ja"],
+    ['{"code":"eng"}', "en"],
+    ['```json\n{"reason":"A word","code":"ko"}\n```', "ko"],
+  ];
+  for (const [reply, expected] of valid)
+    assert.equal(await detect(reply), expected, reply);
+
+  const invalid = [
+    "und",
+    "zxx",
+    "mul",
+    "mul-US",
+    "unknown",
+    "xx-XX",
+    "Language: en",
+    "fr, de",
+    "`en` or `de`",
+    '```json\n{"code":"fr"}',
+    "```\nfr\n```\nEnglish",
+    '{"code":false}',
+    '{"code":"en","alternative":"fr"}',
+    '{"reason":"fr","code":"en or fr"}',
+    '{"code":"en","reason":["fr"]}',
+    '["de"]',
+    '[{"code":"fr"}]',
+    '{"code":"ja"',
+  ];
+  for (const reply of invalid) assert.equal(await detect(reply), "zh", reply);
+  assert.equal(calls, valid.length + invalid.length);
+});
