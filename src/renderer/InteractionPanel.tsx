@@ -724,14 +724,33 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     event.preventDefault();
     void copy(output, "shortcut");
   });
-  const editorShortcut = mac ? "Meta+Enter" : "Control+Enter";
-  const editorHint = editorAction
-    ? actionLabel(editorAction) + (mac ? " · ⌘ Enter" : " · Ctrl+Enter")
+  const editorShortcut = editorAction
+    ? mac
+      ? "Meta+Enter"
+      : "Control+Enter"
     : undefined;
+  const submitKey = mac ? "⌘ Enter" : "Ctrl+Enter";
+  const editorHint = editorAction
+    ? actionLabel(editorAction) + " · " + submitKey
+    : undefined;
+  const quickAction = session?.source === "empty" ? editorAction : undefined;
+  function sourcePlaceholder() {
+    if (image) return t("识别后的文字可在这里编辑…");
+    if (quickAction)
+      return quickAction.id === "translate" && quickAction.name === "翻译"
+        ? t("输入文字，Enter 翻译，Shift+Enter 换行…")
+        : t("Enter 执行「{0}」，Shift+Enter 换行…", actionLabel(quickAction));
+    if (testAction && editorAction?.id === testAction.id && choosing)
+      return t(
+        "输入文字，按 {0} 测试「{1}」…",
+        submitKey,
+        actionLabel(testAction),
+      );
+    return t("粘贴或输入要处理的文字…");
+  }
   function submitEditor(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     const quickInput =
-      event.currentTarget === sourceEditor.current &&
-      session?.source === "empty";
+      event.currentTarget === sourceEditor.current && quickAction;
     if (
       event.key !== "Enter" ||
       event.shiftKey ||
@@ -1239,16 +1258,16 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   ref={sourceEditor}
                   className="source-editor"
                   onPaste={imageInput.paste}
-                  aria-keyshortcuts={editorShortcut}
-                  title={editorHint}
-                  aria-label={t("原文")}
-                  placeholder={
-                    image
-                      ? t("识别后的文字可在这里编辑…")
-                      : session?.source === "empty"
-                        ? t("输入文字，Enter 翻译，Shift+Enter 换行…")
-                        : t("粘贴或输入要处理的文字…")
+                  aria-keyshortcuts={
+                    quickAction ? "Enter " + editorShortcut : editorShortcut
                   }
+                  title={
+                    quickAction
+                      ? actionLabel(quickAction) + " · Enter"
+                      : editorHint
+                  }
+                  aria-label={t("原文")}
+                  placeholder={sourcePlaceholder()}
                   rows={ocrInput ? 5 : 3}
                   readOnly={ocrBusy}
                   maxLength={100000}

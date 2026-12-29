@@ -1212,5 +1212,7 @@
   "语音合成模型只能用于在线朗读，请为文本功能选择其他提供商。": "Speech models are used for online reading. Select another provider for text features.",
   "输入翻译": "Input translation",
   "输入文字，Enter 翻译，Shift+Enter 换行…": "Type text, Enter to translate, Shift+Enter for a new line…",
+  "Enter 执行「{0}」，Shift+Enter 换行…": "Enter to run “{0}”, Shift+Enter for a new line…",
+  "输入文字，按 {0} 测试「{1}」…": "Type text and press {0} to test “{1}”…",
   "输入翻译可直接打开空白浮窗；选中文字后也可按指令快捷键处理。暂停自动划词时仍可使用。": "Open a blank input window, or use an action shortcut on selected text. Shortcuts still work while automatic selection is paused."
 }

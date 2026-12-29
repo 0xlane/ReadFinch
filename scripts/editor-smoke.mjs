@@ -123,12 +123,28 @@ try {
       "Active command",
     );
   };
+  const modifier =
+    process.platform === "darwin" ? "Meta+Enter" : "Control+Enter";
+  await panel.waitForFunction(() =>
+    document.activeElement?.classList.contains("source-editor"),
+  );
+  assert.match(await source.getAttribute("placeholder"), /Enter 翻译/);
+  assert.equal(
+    await source.getAttribute("aria-keyshortcuts"),
+    "Enter " + modifier,
+  );
   await source.fill("Original draft");
   await button("修改措辞").click();
   await reply(1);
   await button("展开原文").click();
   await button("编辑原文").click();
   await source.fill("");
+  assert.match(
+    await source.getAttribute("placeholder"),
+    /Enter 执行「修改措辞」/,
+  );
+  assert.match(await source.getAttribute("title"), /修改措辞 · Enter/);
+  assert.equal(await context.getAttribute("aria-keyshortcuts"), modifier);
   await source.dispatchEvent("keydown", { key: "Escape", isComposing: true });
   await source.dispatchEvent("keydown", { key: "Escape", keyCode: 229 });
   assert.equal(await source.inputValue(), "");
@@ -232,6 +248,11 @@ try {
   await open("action-test", "revise");
   await panel.waitForFunction(() =>
     document.activeElement?.classList.contains("source-editor"),
+  );
+  assert.equal(await source.getAttribute("aria-keyshortcuts"), modifier);
+  assert.match(
+    await source.getAttribute("placeholder"),
+    /(?:Ctrl\+Enter|⌘ Enter) 测试「修改措辞」/,
   );
   await source.fill("Test draft");
   await source.press("Enter");
