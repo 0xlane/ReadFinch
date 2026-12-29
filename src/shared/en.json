@@ -142,6 +142,8 @@
   "所选识别服务": "Selected OCR provider",
   " · 置信度 {0}%": " · {0}% confidence",
   "识别文字": "Recognize",
+  "没有识别到新文字，已保留原文。": "No new text was recognized. Your previous text was kept.",
+  "已保留原文，可继续校对。": "Your previous text is still here. You can keep editing.",
   "没有识别到文字。试试缩小范围，或放大原画面后重新框选。": "No text found. Zoom in or capture a smaller area and try again.",
   "识别文字 · 可直接校对，再选择下方指令": "Review the recognized text, then choose an command below.",
   "原文": "Original text",

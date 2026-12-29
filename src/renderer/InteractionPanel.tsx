@@ -83,6 +83,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [error, setError] = useState("");
   const [progress, setProgress] = useState(0);
   const [confidence, setConfidence] = useState<number>();
+  const replacementOcr = useRef<{ text: string; confidence?: number } | null>(
+    null,
+  );
+  const [keptOcrText, setKeptOcrText] = useState(false);
   const [pinned, setPinned] = useState(false);
   const [editing, setEditing] = useState(false);
   const { copied, copyError, copy, resetCopy } = useCopyFeedback();
@@ -146,7 +150,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     (!provider.requiresKey ||
       snapshot.credentialIds.includes("text:" + provider.id));
 
+  // A retry must not replace a reviewed draft with a partial or empty answer.
+  function finishOcr(completed: boolean) {
+    const replacement = replacementOcr.current;
+    if (!replacement) return;
+    replacementOcr.current = null;
+    if (completed && replacement.text.trim()) {
+      setText(replacement.text);
+      setConfidence(replacement.confidence);
+    } else setKeptOcrText(true);
+  }
   function stop() {
+    finishOcr(false);
     resetCopy();
     translationIntent.current++;
     const id = currentJob.current || resultRun.current;
@@ -175,6 +190,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setKind(value.capture ? "ocr" : "text");
       setError(value.error ?? "");
       setConfidence(undefined);
+      setKeptOcrText(false);
       setEditing(!value.text && value.source !== "selection-unavailable");
       setShowImage(true);
       setPinned(!!value.pinned);
@@ -210,14 +226,16 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         if (event.id !== currentJob.current) return;
         if (event.kind === "text" && event.thinking)
           setThinking(event.thinking);
-        if (event.text !== undefined) {
-          if (event.kind === "ocr") {
-            setText(event.text);
-            setEditing(true);
-          } else setResult(event.text);
-        }
+        const replacement = replacementOcr.current;
+        if (event.kind === "ocr" && replacement) {
+          if (event.text !== undefined) replacement.text = event.text;
+          if (event.confidence !== undefined)
+            replacement.confidence = event.confidence;
+        } else if (event.kind === "ocr") {
+          if (event.text !== undefined) setText(event.text);
+          if (event.confidence !== undefined) setConfidence(event.confidence);
+        } else if (event.text !== undefined) setResult(event.text);
         if (event.progress !== undefined) setProgress(event.progress);
-        if (event.confidence !== undefined) setConfidence(event.confidence);
         if (
           event.status === "done" ||
           event.status === "error" ||
@@ -225,6 +243,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         ) {
           setPhase(event.status);
           const completed = event.status === "done";
+          if (event.kind === "ocr") finishOcr(completed);
           setThinking((value) =>
             value && (completed || value.text)
               ? { ...value, status: "complete" }
@@ -376,6 +395,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     noteDraft.current = null;
     setError("");
     setKind("text");
+    setKeptOcrText(false);
     setEditing(false);
     setShowImage(false);
     const resultLanguage = resultLanguageName(targetOverride ?? target);
@@ -472,7 +492,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setStartedOcrProfile(profileId);
     setKind("ocr");
     setActiveAction(null);
-    setText("");
+    setKeptOcrText(false);
+    if (text.trim()) replacementOcr.current = { text: "" };
+    else setText("");
     setEditing(true);
     setResult("");
     setError("");
@@ -490,6 +512,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       });
     } catch (error) {
       if (currentJob.current === id) {
+        finishOcr(false);
         currentJob.current = "";
         setPhase("error");
         setError((error as Error).message);
@@ -876,8 +899,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                         </div>
                       )}
                       {text.trim() && !ocrBusy && (
-                        <p className="ocr-review-label">
-                          {t("识别文字 · 可直接校对，再选择下方指令")}
+                        <p className="ocr-review-label" role="status">
+                          {keptOcrText && !ocrPreview
+                            ? phase === "done"
+                              ? t("没有识别到新文字，已保留原文。")
+                              : t("已保留原文，可继续校对。")
+                            : t("识别文字 · 可直接校对，再选择下方指令")}
                         </p>
                       )}
                     </>
@@ -1345,7 +1372,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               {t("已停止")}
               {kind === "ocr"
                 ? text
-                  ? t("，已识别的部分可继续校对。")
+                  ? !keptOcrText && t("，已识别的部分可继续校对。")
                   : t("，可重新识别或框选其他区域。")
                 : result
                   ? t("，已生成的内容仍可复制。")

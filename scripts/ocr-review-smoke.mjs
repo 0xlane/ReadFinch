@@ -1,0 +1,142 @@
+// Run with node --import tsx scripts/ocr-review-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+const dir = path.resolve(".local/ocr-review-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+let mode = "stream";
+const requests = [];
+const server = createServer(async (req, res) => {
+  let body = "";
+  for await (const part of req) body += part;
+  requests.push(JSON.parse(body).model);
+  if (mode === "fail") {
+    res.writeHead(400).end("Image rejected");
+    return;
+  }
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  const content = mode === "stream" ? "Partial result" : "New complete text";
+  res.write(
+    `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
+  );
+  if (mode !== "stream") res.end("data: [DONE]\n\n");
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+config.cache.enabled = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+config.noteSuggestion.enabled = false;
+Object.assign(config.providers[0], {
+  endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  modelKind: "vision",
+  model: "review",
+  requiresKey: false,
+});
+config.defaults.ocrProfileId = config.providers[0].id;
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env, READFINCH_TEST_HOOKS: "1" };
+delete env.ELECTRON_RUN_AS_NODE;
+let app, panel;
+try {
+  app = await electron.launch({
+    args: [".", "--data-dir=" + dir, "--settings"],
+    env,
+  });
+  const errors = [];
+  app.on("window", (win) => win.on("pageerror", (e) => errors.push(e.message)));
+  const main = await app.firstWindow();
+  await main.locator(".settings-content").waitFor();
+  const blank = await main.evaluate(() => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 320;
+    canvas.height = 120;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL();
+  });
+  const acquire = () =>
+    app.evaluate((_, data) => globalThis.__readfinchTest.image(data), blank);
+  await acquire();
+  panel =
+    app.windows().find((w) => w.url().includes("mode=panel")) ??
+    (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
+  panel.setDefaultTimeout(10000);
+  const button = (name) => panel.getByRole("button", { name, exact: true });
+  const source = panel.getByLabel("原文", { exact: true });
+  await button("识别文字").waitFor();
+  await panel.evaluate(() => {
+    window.partial = 0;
+    window.readfinch.on("job", (event) => {
+      if (event.text === "Partial result") window.partial++;
+    });
+  });
+  const draft = "Manual correction\n保留原有内容 🐦";
+  await source.fill(draft);
+  await button("识别文字").click();
+  await panel.waitForFunction(() => window.partial === 1);
+  assert.equal(await source.inputValue(), draft);
+  assert.ok(!(await source.isEditable()));
+  await button("停止").click();
+  await panel.getByText("已保留原文，可继续校对。").waitFor();
+  assert.equal(await source.inputValue(), draft);
+  assert.ok(await source.isEditable());
+  mode = "fail";
+  await button("重新识别").click();
+  await button("重试").waitFor();
+  assert.equal(await source.inputValue(), draft);
+  await panel.screenshot({ path: path.join(dir, "review-error.png") });
+  mode = "success";
+  await button("重试").click();
+  await panel.waitForFunction(
+    () =>
+      document.querySelector(".source-editor")?.value === "New complete text",
+  );
+  await button("重新识别").waitFor();
+  assert.equal(await panel.getByRole("alert").count(), 0);
+  assert.equal(await panel.getByText("已保留原文，可继续校对。").count(), 0);
+  console.log(
+    "A reviewed draft survives partial output, stop and error, then updates on success",
+  );
+
+  await panel.getByLabel("识别方式").selectOption("ocr-offline");
+  await panel
+    .getByText("没有识别到新文字，已保留原文。")
+    .waitFor({ timeout: 30000 });
+  assert.equal(await source.inputValue(), "New complete text");
+  assert.ok(await button("翻译").isEnabled());
+  mode = "stream";
+  await acquire();
+  await button("识别文字").waitFor();
+  assert.equal(await source.inputValue(), "");
+  await button("识别文字").click();
+  await panel.waitForFunction(
+    () => document.querySelector(".source-editor")?.value === "Partial result",
+  );
+  await button("停止").click();
+  assert.equal(await source.inputValue(), "Partial result");
+  assert.equal(await panel.getByText("已保留原文，可继续校对。").count(), 0);
+  assert.deepEqual(requests, Array(4).fill("review"));
+  assert.deepEqual(errors, []);
+  console.log(
+    "Empty local recognition keeps the prior text. A fresh image streams independently",
+  );
+} catch (error) {
+  if (panel && !panel.isClosed()) {
+    console.error(await panel.locator("body").innerText(), requests);
+    await panel.screenshot({ path: path.join(dir, "failure.png") });
+  }
+  throw error;
+} finally {
+  await app?.close();
+  server.closeAllConnections();
+  server.close();
+}
