@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import { providerName } from "../shared/provider-labels";
 import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 import {
@@ -135,7 +136,7 @@ export function ProviderModels({
                       <ProviderSwitch
                         label={
                           t("将 ") +
-                          (model || provider.name) +
+                          (model || providerName(provider)) +
                           t(" 用于 ") +
                           purpose.name
                         }

@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getLocale, t } from "../shared/i18n";
+import { providerName } from "../shared/provider-labels";
 import type { TextProfile } from "../shared/config";
 import type { ModelPurpose } from "../shared/models";
 import { ActionDialog } from "./ActionFields";
@@ -9,7 +10,7 @@ export type Replacement = { provider: TextProfile; missingKey: boolean };
 
 function providerLabel(provider: TextProfile) {
   return (
-    (provider.name || t("未命名提供商")) +
+    (providerName(provider) || t("未命名提供商")) +
     " · " +
     (provider.model.trim() || t("未选择文字模型"))
   );
@@ -64,7 +65,7 @@ export function DeleteProviderDialog({
         <strong>
           <ProviderIcon preset={provider.preset} />
           <span>
-            {provider.name || t("未命名提供商")}
+            {providerName(provider) || t("未命名提供商")}
             {provider.model && <small>{provider.model}</small>}
           </span>
         </strong>
@@ -85,7 +86,7 @@ export function DeleteProviderDialog({
         )}
         {text.length > 0 && missingKey && (
           <p role="status">
-            {t("请为「{0}」填写 API Key。", replacement.name)}
+            {t("请为「{0}」填写 API Key。", providerName(replacement))}
           </p>
         )}
         {changes.length > 0 && (

@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import { providerName } from "../shared/provider-labels";
 import { ScanLine, ExternalLink } from "lucide-react";
 import { ocrProfiles, OFFLINE_OCR_ID, type Config } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
@@ -56,7 +57,7 @@ export function OcrSettings({
             <i />
             {selected.kind === "offline"
               ? t("本机识别 · English + 简体中文")
-              : selected.name + " · " + selected.model}
+              : providerName(selected) + " · " + selected.model}
           </div>
           <p>
             {selected.kind === "offline"
@@ -108,7 +109,9 @@ export function OcrSettings({
           <div>
             <h3>{t("识别测试")}</h3>
             <p>
-              {selected.kind === "offline" ? t(selected.name) : selected.name}
+              {selected.kind === "offline"
+                ? t(selected.name)
+                : providerName(selected)}
               {selected.kind === "openai"
                 ? " · " + selected.model
                 : t(" · 无需联网")}
@@ -127,7 +130,7 @@ export function OcrSettings({
           {selected.kind === "openai"
             ? t(
                 "测试会向「{0}」发送应用生成的中英文图片，不会截取屏幕。请选用支持图片输入的模型。",
-                selected.name,
+                providerName(selected),
               )
             : t("测试使用应用生成的中英文图片，不会截取屏幕或上传图片。")}
         </p>

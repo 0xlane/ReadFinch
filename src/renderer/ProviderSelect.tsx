@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import { providerName } from "../shared/provider-labels";
 import { ChevronDown, Layers2 } from "lucide-react";
 import type { Config } from "../shared/config";
 import { providerCanServe } from "../shared/models";
@@ -34,7 +35,7 @@ export function ProviderSelect({
   );
   const selected = choices.find((p) => p.id === value);
   const optionLabel = (p: (typeof choices)[number]) =>
-    showModel && p.model ? p.name + " · " + p.model : p.name;
+    showModel && p.model ? providerName(p) + " · " + p.model : providerName(p);
   return (
     <div className="assignment-select">
       {selected ? (

@@ -1,4 +1,5 @@
 import { isTranslationOnly } from "../shared/provider-presets";
+import { withProviderNames } from "../shared/provider-labels";
 import { missingProviderKey } from "../shared/headers";
 import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
@@ -10,6 +11,7 @@ import { OcrLineJoin } from "./OcrLineJoin";
 import {
   useEffect,
   useEffectEvent,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -175,7 +177,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const defaults = useRef(snapshot.config.defaults);
   defaults.current = snapshot.config.defaults;
   const running = phase === "running";
-  const cfg = snapshot.config;
+  const cfg = useMemo(
+    () => withProviderNames(snapshot.config, snapshot.interfaceLocale),
+    [snapshot.config, snapshot.interfaceLocale],
+  );
   // Other panels write shared defaults. A retry must use this card's controls.
   const keepChoices = pinned || activeAction?.id === "translate";
   useEffect(() => {

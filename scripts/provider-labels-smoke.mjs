@@ -1,0 +1,116 @@
+// Run with node --import tsx scripts/provider-labels-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+import { waitForConfig } from "./wait-for-config.mjs";
+
+const dir = path.resolve(".local/provider-labels-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const config = defaultConfig();
+config.appearance.language = "en";
+config.selection.automatic = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+Object.assign(config.providers[0], {
+  endpoint: "http://127.0.0.1:1/v1",
+});
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await electron.launch({
+  args: [".", "--data-dir=" + dir, "--settings"],
+  env,
+});
+const main = await app.firstWindow();
+
+main.setDefaultTimeout(6500);
+const errors = [];
+main.on("pageerror", (error) => errors.push(error.message));
+const button = (name) =>
+  main.locator("#provider-config").getByRole("button", { name, exact: true });
+const field = (name) => main.getByRole("textbox", { name, exact: true });
+const providers = async () =>
+  JSON.parse(await readFile(path.join(dir, "config.json"), "utf8")).providers;
+const go = (tab) =>
+  main.evaluate((tab) => window.readfinch.call("settingsOpen", { tab }), tab);
+async function addGoogle() {
+  await button("Add provider").click();
+  await main
+    .getByRole("dialog")
+    .getByRole("button", { name: "Google Translate", exact: true })
+    .click();
+}
+async function language(value) {
+  await go("general");
+  await main
+    .getByRole("combobox", { name: /^(界面语言|Interface language)$/ })
+    .selectOption(value);
+  await main.locator('html[lang="' + value + '"]').waitFor();
+  await go("text");
+}
+try {
+  await main.locator(".settings-content").waitFor();
+  await go("text");
+  await main.getByText("1 feature", { exact: true }).waitFor();
+  assert.equal(await field("Description").inputValue(), "OpenAI models");
+  await main
+    .getByRole("switch", { name: "Enable OpenAI", exact: true })
+    .click();
+  assert.equal(
+    await main.locator(".provider-notice").innerText(),
+    "Reassign Default provider before disabling OpenAI.",
+  );
+  await addGoogle();
+  assert.equal(await field("Name").inputValue(), "Google Translate");
+  assert.equal(
+    await field("Description").inputValue(),
+    "Text translation service",
+  );
+  await addGoogle();
+  assert.equal(await field("Name").inputValue(), "Google Translate 2");
+  await waitForConfig(main, (c) => c.providers.length === 3);
+  await button("Google Translate").click();
+  await button("Copy").click();
+  await button("Google Translate Copy").waitFor();
+  assert.equal(await field("Name").inputValue(), "Google Translate Copy");
+  console.log(
+    "Catalog, account form, duplicate names, assignment count and disable hint use the current language",
+  );
+  await button("Google Translate 2").click();
+  await field("Name").fill("通用");
+  await field("Description").fill("OpenAI 模型");
+  await waitForConfig(main, (c) =>
+    c.providers.some(
+      (p) => p.name === "通用" && p.description === "OpenAI 模型",
+    ),
+  );
+  const stored = await providers();
+  assert.equal(
+    stored.find((p) => p.preset === "google-translate").name,
+    "Google 翻译",
+  );
+  await language("zh-CN");
+  await button("Google 翻译").click();
+  assert.equal(await field("描述").inputValue(), "专注于文字翻译");
+  await button("通用").click();
+  assert.equal(await field("描述").inputValue(), "OpenAI 模型");
+  await language("en");
+  await button("Google Translate").waitFor();
+  await button("通用").click();
+  assert.equal(await field("Name").inputValue(), "通用");
+  assert.equal(await field("Description").inputValue(), "OpenAI 模型");
+  assert.deepEqual(await providers(), stored);
+  assert.deepEqual(errors, []);
+  console.log(
+    "Language changes preserve all stored provider fields, including user text that matches unrelated UI labels",
+  );
+} catch (error) {
+  await main.screenshot({ path: path.join(dir, "failure.png") });
+  throw error;
+} finally {
+  await app.close();
+}

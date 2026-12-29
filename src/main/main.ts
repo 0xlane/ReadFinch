@@ -63,6 +63,7 @@ import {
   type NoteInput,
 } from "../shared/notes";
 import { getLocale, resolveLocale, setLocale, t } from "../shared/i18n";
+import { providerName } from "../shared/provider-labels";
 import {
   canonicalizeBuiltinConfig,
   localizeBuiltinConfig,
@@ -2258,9 +2259,13 @@ async function handle(
         throw Error(t("配置已更改，请重试"));
       const id = randomUUID(),
         scope = p.endpoint.replace(/\/+$/, "");
-      const name = p.name.slice(0, 64) + " " + t("副本");
+      const name = providerName(p).slice(0, 64) + " " + t("副本");
       let unique = name;
-      for (let n = 2; cfg.providers.some((p) => p.name === unique); n++)
+      for (
+        let n = 2;
+        cfg.providers.some((p) => providerName(p) === unique);
+        n++
+      )
         unique = name + " " + n;
       cfg.providers.push({ ...p, id, name: unique });
       const copied: string[] = [];
@@ -2794,7 +2799,7 @@ async function handle(
         missing: [
           ...config.providers
             .filter(requiresApiKey)
-            .map((p) => p.name + t("：需要在本机配置 API Key")),
+            .map((p) => providerName(p) + t("：需要在本机配置 API Key")),
           t("API Key 和 WebDAV 凭据不随配置迁移；离线 OCR 已内置"),
         ],
       };

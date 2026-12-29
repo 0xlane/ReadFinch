@@ -1,4 +1,5 @@
-import { t } from "../shared/i18n";
+import { getLocale, t } from "../shared/i18n";
+import { providerDescription, providerName } from "../shared/provider-labels";
 import { missingProviderKey } from "../shared/headers";
 import type { SettingsLocation } from "../shared/api";
 import { RequestHeaders } from "./RequestHeaders";
@@ -134,8 +135,14 @@ export function Providers(props: ProviderProps) {
   }
   function add(preset: string) {
     const next = createProvider(preset, crypto.randomUUID());
-    const names = new Set(config.providers.map((p) => p.name));
-    for (let n = 2; names.has(next.name); n++)
+    const names = new Set(
+      config.providers.flatMap((p) => [p.name, providerName(p, "en")]),
+    );
+    for (
+      let n = 2;
+      names.has(next.name) || names.has(providerName(next, "en"));
+      n++
+    )
       next.name = providerPreset(preset).name + " " + n;
     onChange({ ...config, providers: [...config.providers, next] });
     select(next.id);
@@ -238,6 +245,8 @@ export function Providers(props: ProviderProps) {
               {t("添加提供商")}
             </button>
             {config.providers.map((item) => {
+              const name = providerName(item);
+              const separator = getLocale() === "en" ? ", " : "、";
               const bindings = purposes.filter(
                 (use) => use.providerId === item.id,
               );
@@ -254,27 +263,29 @@ export function Providers(props: ProviderProps) {
                 >
                   <button
                     className="provider-select"
-                    title={item.name}
-                    aria-label={item.name}
+                    title={name}
+                    aria-label={name}
                     aria-current={item.id === provider.id ? "true" : undefined}
                     onClick={() => select(item.id)}
                   >
                     <ProviderIcon preset={item.preset} />
                     <span className="provider-list-name">
-                      <span>{item.name || t("未命名提供商")}</span>
+                      <span>{name || t("未命名提供商")}</span>
                     </span>
                   </button>
                   {assigned.length > 0 && (
                     <span
                       className="provider-count"
                       tabIndex={0}
-                      title={assigned.map((use) => use.name).join("、")}
+                      title={assigned.map((use) => use.name).join(separator)}
                     >
-                      {assigned.length} {t("个功能")}
+                      {assigned.length === 1
+                        ? t("1 个功能")
+                        : t("{0} 个功能", assigned.length)}
                     </span>
                   )}
                   <ProviderSwitch
-                    label={t("启用 ") + item.name}
+                    label={t("启用 ") + name}
                     title={
                       item.enabled && bindings.length
                         ? t("请先将已绑定的功能分配给其他提供商")
@@ -284,11 +295,11 @@ export function Providers(props: ProviderProps) {
                     onChange={(enabled) => {
                       if (!enabled && bindings.length) {
                         setNotice(
-                          "「" +
-                            item.name +
-                            t("」正在用于") +
-                            bindings.map((use) => use.name).join("、") +
-                            t("。更换这些功能的提供商后即可停用。"),
+                          t(
+                            "「{0}」正在用于{1}。更换这些功能的提供商后即可停用。",
+                            name,
+                            bindings.map((use) => use.name).join(separator),
+                          ),
                         );
                         return;
                       }
@@ -413,14 +424,14 @@ function ProviderEditor({
       )}
       <Field label={t("名称")}>
         <input
-          value={provider.name}
+          value={providerName(provider)}
           maxLength={80}
           onChange={(e) => change({ name: e.target.value })}
         />
       </Field>
       <Field label={t("描述")}>
         <input
-          value={provider.description}
+          value={providerDescription(provider)}
           placeholder={t("填写账户或模型用途")}
           maxLength={500}
           onChange={(e) => change({ description: e.target.value })}
