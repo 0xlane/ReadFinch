@@ -14,6 +14,7 @@ const longAnswer = "一行未完成的长译文。\n".repeat(140);
 const requests = [],
   errors = [];
 let next = "interrupt";
+let legacyReply;
 let hints = 0;
 const server = createServer(async (req, res) => {
   let raw = "";
@@ -31,7 +32,8 @@ const server = createServer(async (req, res) => {
   }
   requests.push(body);
   const content =
-    next === "success" ? "Complete " + requests.length : longAnswer;
+    legacyReply ??
+    (next === "success" ? "Complete " + requests.length : longAnswer);
   res.write(
     `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
   );
@@ -471,6 +473,56 @@ try {
   );
   console.log(
     "An unavailable or failed command switch can restore the original card and provider for unchanged input",
+  );
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    const dictionary = config.actions.find((a) => a.id === "dictionary");
+    dictionary.legacyEditable = true;
+    dictionary.system = "Dictionary";
+    dictionary.prompt = "{{selection}}";
+    delete dictionary.outputSchema;
+    delete dictionary.layout;
+    delete dictionary.sample;
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  const lookup = async (text) => {
+    await open("action-test", "dictionary");
+    await source.fill(text);
+    await button("测试「词典」").click();
+  };
+  const entry = panel.locator(".definition").filter({ hasText: "a fruit" });
+  const copyEntry = async () => {
+    await entry.waitFor();
+    await button("复制结果").click();
+    await panel.locator('.rf-inline-tools [title="已复制"]').waitFor();
+    assert.equal(
+      await app.evaluate(() => globalThis.copies.at(-1)),
+      "orange\n\na fruit\n\nFresh",
+    );
+  };
+  legacyReply = '{"term":"orange","definition":"a fruit","example":"Fresh';
+  next = "hold";
+  await lookup("orange");
+  await copyEntry();
+  await button("停止").click();
+  await stopped.waitFor();
+  await copyEntry();
+  assert.equal(await button("保存到本地笔记库").count(), 0);
+  next = "interrupt";
+  await button("重新生成").click();
+  await failure.waitFor();
+  await copyEntry();
+  next = "hold";
+  legacyReply = '{"definition":';
+  await lookup("empty");
+  await panel.locator(".stream-caret").first().waitFor();
+  await button("停止").click();
+  await stopped.waitFor();
+  assert.doesNotMatch(await stopped.innerText(), /仍可复制/);
+  assert.equal(await panel.locator(".rf-result .markdown").count(), 0);
+  assert.ok(await button("复制结果").isDisabled());
+  console.log(
+    "Stopping and network failures keep readable legacy entries without exposing partial JSON.",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

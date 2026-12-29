@@ -4,7 +4,7 @@ import { MarkdownAnswer } from "./MarkdownAnswer";
 import { WritingResult } from "./WritingResult";
 import type { Action } from "../shared/config";
 import type { OutputView } from "../shared/action-output";
-import { structuredResult } from "../shared/result-text";
+import { resultContent } from "../shared/result-text";
 import { SchemaResult } from "./SchemaResult";
 export { Speak };
 export { copyableResult } from "../shared/result-text";
@@ -42,7 +42,11 @@ export function Result({
         autoplay={autoplay}
       />
     );
-  const data = structuredResult(text, !finished);
+  const { data, plain } = resultContent(
+    text,
+    format,
+    !finished || status === "error",
+  );
   if (!finished && !data && format !== "markdown")
     return <span className="stream-caret" aria-label={t("正在生成")} />;
   if (data && format === "dictionary")
@@ -92,5 +96,7 @@ export function Result({
         {!finished && <span className="stream-caret" />}
       </>
     );
-  return <MarkdownAnswer text={text} source={source} finished={finished} />;
+  return plain ? (
+    <MarkdownAnswer text={plain} source={source} finished={finished} />
+  ) : null;
 }

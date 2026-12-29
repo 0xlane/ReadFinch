@@ -141,11 +141,26 @@ function dictionaryText(data: Record<string, unknown>, selection: string) {
   return [string(data.term) || selection, ...body].filter(Boolean).join("\n\n");
 }
 
+// Older commands can return either plain text or a dictionary/writing object.
+// Keep their partial fields readable after Stop or a network interruption.
+export function resultContent(
+  text: string,
+  format: Action["format"],
+  partial: boolean,
+) {
+  if (format === "markdown") return { data: null, plain: text };
+  const data = structuredResult(text, partial);
+  const inObject =
+    partial && (data || /^\s*(?:```(?:json)?\s*)?\{/i.test(text));
+  return { data, plain: inObject ? "" : text };
+}
+
 export function copyableResult(
   text: string,
   format: Action["format"],
   view?: OutputView,
   selection = "",
+  partial = false,
 ) {
   if (view) {
     const fields = displayFields(
@@ -169,11 +184,10 @@ export function copyableResult(
       .filter(Boolean)
       .join("\n\n");
   }
-  if (format === "markdown") return text;
-  const data = structuredResult(text);
+  const { data, plain } = resultContent(text, format, partial);
   if (format === "dictionary" && data)
-    return dictionaryText(data, selection) || text;
+    return dictionaryText(data, selection) || plain;
   return format === "writing" && data
     ? revisionText(data.revision || data.improved)
-    : text;
+    : plain;
 }

@@ -755,9 +755,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             activeAction.format,
             snapshotOutput(activeAction),
             resultSource,
+            phase !== "done",
           )
         : "",
-    [activeAction, result, resultSource],
+    [activeAction, result, resultSource, phase],
   );
   const revision = useMemo(
     () =>
@@ -1040,7 +1041,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             ? text
               ? !keptOcrText && t("，已识别的部分可继续校对。")
               : t("，可重新识别或框选其他区域。")
-            : result
+            : output.trim()
               ? t("，已生成的内容仍可复制。")
               : ""}
           {restoreButton}

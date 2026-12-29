@@ -208,6 +208,31 @@ test("partial cards never retract displayed text or show half a surrogate pair",
   );
 });
 
+test("interrupted legacy commands copy readable fields while replacement stays unavailable", () => {
+  const partial = (
+    text: string,
+    format: "dictionary" | "writing" | "markdown",
+  ) => copyableResult(text, format, undefined, "orange", true);
+  const word = '{"definition":"a fruit","example":"Fresh';
+  const edit = '{"revision":"Please try';
+  assert.equal(partial(word, "dictionary"), "orange\n\na fruit\n\nFresh");
+  assert.equal(partial(edit, "writing"), "Please try");
+  assert.equal(
+    replacementText(edit, { ...writing, outputSchema: undefined }),
+    "",
+  );
+  for (const pending of [
+    '{"definition":',
+    '{"definition":"',
+    '```json\n{"term":',
+    '{"meta":{"definition":"hidden"}',
+  ])
+    assert.equal(partial(pending, "dictionary"), "");
+  assert.equal(partial('{"setting":"casual', "writing"), "");
+  assert.equal(partial("Plain answer", "writing"), "Plain answer");
+  assert.equal(partial(word, "markdown"), word);
+});
+
 test("old dictionary results copy all readable details, including memory tips", () => {
   const raw = JSON.stringify({
     term: "orange",
