@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { diffWordsWithSpace } from "diff";
-import { locateAnnotations } from "../shared/annotations";
+import { locateAnnotations, writingLabel } from "../shared/annotations";
 import { revisionText } from "../shared/result-text";
 import { t } from "../shared/i18n";
 import { useCopyFeedback } from "./useCopyFeedback";
@@ -133,7 +133,7 @@ export function WritingResult({
                         )}
                     </div>
                     {(item.tag || item.type) && (
-                      <small>{item.tag || item.type}</small>
+                      <small>{writingLabel(item)}</small>
                     )}
                     {item.note && <p>{item.note}</p>}
                   </li>

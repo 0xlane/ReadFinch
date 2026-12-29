@@ -178,6 +178,11 @@ try {
   );
   await tip.hover();
   assert.match(await tip.innerText(), /needs/);
+  assert.equal(await tip.locator("strong").innerText(), "语法错误");
+  assert.equal(
+    await panel.locator(".writing-analysis li small").innerText(),
+    "语法错误",
+  );
   await panel.mouse.move(20, 45);
   await tip.waitFor({ state: "detached" });
   await word.focus();

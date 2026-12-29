@@ -1,3 +1,5 @@
+import { t } from "./i18n";
+
 export interface Annotation {
   text: string;
   role?: string;
@@ -11,6 +13,32 @@ export interface Annotation {
   head?: string;
   obstacle?: string;
   restore?: string;
+}
+
+const writingTypes = [
+  ["spelling", "拼写", "error"],
+  ["grammar", "语法错误", "error"],
+  ["punctuation", "标点", "error"],
+  ["wordchoice", "用词", "error"],
+  ["logic", "逻辑", "error"],
+  ["unnatural", "不地道", "awkward"],
+  ["register", "得体", "awkward"],
+  ["clarity", "清晰", "awkward"],
+  ["good", "亮点", "good"],
+] as const;
+
+function writingType(type: string) {
+  // The desktop prompt uses "word choice", older layouts "word-choice".
+  const code = type.trim().toLowerCase().replace(/[-_ ]/g, "");
+  const key = code === "语法" ? "grammar" : code;
+  return writingTypes.find(([name, label]) => key === name || key === label);
+}
+
+export function writingLabel({ tag, type }: Annotation) {
+  if (tag?.trim()) return tag;
+  if (!type?.trim()) return "";
+  const entry = writingType(type);
+  return entry ? t(entry[1]) : type;
 }
 
 function readItems(value: unknown): unknown[] {
@@ -80,15 +108,8 @@ export function locateAnnotations(source: string, value: unknown) {
     if ("fix" in entry && typeof entry.fix === "string")
       item.replacement = entry.fix;
     if (!item.tier && item.type) {
-      if (
-        ["spelling", "grammar", "punctuation", "word-choice", "logic"].includes(
-          item.type,
-        )
-      )
-        item.tier = "error";
-      if (["unnatural", "register", "clarity"].includes(item.type))
-        item.tier = "awkward";
-      if (item.type === "good") item.tier = "good";
+      const category = writingType(item.type);
+      if (category) item.tier = category[2];
     }
     ranges.push({ ...item, start, end });
     nextOccurrence.set(quote, end);

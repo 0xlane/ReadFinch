@@ -5,7 +5,7 @@ import {
   useState,
   type PointerEvent,
 } from "react";
-import type { locateAnnotations } from "../shared/annotations";
+import { writingLabel, type locateAnnotations } from "../shared/annotations";
 import { t } from "../shared/i18n";
 import { isComposing } from "./keyboard";
 
@@ -122,7 +122,7 @@ export function WritingPassage({
           role="tooltip"
           onPointerLeave={leave}
         >
-          <strong>{item.tag || item.type || t("修改建议")}</strong>
+          <strong>{writingLabel(item) || t("修改建议")}</strong>
           {!hideFixes && item.note && <span>{item.note}</span>}
           {!hideFixes && item.replacement !== undefined && (
             <b>{item.replacement || t("删掉")}</b>

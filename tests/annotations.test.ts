@@ -3,8 +3,49 @@ import assert from "node:assert/strict";
 import {
   locateAnnotations,
   locateHead,
+  writingLabel,
   annotationSegments,
 } from "../src/shared/annotations";
+import { getLocale, setLocale } from "../src/shared/i18n";
+
+test("writing hints and analysis share localized types without replacing specific tags", () => {
+  const previous = getLocale();
+  try {
+    setLocale("zh-CN");
+    for (const type of [
+      "word choice",
+      "word-choice",
+      "wordChoice",
+      "word_choice",
+    ]) {
+      const [item] = locateAnnotations("word", [{ text: "word", type }]);
+      assert.equal(writingLabel(item), "用词");
+      assert.equal(item.tier, "error");
+    }
+    const [custom] = locateAnnotations("word", [
+      { text: "word", type: "grammar", tier: "awkward", tag: "主谓一致" },
+    ]);
+    assert.equal(writingLabel(custom), "主谓一致");
+    assert.equal(custom.tier, "awkward");
+    assert.equal(writingLabel({ text: "x", type: "Clarity" }), "清晰");
+    assert.equal(
+      writingLabel({ text: "x", type: "custom term" }),
+      "custom term",
+    );
+    setLocale("en");
+    for (const type of ["grammar", "语法", "语法错误"])
+      assert.equal(writingLabel({ text: "x", type }), "Grammar");
+    assert.equal(
+      writingLabel({ text: "x", type: "word choice" }),
+      "Word choice",
+    );
+    assert.equal(writingLabel({ text: "x", type: "good" }), "Strength");
+    assert.equal(writingLabel({ text: "x", type: "unnatural" }), "Unidiomatic");
+    assert.equal(writingLabel(custom), "主谓一致");
+  } finally {
+    setLocale(previous);
+  }
+});
 
 test("nested, out-of-order and repeated literal annotations remain individually reachable", () => {
   const source = "They know that they know better.";
