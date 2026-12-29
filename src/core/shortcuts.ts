@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import type { ShortcutError } from "../shared/api";
 import {
   normalizeShortcut,
   shortcutIdentity,
@@ -27,12 +28,14 @@ export class ShortcutRegistry {
       }
     }
     const seen = new Map<string, string>();
-    const errors: string[] = [];
+    const errors: ShortcutError[] = [];
     for (const binding of bindings) {
+      const failed = (message: string) =>
+        errors.push({ id: binding.id, key: binding.key, message });
       const key = desired.get(binding.id)!;
       const identity = shortcutIdentity(key, this.platform);
       if (seen.has(identity)) {
-        errors.push(
+        failed(
           t("「{0}」与「{1}」的快捷键冲突", binding.label, seen.get(identity)),
         );
         continue;
@@ -42,14 +45,12 @@ export class ShortcutRegistry {
       const callback = () => this.invoke(binding.id);
       try {
         if (!this.api.register(key, callback)) {
-          errors.push(
-            t("「{0}」{1} 注册失败或已被其他应用占用", binding.label, key),
-          );
+          failed(t("此组合键不可用或已被其他应用占用。"));
           continue;
         }
         this.registered.set(binding.id, { key, callback });
       } catch {
-        errors.push(t("「{0}」{1} 无法在当前系统注册", binding.label, key));
+        failed(t("系统无法注册此快捷键。"));
       }
     }
     return errors;

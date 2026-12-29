@@ -2039,6 +2039,17 @@ details {
   border-color: var(--accent);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 12%, transparent);
 }
+.shortcut-input:has(input[aria-invalid="true"]) {
+  border-color: var(--error);
+}
+.page-heading .autosave-state[data-warning="true"],
+.shortcut-hint[role="alert"] {
+  color: var(--error);
+}
+.shortcut-hint[role="alert"] {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
 .shortcut-input .icon-button {
   width: 22px;
   height: 22px;

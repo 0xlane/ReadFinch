@@ -173,7 +173,10 @@ test("registry preserves unchanged OS registrations, removes obsolete keys, and 
   assert.deepEqual(invoked, [a.id]);
   const errors = registry.update([{ ...a, key: "Alt+F1" }]);
   assert.equal(registered.size, 0);
-  assert.match(errors[0], /指令 A.*占用/);
+  assert.equal(errors[0].id, a.id);
+  assert.equal(errors[0].key, "Alt+F1");
+  assert.match(errors[0].message, /占用/);
+  assert.deepEqual(registry.update([a]), []);
   registry.triggerForTest(b.id);
   assert.deepEqual(invoked, [a.id]);
 });

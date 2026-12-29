@@ -29,6 +29,7 @@ export type JobEvent = {
   progress?: number;
   confidence?: number;
 };
+export type ShortcutError = { id: string; key: string; message: string };
 export type Snapshot = {
   permissions: MacPermissions | null;
   interfaceLocale: "zh-CN" | "en";
@@ -43,7 +44,7 @@ export type Snapshot = {
   nativeStatus: string;
   nativeState: "starting" | "ready" | "limited" | "error";
   effectiveTheme: "light" | "dark";
-  shortcutErrors: string[];
+  shortcutErrors: ShortcutError[];
   sync: {
     enabled: boolean;
     url: string;

@@ -16,6 +16,7 @@ import { ProviderKeyField } from "./ProviderKeyField";
 import { SpeechSettings } from "./SpeechSettings";
 import { OcrSettings } from "./OcrSettings";
 import { ShortcutRecorder } from "./ShortcutRecorder";
+import { shortcutBindings } from "../shared/shortcuts";
 import {
   Sun,
   Moon,
@@ -369,6 +370,13 @@ export function Settings({
       return ids;
     },
   };
+  const bindings = tab === "shortcuts" ? shortcutBindings(draft) : [];
+  const shortcutErrors = snapshot.shortcutErrors.filter((error) =>
+    bindings.some(({ id, key }) => id === error.id && key === error.key),
+  );
+  const shortcutError = (id: string) =>
+    shortcutErrors.find((error) => error.id === id)?.message;
+  const unavailable = autoState === "已保存" && shortcutErrors.length > 0;
   const titles: Record<Tab, [string, string]> = {
     tts: [t("文本转语音"), t("选择不同语言使用的声音，并试听朗读效果。")],
     general: [t("通用"), t("调整外观、语言与划词方式。")],
@@ -413,13 +421,19 @@ export function Settings({
           <h1>{titles[tab][0]}</h1>
           <p>{titles[tab][1]}</p>
         </div>
-        <span className="autosave-state" role="status">
+        <span
+          className="autosave-state"
+          role="status"
+          data-warning={unavailable}
+        >
           {autoState.includes("中") ? (
             <LoaderCircle size={13} className="spin" />
-          ) : autoState === "已保存" ? (
+          ) : autoState === "已保存" && !unavailable ? (
             <Check size={13} />
           ) : null}
-          {t(autoState)}
+          {unavailable
+            ? t("已保存 · {0} 个快捷键未生效", shortcutErrors.length)
+            : t(autoState)}
         </span>
       </header>
       <div aria-live="polite">
@@ -831,6 +845,7 @@ export function Settings({
                     (snapshot.interfaceLocale === "en" ? " shortcut" : "快捷键")
                   }
                   value={value}
+                  error={shortcutError(key)}
                   onChange={(shortcut) =>
                     setDraft((current) => ({
                       ...current,
@@ -853,6 +868,7 @@ export function Settings({
                     (snapshot.interfaceLocale === "en" ? " shortcut" : "快捷键")
                   }
                   value={action.shortcut}
+                  error={shortcutError("action:" + action.id)}
                   onChange={(shortcut) =>
                     setDraft((current) => ({
                       ...current,
@@ -869,11 +885,6 @@ export function Settings({
                 "点击输入框后按组合键即可自动保存。清空可停用快捷键。图片或不可选择的文字使用 OCR 框选。",
               )}
             </p>
-            {snapshot.shortcutErrors.map((e) => (
-              <div className="alert error" key={e}>
-                {e}
-              </div>
-            ))}
           </section>
         </>
       )}

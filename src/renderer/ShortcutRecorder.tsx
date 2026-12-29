@@ -7,10 +7,12 @@ export function ShortcutRecorder({
   value,
   onChange,
   label,
+  error,
 }: {
   value: string;
   onChange: (value: string) => void;
   label: string;
+  error?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   const hintId = useId();
@@ -19,6 +21,7 @@ export function ShortcutRecorder({
   const committed = useRef(false);
   const [recording, setRecording] = useState(false);
   const [hint, setHint] = useState("");
+  const issue = !recording && error;
   function release() {
     const id = owner.current;
     owner.current = "";
@@ -70,7 +73,8 @@ export function ShortcutRecorder({
           ref={input}
           readOnly
           aria-label={label}
-          aria-describedby={hint ? hintId : undefined}
+          aria-invalid={issue ? true : undefined}
+          aria-describedby={hint || issue ? hintId : undefined}
           value={
             recording && !committed.current
               ? ""
@@ -129,9 +133,13 @@ export function ShortcutRecorder({
           </button>
         )}
       </div>
-      {hint && (
-        <span className="shortcut-hint" id={hintId} role="status">
-          {hint}
+      {(hint || issue) && (
+        <span
+          className="shortcut-hint"
+          id={hintId}
+          role={issue ? "alert" : "status"}
+        >
+          {hint || issue}
         </span>
       )}
     </div>

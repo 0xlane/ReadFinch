@@ -224,7 +224,7 @@ let settings: DavSettings = {
   username: "",
   remotePath: "ReadFinch/config.json",
 };
-let shortcutErrors: string[] = [];
+let shortcutErrors: Snapshot["shortcutErrors"] = [];
 let shortcutRecording = "";
 let selectionReadCount = 0;
 let shortcutGeneration = 0;
