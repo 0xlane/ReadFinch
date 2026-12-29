@@ -187,15 +187,29 @@ export function ConfigImportPreview({
       {localOnly > 0 && (
         <p>
           <strong>
-            {t("合并会保留 {0} 个仅在本机的项目，替换会移除它们。", localOnly)}
+            {preview.mergeError
+              ? t("替换会移除 {0} 个仅在本机的项目。", localOnly)
+              : t(
+                  "合并会保留 {0} 个仅在本机的项目，替换会移除它们。",
+                  localOnly,
+                )}
           </strong>
         </p>
       )}
-      <p>
-        {t(
-          "两种方式都会先备份，再采用文件中的设置和同 ID 的项目。本机凭据和已收藏的笔记不受影响。",
-        )}
-      </p>
+      {preview.mergeError ? (
+        <>
+          <div className="alert error" role="alert">
+            {t("无法合并。{0}", preview.mergeError)}
+          </div>
+          <p>{t("替换前会备份当前配置。本机凭据和已收藏的笔记不受影响。")}</p>
+        </>
+      ) : (
+        <p>
+          {t(
+            "两种方式都会先备份，再采用文件中的设置和同 ID 的项目。本机凭据和已收藏的笔记不受影响。",
+          )}
+        </p>
+      )}
       <div className="inline">
         {children}
         <button className="secondary" disabled={busy} onClick={cancel}>

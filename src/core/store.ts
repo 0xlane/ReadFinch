@@ -13,6 +13,7 @@ import { parseJsonFile } from "../shared/json-file";
 import type { ConfigRecovery } from "../shared/api";
 import {
   defaultConfig,
+  mergeConfig,
   parseConfig,
   type CredentialMove,
   type Config,
@@ -137,11 +138,25 @@ export class ConfigStore {
       await atomicWrite(this.file, JSON.stringify(upgraded, null, 2) + "\n");
     }
   }
-  async save(input: unknown, expected = this.revision): Promise<Config> {
+  private prepare(input: unknown) {
     const next = parseConfig(this.normalize(this.parse(input)));
     const serialized = JSON.stringify(next, null, 2) + "\n";
     if (Buffer.byteLength(serialized) > 2_000_000)
       throw Error("配置文件超过 2 MB");
+    return { next, serialized };
+  }
+  previewImport(input: string) {
+    const { next: config } = this.prepare(input);
+    let mergeError: string | undefined;
+    try {
+      this.prepare(mergeConfig(this.value, config));
+    } catch (error) {
+      mergeError = (error as Error).message;
+    }
+    return { config, revision: this.revision, mergeError };
+  }
+  async save(input: unknown, expected = this.revision): Promise<Config> {
+    const { next, serialized } = this.prepare(input);
     const task = this.queue.then(async () => {
       if (expected !== this.revision)
         throw Error("配置已被其他窗口或同步更新，请重新载入后重试");

@@ -323,6 +323,50 @@ await run(
       "Preview shows local changes, excluded rules and duplicate names before any settings are applied.",
     );
 
+    const local = await call("snapshot");
+    const kept = local.config.actions.at(-1);
+    kept.name = "My saved command";
+    kept.providerId = local.config.providers[0].id;
+    const savedLocal = await call("saveConfig", {
+      config: local.config,
+      revision: local.revision,
+    });
+    const disabled = make("Disabled account");
+    disabled.actions.pop();
+    disabled.providers.push({
+      ...disabled.providers[0],
+      id: "other",
+      name: "Replacement",
+    });
+    disabled.providers[0].enabled = false;
+    disabled.defaults.textProfileId = "other";
+    await writeFile(reviewFile, JSON.stringify(parseConfig(disabled)));
+    await pick(reviewFile);
+    const alert = review.getByRole("alert");
+    await alert.waitFor();
+    assert.match(
+      await alert.innerText(),
+      /无法合并.*Disabled account.*My saved command/,
+    );
+    assert.ok(await button("合并配置").isDisabled());
+    assert.ok(await replace.isEnabled());
+    await button("取消").click();
+    const conflict = await call("previewImport");
+    await assert.rejects(
+      () =>
+        call("applyImport", {
+          token: conflict.token,
+          mode: "merge",
+          revision: conflict.revision,
+        }),
+      /My saved command/,
+    );
+    assert.equal((await call("snapshot")).revision, savedLocal.revision);
+    assert.ok(!(await readdir(data)).includes("backups"));
+    console.log(
+      "Blocked merges name the affected command, allow replacement and leave local settings untouched.",
+    );
+
     await pick(first);
     await replace.waitFor();
     const changed = await call("snapshot");

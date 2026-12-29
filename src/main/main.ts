@@ -249,7 +249,7 @@ const shortcutRegistry = new ShortcutRegistry(
   process.platform,
 );
 let pendingImport:
-  { token: string; config: Config; revision: string } | undefined;
+  ({ token: string } & ReturnType<ConfigStore["previewImport"]>) | undefined;
 let importRequest = 0;
 function davScope(value: DavSettings) {
   return value.url.replace(/\/+$/, "") + "|" + value.username;
@@ -2827,12 +2827,16 @@ async function handle(
         filters: [{ name: "JSON", extensions: ["json"] }],
       });
       if (file.canceled) return null;
-      const config = store.parse(await readFile(file.filePaths[0], "utf8"));
+      const preview = store.previewImport(
+        await readFile(file.filePaths[0], "utf8"),
+      );
+      const { config } = preview;
       const ids = await configuredCredentialIds(config.providers);
       if (request !== importRequest) return null;
-      pendingImport = { token: randomUUID(), config, revision: store.revision };
+      pendingImport = { token: randomUUID(), ...preview };
       return {
         ...pendingImport,
+        mergeError: preview.mergeError && t(preview.mergeError),
         // Compare against the same localized defaults shown in settings.
         config: localizeBuiltinConfig(config, interfaceLocale()),
         fileName: path.basename(file.filePaths[0]),
@@ -2856,6 +2860,8 @@ async function handle(
       )
         throw Error(t("本机配置已更改，请重新选择文件后再导入。"));
       const mode = z.enum(["merge", "replace"]).parse(arg.mode);
+      if (mode === "merge" && preview.mergeError)
+        throw Error(preview.mergeError);
       const config =
         mode === "merge"
           ? mergeConfig(store.config, preview.config)

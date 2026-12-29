@@ -3,7 +3,8 @@ import { defaultProxy, ProxySchema } from "./proxy";
 import { ProviderOptionsSchema } from "./provider-options";
 import { iconPosition, legacyIcons } from "./icons";
 import { parseJsonFile } from "./json-file";
-import { actionLabel } from "./i18n";
+import { actionLabel, t } from "./i18n";
+import { providerName } from "./provider-labels";
 import { z } from "zod";
 import { initialTargetLanguage } from "./languages";
 import { inferredModelKind } from "./model-capabilities";
@@ -1326,12 +1327,36 @@ export function mergeConfig(local: Config, incoming: Config): Config {
     for (const x of b) map.set(x.id, x);
     return [...map.values()];
   };
-  return parseConfig({
+  const merged = {
     ...incoming,
     providers: merge(local.providers, incoming.providers),
     localNotebases: merge(local.localNotebases, incoming.localNotebases),
     actions: merge(local.actions, incoming.actions),
-  });
+  };
+  const result = ConfigSchema.safeParse(merged);
+  if (result.success) return result.data;
+
+  // Each source is valid in isolation. Name the retained command whose
+  // provider would change under it, instead of reporting a generic schema error.
+  const profiles = new Map(merged.providers.map((p) => [p.id, p]));
+  for (const action of merged.actions) {
+    const p = action.providerId && profiles.get(action.providerId);
+    if (
+      p &&
+      (!p.enabled || (action.id !== "translate" && isTranslationOnly(p)))
+    )
+      throw Error(
+        t(
+          "文件中的提供商「{0}」已停用或不再支持本机指令「{1}」。",
+          providerName(p),
+          actionLabel(action),
+        ),
+      );
+  }
+  const issue = result.error.issues[0];
+  if (issue.code === "too_big" && issue.path.length === 1)
+    throw Error(t("合并后项目数量超过上限 {0}。", String(issue.maximum)));
+  throw Error(t(issue.message));
 }
 export function promptVariables(
   template: string,

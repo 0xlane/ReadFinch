@@ -1496,7 +1496,7 @@ export function Settings({
                 <button
                   className={mode === "merge" ? "primary" : "secondary"}
                   key={mode}
-                  disabled={busy}
+                  disabled={busy || (mode === "merge" && !!imported.mergeError)}
                   onClick={() =>
                     transfer(async () => {
                       try {
