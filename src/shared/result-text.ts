@@ -1,7 +1,9 @@
 import type { Action } from "./config";
 import {
   displayFields,
+  parseOutput,
   streamingValues,
+  type OutputField,
   type OutputView,
 } from "./action-output";
 import { t } from "./i18n";
@@ -98,6 +100,57 @@ export function structuredResult(text: string, partial = false) {
 }
 const string = (v: unknown) => (typeof v === "string" ? v : "");
 
+function revisionField(field: OutputField) {
+  return (
+    field.id === "improve-writing-improved" &&
+    field.source === "model" &&
+    field.type === "string"
+  );
+}
+
+export function revisionText(value: unknown) {
+  return typeof value === "string" && value.trim() ? value : "";
+}
+
+// Return a revision only for an explicit writing field. Other custom cards
+// can still be valid results, but their formatted text must never replace a selection.
+export function validateActionResult(
+  raw: string,
+  action: Pick<Action, "format" | "outputSchema">,
+) {
+  const fields = action.outputSchema;
+  const values = fields && parseOutput(raw, fields);
+  if (action.format !== "writing") return;
+  let revision: string;
+  if (fields && values) {
+    const field = fields.find(revisionField);
+    if (!field) return;
+    revision = revisionText(values[field.name]);
+  } else {
+    const data = structuredResult(raw);
+    // An older, user-edited prompt can return plain text. It remains readable
+    // and copyable, but doesn't identify a revision for native replacement.
+    if (!data) return;
+    revision = revisionText(data.revision || data.improved);
+  }
+  if (!revision) throw Error(t("模型未返回改后版本，请重新生成。"));
+  return revision;
+}
+
+export function canReplaceWith(text: string) {
+  return text.length <= 100000 && !!text.trim() && !text.includes("\0");
+}
+
+export function replacementText(raw: string, action: Action) {
+  if (action.format !== "writing") return "";
+  try {
+    const revision = validateActionResult(raw, action);
+    return revision && canReplaceWith(revision) ? revision : "";
+  } catch {
+    return "";
+  }
+}
+
 // Older dictionary notes have no output schema. Keep the same reading order
 // as their card, including the example and collapsed memory tips.
 function dictionaryText(data: Record<string, unknown>, selection: string) {
@@ -126,10 +179,8 @@ export function copyableResult(
       streamingValues(text),
       selection,
     );
-    const revision = fields.find(
-      (f) => f.id === "improve-writing-improved",
-    )?.value;
-    if (format === "writing" && typeof revision === "string") return revision;
+    const revision = fields.find(revisionField);
+    if (format === "writing" && revision) return revisionText(revision.value);
     return fields
       .map((field) => {
         if (field.value === null || field.value === "") return "";
@@ -148,7 +199,7 @@ export function copyableResult(
   const data = structuredResult(text);
   if (format === "dictionary" && data)
     return dictionaryText(data, selection) || text;
-  return format === "writing" && (data?.revision || data?.improved)
-    ? string(data.revision || data.improved)
+  return format === "writing" && data
+    ? revisionText(data.revision || data.improved)
     : text;
 }

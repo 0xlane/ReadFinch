@@ -64,6 +64,7 @@ import {
 import { NoteSuggestionCard } from "./NoteSuggestionCard";
 import { CreateNotebookDialog } from "./CreateNotebookDialog";
 import { Result, Speak, copyableResult } from "./Result";
+import { replacementText } from "../shared/result-text";
 import { ResultFind } from "./ResultFind";
 import { snapshotOutput, streamingValues } from "../shared/action-output";
 import { connectedBook } from "../shared/notebases";
@@ -772,23 +773,32 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       action.id === (activeAction?.id ?? session?.actionId ?? "translate"),
   );
   const mac = snapshot.platform.startsWith("darwin");
+  const output = useMemo(
+    () =>
+      activeAction && result
+        ? copyableResult(
+            result,
+            activeAction.format,
+            snapshotOutput(activeAction),
+            resultSource,
+          )
+        : "",
+    [activeAction, result, resultSource],
+  );
+  const revision = useMemo(
+    () =>
+      phase === "done" && activeAction && session?.selection?.canReplace
+        ? replacementText(result, activeAction)
+        : "",
+    [phase, activeAction, session?.selection?.canReplace, result],
+  );
   const resultShortcut =
-    working && phase === "done" && !hasEdits && !editing && result
+    working && phase === "done" && !hasEdits && !editing && output.trim()
       ? mac
         ? "Meta+C"
         : "Control+C"
       : undefined;
   const copiedResult = copied === "result" || copied === "shortcut";
-  function resultText() {
-    return activeAction
-      ? copyableResult(
-          result,
-          activeAction.format,
-          snapshotOutput(activeAction),
-          resultSource,
-        )
-      : "";
-  }
   const readingKey = useEffectEvent((event: KeyboardEvent) => {
     if (session?.id !== sessionId.current) return;
     const shortcut = readingShortcut(event, mac);
@@ -802,8 +812,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     )
       event.preventDefault();
     if (shortcut !== "copy" || !resultShortcut) return;
-    const output = resultText();
-    if (!output.trim()) return;
     event.preventDefault();
     void copy(output, "shortcut");
   });
@@ -1641,7 +1649,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                         : t("复制结果") +
                           (resultShortcut ? (mac ? " · ⌘ C" : " · Ctrl+C") : "")
                     }
-                    onClick={() => void copy(resultText())}
+                    disabled={!output.trim()}
+                    onClick={() => void copy(output)}
                   >
                     {copiedResult ? (
                       <Check size={16} />
@@ -1656,7 +1665,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                           ? noteDraft.current?.targetLanguage
                           : undefined
                       }
-                      text={resultText()}
+                      text={output}
                     />
                   )}
                   {phase === "done" && currentCommand && noteDraft.current && (
@@ -1696,7 +1705,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     session?.source === "selection" &&
                     session.selection?.canReplace &&
                     phase === "done" &&
-                    activeAction.format === "writing" &&
+                    !!revision &&
                     resultSource === session.selection.text && (
                       <button
                         className="text-button"
@@ -1704,12 +1713,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                           try {
                             await window.readfinch.call("replace", {
                               token: session.selection!.token,
-                              text: copyableResult(
-                                result,
-                                "writing",
-                                snapshotOutput(activeAction),
-                                resultSource,
-                              ),
+                              text: revision,
                             });
                             await window.readfinch.call("window", {
                               command: "dismiss",

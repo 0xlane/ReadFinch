@@ -767,6 +767,8 @@
   "配置": "Configuration",
   "提示词": "Prompts",
   "模型未返回完整结果，可重新生成。": "The model returned an incomplete answer. Try generating again.",
+  "模型未返回改后版本，请重新生成。": "The model returned no revision. Try generating again.",
+  "无法替换原文，请检查改后版本。": "Couldn’t replace the original. Check the revision.",
   "图标 ID": "Icon ID",
   "请输入本地图标库中的完整 ID，例如 tabler:book-2。": "Enter a full local icon ID, such as tabler:book-2.",
   "选择图标": "Choose an icon",

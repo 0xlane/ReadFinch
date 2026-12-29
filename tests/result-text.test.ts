@@ -3,7 +3,13 @@ import test from "node:test";
 import { defaultConfig } from "../src/shared/config";
 import { snapshotOutput, type OutputField } from "../src/shared/action-output";
 import { getLocale, setLocale } from "../src/shared/i18n";
-import { copyableResult, structuredResult } from "../src/shared/result-text";
+import {
+  canReplaceWith,
+  copyableResult,
+  replacementText,
+  structuredResult,
+  validateActionResult,
+} from "../src/shared/result-text";
 
 function sample(id: string) {
   const action = defaultConfig().actions.find((item) => item.id === id)!;
@@ -128,4 +134,78 @@ test("old dictionary results copy all readable details, including memory tips", 
     structuredResult('{"term":"orange","definition":"a fru', true),
     { term: "orange", definition: "a fru" },
   );
+});
+
+const writing = defaultConfig().actions.find((a) => a.id === "polish")!;
+const revisionField: OutputField = {
+  ...field,
+  id: "improve-writing-improved",
+  name: "Edited paragraph",
+};
+const renamed = { ...writing, outputSchema: [revisionField] };
+
+test("missing or incomplete revisions can neither replace the original nor clear the clipboard", () => {
+  for (const revision of [null, "", "  \n\t\u3000"]) {
+    const raw = JSON.stringify({ [revisionField.name]: revision });
+    assert.throws(() => validateActionResult(raw, renamed), /改后版本/);
+    assert.equal(replacementText(raw, renamed), "");
+    assert.equal(copyableResult(raw, "writing", snapshotOutput(renamed)), "");
+  }
+  for (const invalid of [
+    "not JSON",
+    '{"Edited paragraph":"partial',
+    "{}",
+    '{"Edited paragraph":33}',
+  ])
+    assert.equal(replacementText(invalid, renamed), "");
+});
+
+test("only the identified model revision can replace text, including when renamed", () => {
+  const value = "  第一行\r\n\n  Second line. \n";
+  const raw = JSON.stringify({ [revisionField.name]: value });
+  assert.equal(replacementText(raw, renamed), value);
+  assert.equal(copyableResult(raw, "writing", snapshotOutput(renamed)), value);
+  const custom = {
+    ...renamed,
+    outputSchema: [{ ...revisionField, id: "custom-field" }],
+  };
+  assert.doesNotThrow(() => validateActionResult(raw, custom));
+  assert.equal(copyableResult(raw, "writing", snapshotOutput(custom)), value);
+  assert.equal(replacementText(raw, custom), "");
+  assert.equal(replacementText(raw, { ...renamed, format: "markdown" }), "");
+  const selectionOnly = {
+    ...renamed,
+    outputSchema: [{ ...revisionField, source: "selection" as const }, field],
+  };
+  assert.equal(
+    replacementText(
+      JSON.stringify({ [field.name]: "a suggestion" }),
+      selectionOnly,
+    ),
+    "",
+  );
+  const legacy = { ...writing, outputSchema: undefined };
+  assert.equal(
+    replacementText(JSON.stringify({ improved: value }), legacy),
+    value,
+  );
+  assert.equal(
+    replacementText(JSON.stringify({ revision: value }), legacy),
+    value,
+  );
+  assert.equal(replacementText('{"explanation":"helpful note"}', legacy), "");
+  assert.equal(replacementText("arbitrary notes", legacy), "");
+  assert.doesNotThrow(() => validateActionResult("arbitrary notes", legacy));
+  assert.equal(copyableResult("arbitrary notes", "writing"), "arbitrary notes");
+  assert.equal(copyableResult('{"revision":null}', "writing"), "");
+});
+
+test("a large valid revision stays copyable even when the native selection limit is exceeded", () => {
+  const text = "字".repeat(100001);
+  assert.equal(canReplaceWith(text.slice(1)), true);
+  assert.equal(canReplaceWith("  \r\n"), false);
+  assert.equal(canReplaceWith("before\0after"), false);
+  const raw = JSON.stringify({ [revisionField.name]: text });
+  assert.equal(copyableResult(raw, "writing", snapshotOutput(renamed)), text);
+  assert.equal(replacementText(raw, renamed), "");
 });

@@ -2,6 +2,7 @@ import {
   useEffect,
   useEffectEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -84,6 +85,13 @@ export function LocalNotebook({
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState<NoteSummary | null>(null);
   const { copy, copied, copyError } = useCopyFeedback(selected);
+  const output = useMemo(
+    () =>
+      note
+        ? copyableResult(note.result, note.format, note.outputView, note.source)
+        : "",
+    [note],
+  );
   const pageRef = useRef<HTMLDivElement>(null);
   const clickedText = useRef<Element | null>(null);
   const restoreReading = useRef<(() => void) | undefined>(undefined);
@@ -489,16 +497,8 @@ export function LocalNotebook({
                       <footer>
                         <button
                           className="secondary"
-                          onClick={() =>
-                            void copy(
-                              copyableResult(
-                                note.result,
-                                note.format,
-                                note.outputView,
-                                note.source,
-                              ),
-                            )
-                          }
+                          disabled={!output.trim()}
+                          onClick={() => void copy(output)}
                         >
                           {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
                           {copied ? t("已复制") : t("复制结果")}

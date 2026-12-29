@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { diffWordsWithSpace } from "diff";
 import { locateAnnotations } from "../shared/annotations";
+import { revisionText } from "../shared/result-text";
 import { t } from "../shared/i18n";
 import { useCopyFeedback } from "./useCopyFeedback";
 const string = (value: unknown) => (typeof value === "string" ? value : "");
@@ -18,7 +19,7 @@ export function WritingResult({
   const [showDiff, setShowDiff] = useState(false);
   const [hideFixes, setHideFixes] = useState(false);
   const [showImproved, setShowImproved] = useState(true);
-  const revision = string(data.revision || data.improved);
+  const revision = revisionText(data.revision || data.improved);
   const { copy, copied, copyError } = useCopyFeedback(revision);
   const revisedParts = useMemo(
     () =>

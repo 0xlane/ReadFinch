@@ -84,7 +84,8 @@ import {
   toolbarSurfaces,
 } from "../core/toolbar-placement";
 import { basicLanguage, detectLanguage } from "../core/language";
-import { parseOutput, jsonContract } from "../shared/action-output";
+import { jsonContract } from "../shared/action-output";
+import { canReplaceWith, validateActionResult } from "../shared/result-text";
 import { promptVariables } from "../shared/config";
 import { assetsReady, offlineRecognize } from "../core/ocr";
 import {
@@ -2439,11 +2440,7 @@ async function handle(
           signal,
           (text, thinking) => emit({ text, thinking }),
           input.refresh,
-          action.outputSchema
-            ? (raw) => {
-                parseOutput(raw, action.outputSchema!);
-              }
-            : undefined,
+          (raw) => validateActionResult(raw, action),
         );
         const suggestion = pendingSuggestions.get(win);
         if (suggestion?.id === input.id && answer.trim()) {
@@ -2754,12 +2751,13 @@ async function handle(
     case "clipboardWrite":
       await clipboard.writeText(clipboardText.parse(arg.text));
       return;
-    case "replace":
+    case "replace": {
       if (!allowedSelection()) throw Error(t("原选区已失效，请复制结果"));
-      return native.replace(
-        z.string().parse(arg.token),
-        safeText.parse(arg.text),
-      );
+      const text = z.string().parse(arg.text);
+      if (!canReplaceWith(text))
+        throw Error(t("无法替换原文，请检查改后版本。"));
+      return native.replace(z.string().parse(arg.token), text);
+    }
     case "selectionOpen":
       if (
         isToolbarWindow(win) &&

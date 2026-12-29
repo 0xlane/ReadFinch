@@ -1,0 +1,161 @@
+// Run with node --import tsx scripts/writing-revision-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+import { capturePanel } from "./capture-panel.mjs";
+
+const dir = path.resolve(".local/writing-revision-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const errors = [];
+let requests = 0,
+  revision = null;
+const server = createServer(async (req, res) => {
+  for await (const _ of req) {
+    /* consume request */
+  }
+  const content = JSON.stringify({
+    场合: "Test",
+    标注: "[]",
+    改后: revision,
+    总评: "Comment " + ++requests,
+  });
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  res.end(
+    "data: " +
+      JSON.stringify({ choices: [{ delta: { content } }] }) +
+      "\n\ndata: [DONE]\n\n",
+  );
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+config.defaults.sourceLanguage = "English";
+config.defaults.targetLanguage = "简体中文";
+config.cache.enabled = true;
+config.noteSuggestion.enabled = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+Object.assign(config.providers[0], {
+  model: "writing-test",
+  endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  requiresKey: false,
+});
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env, READFINCH_TEST_HOOKS: "1" };
+delete env.ELECTRON_RUN_AS_NODE;
+let app, panel;
+try {
+  app = await electron.launch({
+    args: [".", "--data-dir=" + dir, "--settings"],
+    env,
+  });
+  app.on("window", (page) =>
+    page.on("pageerror", (e) => errors.push(e.message)),
+  );
+  const main = await app.firstWindow();
+  await main.locator(".settings-content").waitFor();
+  await app.evaluate(({ clipboard }) => {
+    globalThis.writes = [];
+    const write = async (text) => {
+      globalThis.writes.push(text);
+    };
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
+  });
+  // Use a synthetic replaceable selection. Never perform native replacement.
+  const select = async (index) => {
+    await app.evaluate(
+      (_, index) =>
+        globalThis.__readfinchTest.select({
+          token: "writing-" + index,
+          text: "A test phrase.",
+          app: "ReadFinch test",
+          x: 405,
+          y: 221,
+          canReplace: true,
+        }),
+      index,
+    );
+    await main.evaluate(() =>
+      window.readfinch.call("selectionOpen", { actionId: "polish" }),
+    );
+  };
+  await select(1);
+  panel =
+    app.windows().find((w) => w.url().includes("mode=panel")) ??
+    (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
+  panel.setDefaultTimeout(6500);
+  const button = (name) => panel.getByRole("button", { name, exact: true });
+  const replace = button("替换原文");
+  const copy = panel
+    .locator(".rf-result > .rf-inline-tools")
+    .getByRole("button", { name: "复制结果", exact: true });
+  const incomplete = async (number) => {
+    await panel.getByText("Comment " + number, { exact: true }).waitFor();
+    await panel.getByText("模型未返回改后版本，请重新生成。").waitFor();
+    await button("重试").waitFor();
+    assert.equal(await replace.count(), 0);
+    assert.equal(await panel.locator(".revision").count(), 0);
+    assert.equal(await button("保存到本地笔记库").count(), 0);
+    assert.ok(await copy.isDisabled());
+    assert.equal(requests, number);
+  };
+  await incomplete(1);
+  await capturePanel(app, panel, path.join(dir, "incomplete.png"));
+  revision = "";
+  await select(2);
+  await incomplete(2);
+  revision = "  \n  ";
+  await select(3);
+  await incomplete(3);
+  assert.deepEqual(await app.evaluate(() => globalThis.writes), []);
+  console.log(
+    "Blank revisions remain retryable and never enable replace, copy, save or cache reuse",
+  );
+
+  revision = "  An improved phrase.\n  ";
+  await button("重试").click();
+  await replace.waitFor();
+  await copy.click();
+  await panel.locator('.rf-inline-tools [title="已复制"]').waitFor();
+  assert.deepEqual(await app.evaluate(() => globalThis.writes), [revision]);
+  assert.equal(requests, 4);
+  revision = null;
+  await button("重新生成").click();
+  await incomplete(5);
+  await button("恢复上次结果").click();
+  await replace.waitFor();
+  assert.equal(
+    await panel.locator(".revision").textContent(),
+    "  An improved phrase.\n  ",
+  );
+  assert.equal(requests, 5);
+  await app.evaluate(() => globalThis.__readfinchTest.clearSelection());
+  await replace.waitFor({ state: "detached" });
+  assert.ok(await copy.isEnabled());
+  console.log(
+    "Only a complete revision with its original live selection can replace text",
+  );
+  assert.deepEqual(errors, []);
+} catch (error) {
+  if (panel && !panel.isClosed()) {
+    console.error({
+      errors,
+      requests,
+      text: (await panel.locator("body").innerText()).slice(-380),
+    });
+    await capturePanel(app, panel, path.join(dir, "failure.png")).catch(
+      () => {},
+    );
+  }
+  throw error;
+} finally {
+  await app?.close();
+  server.closeAllConnections();
+  server.close();
+}
