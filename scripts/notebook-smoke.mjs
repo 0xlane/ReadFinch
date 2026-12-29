@@ -36,8 +36,6 @@ const translatedField = noteFields(
 const examples = {
   1: { result: "Long note\n\n".repeat(80) },
   4: { result: literal, notebook: "Old name", notebaseId: "reading-a" },
-  8: { notebook: "取消", notebaseId: "previous-reading" },
-  7: { excerpt },
   5: {
     actionId: "custom",
     actionName: "Markdown",
@@ -46,6 +44,13 @@ const examples = {
   6: {
     outputView: { outputSchema: [translatedField] },
     result: JSON.stringify({ [translatedField.name]: "Mapped translation" }),
+  },
+  7: { excerpt },
+  8: { notebook: "取消", notebaseId: "previous-reading" },
+  9: {
+    title: "X".repeat(240),
+    notebook: "A".repeat(80),
+    actionName: "Z".repeat(100),
   },
 };
 const ids = notes.saveMany(
@@ -650,6 +655,42 @@ try {
     await main
       .getByLabel("Search notes", { exact: true })
       .evaluate((el) => el === document.activeElement),
+  );
+  await open(ids[9]);
+  await detail.getByText("Passage 9", { exact: true }).waitFor();
+  const longRow = main.locator(".note-row[aria-expanded=true]");
+  for (const width of [760, 940]) {
+    await app.evaluate(
+      ({ BrowserWindow }, width) =>
+        BrowserWindow.getAllWindows()
+          .find((w) => w.webContents.getURL().includes("mode=main"))
+          .setContentSize(width, 650),
+      width,
+    );
+    await main.waitForFunction(
+      (width) => Math.abs(innerWidth - width) <= 3,
+      width,
+    );
+    await longRow.evaluate((el) => el.scrollIntoView({ block: "center" }));
+    const bounded = await longRow.evaluate((row) => {
+      const label = row.querySelector(".note-identity");
+      const date = row.querySelector("time").getBoundingClientRect();
+      return (
+        label.scrollWidth <= label.clientWidth + 1 &&
+        [...label.children].every(
+          (el) => el.getBoundingClientRect().right < date.left,
+        ) &&
+        label.querySelector("small").scrollWidth <= label.clientWidth + 1
+      );
+    });
+    assert.ok(
+      bounded,
+      "Long names and titles must stay clear of the date and arrow",
+    );
+    await main.screenshot({ path: path.join(dir, "long-" + width + ".png") });
+  }
+  console.log(
+    "Unbroken notebook and command names stay readable beside the date at both window widths",
   );
   assert.deepEqual(errors, []);
 } catch (error) {
