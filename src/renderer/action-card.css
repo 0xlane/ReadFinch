@@ -112,6 +112,13 @@ button:where([data-speak]:enabled:hover) {
   color: var(--text);
   background: var(--subtle);
 }
+:where([data-speak][role="button"][tabindex]) {
+  cursor: pointer;
+}
+:where([data-speak][role="button"][tabindex]:hover) {
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
 :where(button[data-speak]:not([data-speak-icon])) {
   margin-block: 2px;
 }

@@ -1,5 +1,5 @@
 import { t } from "../shared/i18n";
-import { selectedReadingRange } from "./keyboard";
+import { isComposing, selectedReadingRange } from "./keyboard";
 import type { useSpeechStatus } from "./speech";
 
 export type CardReader = {
@@ -32,6 +32,13 @@ export function cardReaders(
     if (el instanceof HTMLButtonElement) {
       el.disabled = !enabled || !words;
       if (icon) el.dataset.speakIcon = "";
+    } else if (
+      el.hasAttribute("data-speak") &&
+      !el.closest("button, summary")
+    ) {
+      el.setAttribute("role", "button");
+      if (enabled && words) el.tabIndex = 0;
+      else el.setAttribute("aria-disabled", "true");
     }
     readers.set(el, {
       key: prefix + ":" + readers.size,
@@ -66,9 +73,9 @@ export function bindCardSpeech(
   const click = (event: MouseEvent) => {
     const el =
       event.target instanceof Element
-        ? event.target.closest<HTMLElement>("[data-speak]")
+        ? event.target.closest<HTMLElement>("button, summary, [data-speak]")
         : null;
-    if (!el || event.defaultPrevented) return;
+    if (!el?.hasAttribute("data-speak") || event.defaultPrevented) return;
     const reader = readers.get(el);
     if (!reader?.words) return;
     cancel();
@@ -91,9 +98,51 @@ export function bindCardSpeech(
     }, 300);
     signal.addEventListener("abort", () => clearTimeout(timer));
   };
+  // Keep native button activation. For text, Enter activates on press and
+  // Space activates on release only if focus stayed on the same control.
+  let space: HTMLElement | null = null;
+  const release = () => {
+    space = null;
+  };
+  const key = (event: KeyboardEvent) => {
+    const el = event.target;
+    if (
+      !(el instanceof HTMLElement) ||
+      !el.hasAttribute("data-speak") ||
+      !readers.get(el)?.words ||
+      (event.key !== "Enter" && event.key !== " ") ||
+      event.defaultPrevented
+    )
+      return;
+    if (event.repeat || isComposing(event)) {
+      event.preventDefault();
+      return;
+    }
+    if (
+      el.getAttribute("role") !== "button" ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey
+    )
+      return;
+    event.preventDefault();
+    if (event.type === "keydown") {
+      if (event.key === "Enter") el.click();
+      else space = el;
+    } else if (event.key === " " && space === el) {
+      release();
+      el.click();
+    }
+  };
+  wrap.addEventListener("keydown", key);
+  wrap.addEventListener("keyup", key);
+  wrap.addEventListener("focusout", release);
   wrap.addEventListener("click", click);
   return () => {
     cancel();
+    wrap.removeEventListener("keydown", key);
+    wrap.removeEventListener("keyup", key);
+    wrap.removeEventListener("focusout", release);
     wrap.removeEventListener("click", click);
   };
 }

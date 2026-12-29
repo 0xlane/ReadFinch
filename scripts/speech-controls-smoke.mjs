@@ -333,8 +333,11 @@ try {
   );
   const word = button(card, "朗读");
   const example = button(card, "朗读例句");
-  await word.click();
+  await word.focus();
+  await main.keyboard.down("Enter");
   await until(() => speech.length === 8, "dictionary term request");
+  await main.keyboard.down("Enter");
+  await main.keyboard.up("Enter");
   assert.equal(await stop.getAttribute("data-speak-state"), "loading");
   assert.equal(await example.getAttribute("aria-pressed"), "false");
   await example.press("Enter");
@@ -403,14 +406,29 @@ try {
     "read a marked phrase from its highlight",
   );
   assert.equal(speech[11].input, "Flowers bloom in spring.");
-  await card.getByText("First blossom").click();
+  const blossom = button(card, "First blossom");
+  await main.keyboard.press("Tab");
+  assert.ok(await blossom.evaluate((el) => el.matches(":focus")));
+  await main.keyboard.down("Space");
+  assert.equal(await blossom.getAttribute("aria-pressed"), "false");
+  await main.keyboard.up("Space");
   await until(
     () => speech.length === 13 && speech[11].cancelled,
     "read a passage supplied as an annotation attribute",
   );
   assert.equal(speech[12].input, "First blossom");
+  await blossom.press("Enter");
+  await until(() => speech[12].cancelled, "stop reading with Enter");
+  await main.keyboard.down("Space");
+  await main.keyboard.press("Shift+Tab");
+  await main.keyboard.up("Space");
+  const spring = button(card, "Flowers bloom in spring.");
+  assert.ok(await spring.evaluate((el) => el.matches(":focus")));
+  await spring.press("Enter");
+  await until(() => speech.length === 14, "start marked text with Enter");
+  assert.equal(speech[13].input, "Flowers bloom in spring.");
   await preview("sentence");
-  await until(() => speech[12].cancelled, "stop the custom card");
+  await until(() => speech[13].cancelled, "stop the custom card");
   console.log(
     "Dictionary controls and bilingual readings switch independently",
   );
