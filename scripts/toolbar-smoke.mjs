@@ -105,6 +105,69 @@ async function move(x, y, options, page = popup) {
   await page.mouse.move(x, y, options);
 }
 
+async function checkToolbarSpeech() {
+  // Keep playback inside the isolated fixture and control every transition.
+  await pill.evaluate(() => {
+    window.SpeechSynthesisUtterance = class {};
+    window.speechSynthesis.getVoices = () => [];
+    window.speechSynthesis.speak = (utterance) => {
+      window.currentReading = utterance;
+    };
+    window.speechSynthesis.cancel = () => {
+      window.currentReading = null;
+    };
+  });
+  await click(button(popup, "朗读"));
+  for (const page of [popup, pill]) {
+    const stop = button(page, "停止朗读");
+    await stop.waitFor();
+    assert.equal(await stop.getAttribute("aria-busy"), "true");
+    assert.equal(await stop.getAttribute("title"), "正在准备音频，点击停止");
+  }
+  await pill.evaluate(() => {
+    window.speechSynthesis.getVoices = () => [
+      {
+        voiceURI: "test:reader",
+        name: "Test",
+        default: true,
+        localService: true,
+        lang: "en-US",
+      },
+    ];
+    window.speechSynthesis.dispatchEvent(new Event("voiceschanged"));
+  });
+  await until(
+    async () =>
+      (await button(popup, "停止朗读").getAttribute("aria-busy")) === "false",
+    "playback started",
+  );
+  await pill.evaluate(() => window.currentReading.onerror(new Event("error")));
+  for (const page of [popup, pill]) {
+    const retry = button(page, "重试朗读");
+    await retry.waitFor();
+    assert.equal(await retry.getAttribute("aria-pressed"), "false");
+    assert.equal(
+      await retry.getAttribute("aria-description"),
+      "系统语音播放失败，请更换音色重试。",
+    );
+    assert.equal(
+      await retry.getAttribute("title"),
+      await retry.getAttribute("aria-description"),
+    );
+  }
+  await click(button(popup, "重试朗读"));
+  await button(pill, "停止朗读").waitFor();
+  await click(button(popup, "停止朗读"));
+  await button(pill, "朗读").waitFor();
+  assert.equal(
+    await button(popup, "朗读").getAttribute("aria-description"),
+    null,
+  );
+  check(
+    "Both toolbar surfaces share voice preparation, playback errors, retry and stop",
+  );
+}
+
 async function checkLongMenu() {
   const { config, revision } = await state();
   const template = config.actions.find((a) => a.id === "dictionary");
@@ -408,6 +471,11 @@ try {
   async function hoverMore() {
     await hover(more);
     await menu.waitFor();
+    const menuWindow = await app.browserWindow(popup);
+    await until(
+      () => menuWindow.evaluate((win) => win.isVisible()),
+      "visible command menu",
+    );
   }
   await leaveMore();
   await hoverMore();
@@ -507,6 +575,7 @@ try {
   check(
     "Pinning and sorting do not leave the menu permanently open; an active drag stays open and an outside drop closes it",
   );
+  await checkToolbarSpeech();
   await click(
     rows
       .filter({ has: popup.locator('[aria-label="调整顺序 翻译"]') })

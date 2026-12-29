@@ -71,6 +71,9 @@
 .sentence-icon {
   color: #6298f6;
 }
+.toolbar-speech-error {
+  color: var(--error);
+}
 .toolbar-menu {
   display: flex;
   flex-direction: column;

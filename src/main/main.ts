@@ -77,6 +77,7 @@ import {
   toolbarEnabled,
   toolbarItems,
   type ToolbarMenu,
+  type ToolbarSpeech,
   type ToolbarView,
 } from "../shared/toolbar";
 import {
@@ -174,7 +175,7 @@ let toolbarPopupEpoch = 0;
 let toolbarPopupPainted = 0;
 let toolbarPopupFocus = false;
 let toolbarPopupView: ToolbarView | null = null;
-let toolbarReading = false;
+let toolbarSpeech: ToolbarSpeech = { status: "idle" };
 let panel: BrowserWindow | undefined;
 let overlay: BrowserWindow | undefined;
 let tray: Tray | undefined;
@@ -790,7 +791,7 @@ function hideToolbarPopup() {
 }
 function hideToolbar() {
   toolbarRequested = false;
-  toolbarReading = false;
+  toolbarSpeech = { status: "idle" };
   hideToolbarPopup();
   stopToolbarHover();
   native.setToolbarBounds();
@@ -892,7 +893,7 @@ function updateToolbar(): ToolbarView | null {
     app: selection.app,
     mode: toolbarMenu,
     bar: surfaces.bar.bar,
-    reading: toolbarReading,
+    speech: toolbarSpeech,
     paintEpoch: toolbarBarEpoch,
   };
   send(pill, "toolbarState", state);
@@ -1112,7 +1113,7 @@ function showPill(selection: Selection, anchor = selectionAnchor(selection)) {
     return;
   }
   toolbarHover.reset();
-  toolbarReading = false;
+  toolbarSpeech = { status: "idle" };
   toolbarBarEpoch++;
   toolbarBarPainted = 0;
   toolbarRequested = true;
@@ -2111,12 +2112,24 @@ async function handle(
               true,
             );
           return;
-        case "speech-state":
-          if (win === pill && toolbarReading !== !!arg.active) {
-            toolbarReading = z.boolean().parse(arg.active);
+        case "speech-state": {
+          if (win !== pill) return;
+          const status = z
+            .enum(["idle", "loading", "playing", "error"])
+            .parse(arg.speech?.status);
+          const error =
+            status === "error"
+              ? z.string().max(2000).parse(arg.speech.error)
+              : undefined;
+          if (
+            toolbarSpeech.status !== status ||
+            toolbarSpeech.error !== error
+          ) {
+            toolbarSpeech = { status, error };
             updateToolbar();
           }
           return;
+        }
         case "drag":
           toolbarHover.drag(
             toolbarMenu === "more" && z.boolean().parse(arg.active),

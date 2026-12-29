@@ -7,7 +7,15 @@ import {
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import { EllipsisVertical, GripVertical, Plus, Square, X } from "lucide-react";
+import {
+  EllipsisVertical,
+  GripVertical,
+  LoaderCircle,
+  Plus,
+  Square,
+  VolumeX,
+  X,
+} from "lucide-react";
 import {
   toolbarItems,
   type ToolbarCommand,
@@ -52,18 +60,46 @@ export function SelectionToolbar({
   const [view, setView] = useState<ToolbarView | null>(null);
   const [over, setOver] = useState("");
   const speech = useSpeechStatus();
-  const localReading =
-    speech.key === "toolbar:" + view?.token &&
-    (speech.status === "loading" || speech.status === "playing");
-  const reading = surface === "menu" ? !!view?.reading : localReading;
+  const current = speech.key === "toolbar:" + view?.token;
+  const localStatus = current ? speech.status : "idle";
+  const localError =
+    current && speech.error ? speech.error.slice(0, 2000) : undefined;
+  const status = surface === "menu" ? view?.speech.status : localStatus;
+  const error = surface === "menu" ? view?.speech.error : localError;
+  const loading = status === "loading";
+  const reading = loading || status === "playing";
   const speechToggle = useRef<() => void>(() => {});
-  const itemLabel = (item: ToolbarItem) =>
-    !item.action && reading ? t("停止朗读") : item.name;
-  const itemTitle = (item: ToolbarItem) =>
-    (!item.action && speech.error ? speech.error : itemLabel(item)) +
-    (item.action?.shortcut ? " · " + formatShortcut(item.action.shortcut) : "");
-  const itemIcon = (item: ToolbarItem) =>
-    !item.action && reading ? <Square size={15} /> : icon(item);
+  function itemLabel(item: ToolbarItem) {
+    if (item.action) return item.name;
+    if (error) return t("重试朗读");
+    return reading ? t("停止朗读") : item.name;
+  }
+  function itemProps(item: ToolbarItem) {
+    const label = itemLabel(item);
+    if (!item.action)
+      return {
+        "aria-label": label,
+        "aria-description": error,
+        "aria-pressed": reading,
+        "aria-busy": loading,
+        title: loading ? t("正在准备音频，点击停止") : error || label,
+      };
+    return {
+      "aria-label": label,
+      title:
+        label +
+        (item.action.shortcut
+          ? " · " + formatShortcut(item.action.shortcut)
+          : ""),
+    };
+  }
+  function itemIcon(item: ToolbarItem) {
+    if (item.action) return icon(item);
+    if (loading) return <LoaderCircle size={16} className="spin" />;
+    if (reading) return <Square size={14} fill="currentColor" />;
+    if (error) return <VolumeX size={18} className="toolbar-speech-error" />;
+    return icon(item);
+  }
   const cancelDrag = useRef<(() => void) | null>(null);
   const pressedMenu = useRef<{
     mode: "more" | "disable";
@@ -129,8 +165,11 @@ export function SelectionToolbar({
   }, []);
   useEffect(() => {
     if (surface !== "bar" || !view) return;
-    send({ type: "speech-state", active: localReading });
-  }, [surface, view?.token, localReading]);
+    send({
+      type: "speech-state",
+      speech: { status: localStatus, error: localError },
+    });
+  }, [surface, view?.token, localStatus, localError]);
   useEffect(() => {
     if (surface !== "bar") return;
     const runSpeech = (event: Event) => {
@@ -243,8 +282,7 @@ export function SelectionToolbar({
               .map((item) => (
                 <button
                   key={item.key}
-                  aria-label={itemLabel(item)}
-                  title={itemTitle(item)}
+                  {...itemProps(item)}
                   onClick={() => void run(item)}
                 >
                   {itemIcon(item)}
@@ -340,8 +378,7 @@ export function SelectionToolbar({
                 </button>
                 <button
                   className="toolbar-command"
-                  aria-label={itemLabel(item)}
-                  title={itemTitle(item)}
+                  {...itemProps(item)}
                   onClick={() => void run(item)}
                 >
                   {itemIcon(item)}

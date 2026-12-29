@@ -1,6 +1,10 @@
 import type { Action, Config } from "./config";
 
 export type ToolbarMenu = "none" | "more" | "disable";
+export type ToolbarSpeech = {
+  status: "idle" | "loading" | "playing" | "error";
+  error?: string;
+};
 export type ToolbarRect = {
   x: number;
   y: number;
@@ -14,13 +18,13 @@ export type ToolbarView = {
   bar: ToolbarRect;
   popup?: ToolbarRect;
   paintEpoch?: number;
-  reading?: boolean;
+  speech: ToolbarSpeech;
 };
 export type ToolbarCommand = { token: string } & (
   | { type: "menu"; mode: ToolbarMenu; focus?: boolean }
   | { type: "drag"; active: boolean }
   | { type: "speak" }
-  | { type: "speech-state"; active: boolean }
+  | { type: "speech-state"; speech: ToolbarSpeech }
   | { type: "pin"; key: string; pinned: boolean }
   | { type: "move"; key: string; over: string }
   | { type: "step"; key: string; direction: "up" | "down" }
