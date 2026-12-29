@@ -1,4 +1,4 @@
-import { franc } from "franc";
+import { franc, francAll } from "franc";
 import type { Config, TextProfile } from "../shared/config";
 import { complete } from "./providers";
 
@@ -19,13 +19,31 @@ function languageTag(result: string): string {
   }
 }
 
+function francLanguage(sample: string): string {
+  if (sample.length >= 10) return languageTag(franc(sample));
+  // A short word can still have a distinctive script. Only trust it when
+  // every letter belongs to the same single language in franc's index.
+  // Keep isolated symbols (π = 3.14) and shared alphabets undetermined.
+  if (/\p{Script=Latin}/u.test(sample) || !/\p{L}\p{M}*\p{L}/u.test(sample))
+    return "und";
+  let language: string | undefined;
+  for (const letter of new Set(sample.match(/\p{L}/gu))) {
+    const candidates = francAll(letter, { minLength: 1 });
+    if (candidates.length !== 1) return "und";
+    const [code] = candidates[0];
+    if (language && language !== code) return "und";
+    language = code;
+  }
+  return languageTag(language ?? "und");
+}
+
 export function basicLanguage(text: string): string {
   const sample = text.trim().slice(0, 2000);
   // A word selected for lookup is often shorter than franc's ten-letter threshold.
   if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(sample)) return "ja";
   if (/\p{Script=Hangul}/u.test(sample)) return "ko";
   if (/^\p{Script=Han}[\p{Script=Han}\p{P}\s]*$/u.test(sample)) return "zh";
-  return languageTag(franc(sample));
+  return francLanguage(sample);
 }
 
 export async function detectLanguage(
