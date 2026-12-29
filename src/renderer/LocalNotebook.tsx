@@ -16,6 +16,7 @@ import {
   LibraryBig,
   Search,
   Trash2,
+  X,
 } from "lucide-react";
 import { getLocale, t } from "../shared/i18n";
 import {
@@ -82,6 +83,7 @@ export function LocalNotebook({
   const readingId = useEffectEvent(() => selected || undefined);
   const [note, setNote] = useState<LocalNote | null>(null);
   const [failedNote, setFailedNote] = useState("");
+  const [missingNote, setMissingNote] = useState(false);
   const [retryRead, setRetryRead] = useState(0);
   const [revision, setRevision] = useState(0);
   const [listFailure, setListFailure] = useState<
@@ -110,6 +112,7 @@ export function LocalNotebook({
   >(noteId ? "link" : null);
   function changePage(next: number, edge: "page" | "last" = "page") {
     reveal.current = edge;
+    setMissingNote(false);
     setListFailure(null);
     setPendingAction(null);
     setSelected("");
@@ -165,6 +168,7 @@ export function LocalNotebook({
   }
   function resetFilter() {
     reveal.current = null;
+    setMissingNote(false);
     setListFailure(null);
     setPendingAction(null);
     setSelected("");
@@ -371,15 +375,25 @@ export function LocalNotebook({
     clickedText.current = null;
     setNote(null);
     setFailedNote("");
-    if (selected)
+    if (selected) {
+      setMissingNote(false);
       void window.readfinch
         .call("noteGet", { id: selected })
         .then((n) => {
-          if (current) setNote(n);
+          if (!current) return;
+          if (n) return setNote(n);
+          // A bookmark or stale row can outlive its note. Clear the pending
+          // jump and re-read the list without that ID.
+          reveal.current = null;
+          setSelected("");
+          setMissingNote(true);
+          setRevision((r) => r + 1);
+          focusControl(searchInput.current);
         })
         .catch(() => {
           if (current) setFailedNote(selected);
         });
+    }
     return () => {
       current = false;
     };
@@ -393,7 +407,7 @@ export function LocalNotebook({
     return destinations.get(summary.notebaseId ?? "") ?? summary.notebook;
   }
   const failureNotice = listFailure && (
-    <div className="alert error note-read-error" role="alert">
+    <div className="alert error note-read-notice" role="alert">
       <span>
         {listFailure === "list"
           ? t("暂时无法读取笔记列表。")
@@ -488,6 +502,22 @@ export function LocalNotebook({
           ))}
         </select>
       </div>
+      {missingNote && (
+        <div className="alert note-read-notice" role="status">
+          <span>{t("找不到这条笔记，可能已被删除。")}</span>
+          <button
+            className="icon-button"
+            aria-label={t("关闭通知")}
+            title={t("关闭通知")}
+            onClick={() => {
+              setMissingNote(false);
+              focusControl(searchInput.current);
+            }}
+          >
+            <X size={15} />
+          </button>
+        </div>
+      )}
       {(listFailure === "list" || listFailure?.edge === "last") &&
         failureNotice}
       {data &&
@@ -535,7 +565,7 @@ export function LocalNotebook({
                     <ChevronDown size={15} />
                   </button>
                   {selected === n.id && failedNote === n.id && (
-                    <div className="alert error note-read-error" role="alert">
+                    <div className="alert error note-read-notice" role="alert">
                       <span>{t("暂时无法读取这条笔记。")}</span>
                       <button
                         className="text-button"

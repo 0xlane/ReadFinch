@@ -503,14 +503,14 @@
 .note-row[aria-expanded="true"] > svg {
   transform: rotate(180deg);
 }
-.note-read-error {
+.note-read-notice {
   margin: 12px 15px;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
 }
-.note-read-error .text-button {
+.note-read-notice button {
   flex: none;
 }
 .note-row:hover,

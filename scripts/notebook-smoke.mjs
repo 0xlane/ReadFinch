@@ -425,6 +425,21 @@ try {
   assert.equal(await search.inputValue(), "été");
   console.log("Only an explicit confirmation deletes the named note");
 
+  await open(ids[12]);
+  const missing = main.getByText("找不到这条笔记，可能已被删除。");
+  await missing.waitFor();
+  await rows.first().waitFor();
+  await assertInView(missing);
+  assert.equal(await main.locator(".note-row[aria-expanded=true]").count(), 0);
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  await main.keyboard.insertText("Passage 11");
+  await main.keyboard.press("Enter");
+  await detail.getByText("Passage 11", { exact: true }).waitFor();
+  assert.equal(await missing.count(), 0);
+  console.log(
+    "A deleted bookmark explains what happened and leaves search ready",
+  );
+
   await open(ids[1]);
   const selectedSource = main.locator(".note-detail .note-source");
   await selectedSource.filter({ hasText: /^Passage 1$/ }).waitFor();
@@ -510,6 +525,18 @@ try {
   await main.keyboard.press("Escape");
   console.log(
     "Notebook names stay literal in filters, rows and delete dialogs across locales",
+  );
+  await open(ids[12]);
+  const gone = main.getByText(
+    "This note couldn’t be found. It may have been deleted.",
+  );
+  await gone.waitFor();
+  await main.getByRole("button", { name: "Dismiss notification" }).click();
+  assert.equal(await gone.count(), 0);
+  assert.ok(
+    await main
+      .getByLabel("Search notes", { exact: true })
+      .evaluate((el) => el === document.activeElement),
   );
   assert.deepEqual(errors, []);
 } catch (error) {
