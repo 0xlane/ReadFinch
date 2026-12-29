@@ -47,7 +47,8 @@ export const OutputSchema = z
     if (fields.some((f) => f.source === "selection" && f.type !== "string"))
       ctx.addIssue({ code: "custom", message: t("原文字段必须是字符串") });
   });
-export const LayoutSchema = z.string().max(32768);
+export const MAX_LAYOUT_LENGTH = 32_768;
+export const LayoutSchema = z.string().max(MAX_LAYOUT_LENGTH);
 export const SampleSchema = z.strictObject({
   selection: z.string().max(6000),
   targetLanguage: z.string().max(80),

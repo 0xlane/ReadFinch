@@ -1,4 +1,10 @@
-import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
+import {
+  useImperativeHandle,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+} from "react";
 import { basicSetup } from "codemirror";
 import { EditorState } from "@codemirror/state";
 import {
@@ -8,7 +14,12 @@ import {
   ViewPlugin,
 } from "@codemirror/view";
 import { liquid } from "@codemirror/lang-liquid";
-import { fieldExpression, type OutputField } from "../shared/action-output";
+import {
+  fieldExpression,
+  MAX_LAYOUT_LENGTH,
+  type OutputField,
+} from "../shared/action-output";
+import { t } from "../shared/i18n";
 
 export type LiquidHandle = { insert: (snippet: string) => void };
 export default function LiquidEditor({
@@ -27,6 +38,7 @@ export default function LiquidEditor({
   const root = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null),
     notify = useRef(onChange);
+  const [tooLong, setTooLong] = useState(false);
   notify.current = onChange;
   useImperativeHandle(
     handle,
@@ -90,12 +102,17 @@ export default function LiquidEditor({
             "aria-readonly": String(locked),
             spellcheck: "false",
           }),
-          EditorState.transactionFilter.of((tr) =>
-            tr.newDoc.length > 32768 ? [] : tr,
-          ),
+          EditorState.transactionFilter.of((tr) => {
+            if (tr.newDoc.length <= MAX_LAYOUT_LENGTH) return tr;
+            setTooLong(true);
+            return [];
+          }),
           marks,
           EditorView.updateListener.of((change) => {
-            if (change.docChanged) notify.current(change.state.doc.toString());
+            if (change.docChanged) {
+              setTooLong(false);
+              notify.current(change.state.doc.toString());
+            }
           }),
         ],
       }),
@@ -131,5 +148,14 @@ export default function LiquidEditor({
       },
     });
   }, [value]);
-  return <div className="liquid-editor" ref={root} />;
+  return (
+    <>
+      <div className="liquid-editor" ref={root} />
+      {tooLong && (
+        <small className="form-error" role="alert">
+          {t("版式最多可包含 {0} 个字符，已保留原内容。", MAX_LAYOUT_LENGTH)}
+        </small>
+      )}
+    </>
+  );
 }

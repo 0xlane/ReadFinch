@@ -4,6 +4,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { _electron as electron } from "playwright";
 import { defaultConfig } from "../src/shared/config.ts";
+import { MAX_LAYOUT_LENGTH } from "../src/shared/action-output.ts";
+import { waitForConfig } from "./wait-for-config.mjs";
 
 const dir = path.resolve(".local/preview-" + Date.now());
 await mkdir(dir, { recursive: true });
@@ -97,6 +99,44 @@ async function checkView(scope, width, theme) {
   assert.equal(await card.getAttribute("data-theme"), theme);
   assert.equal(await main.locator("html").getAttribute("data-theme"), "light");
 }
+async function checkLayoutLimit() {
+  const code = studio.getByRole("textbox", {
+    name: "HTML + Liquid",
+    exact: true,
+  });
+  const layout = '<b>{{ ["释义"] }}</b>'.padStart(MAX_LAYOUT_LENGTH - 1, " ");
+  const stored = (value) =>
+    waitForConfig(
+      main,
+      (c) => c.actions.find((a) => a.id === "preview-test")?.layout === value,
+    );
+  await edit();
+  await code.press("ControlOrMeta+a");
+  await main.keyboard.insertText(layout);
+  await stored(layout);
+  await studio
+    .getByLabel("插入字段", { exact: true })
+    .selectOption({ label: "分数" });
+  const warning = studio.getByRole("alert");
+  await warning.waitFor();
+  assert.match(await warning.innerText(), /32768/);
+  await code.press("Space");
+  await warning.waitFor({ state: "detached" });
+  await stored(layout + " ");
+  await btn(studio, "关闭").click();
+  await btn(main, "编辑字段「释义」").click();
+  const form = dialog("编辑输出字段");
+  const name = form.getByLabel("字段名", { exact: true });
+  await name.fill("更长的字段名");
+  assert.ok(await btn(form, "保存").isDisabled());
+  assert.match(await form.getByRole("alert").innerText(), /32768/);
+  await name.fill("词义");
+  await btn(form, "保存").click();
+  await stored(layout.replace("释义", "词义") + " ");
+  console.log(
+    "Oversized snippets and field renames leave the last valid layout editable.",
+  );
+}
 try {
   await main.locator(".settings-content").waitFor();
   await main.evaluate(() =>
@@ -175,6 +215,7 @@ try {
   await main.keyboard.press("Escape");
   await studio.waitFor({ state: "detached" });
   await checkView(preview, 320, "dark");
+  await checkLayoutLimit();
   await main.evaluate(() =>
     window.readfinch.call("settingsOpen", {
       tab: "actions",

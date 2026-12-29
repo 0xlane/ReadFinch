@@ -3,6 +3,7 @@ import DOMPurify from "dompurify";
 import {
   defaultLayout,
   displayFields,
+  MAX_LAYOUT_LENGTH,
   type OutputView,
   type FieldValues,
 } from "../shared/action-output";
@@ -25,7 +26,7 @@ const engine = new Liquid({
   ownPropertyOnly: true,
   strictFilters: true,
   outputEscape: "escape",
-  parseLimit: 32768,
+  parseLimit: MAX_LAYOUT_LENGTH,
   renderLimit: 65,
   memoryLimit: 1_000_000,
 });

@@ -1,6 +1,7 @@
 import {
   useLayoutEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -10,6 +11,7 @@ import { t } from "../shared/i18n";
 import type { Action } from "../shared/config";
 import {
   fieldNameError,
+  MAX_LAYOUT_LENGTH,
   renameLayoutField,
   type OutputField,
 } from "../shared/action-output";
@@ -159,20 +161,37 @@ export function ActionFields({
   const dragging = useRef(""),
     [dragOver, setDragOver] = useState("");
   const before = fields.find((f) => f.id === draft?.id);
-  const validation =
-    draft &&
-    (fieldNameError(draft.name) ||
-      (fields.some((f) => f.id !== draft.id && f.name === draft.name.trim())
-        ? t("已有同名字段")
-        : draft.source === "selection" &&
-            !fields.some((f) => f.id !== draft.id && f.source === "model")
-          ? t("至少保留一个由 AI 生成的字段")
-          : ""));
+  const name = draft?.name.trim() ?? "";
+  const layout = useMemo(
+    () =>
+      before && action.layout && name && before.name !== name
+        ? renameLayoutField(action.layout, before.name, name)
+        : action.layout,
+    [action.layout, before?.name, name],
+  );
+  function validate(field: OutputField) {
+    const error = fieldNameError(name);
+    if (error) return error;
+    if (fields.some((f) => f.id !== field.id && f.name === name))
+      return t("已有同名字段");
+    if (
+      field.source === "selection" &&
+      !fields.some((f) => f.id !== field.id && f.source === "model")
+    )
+      return t("至少保留一个由 AI 生成的字段");
+    if (layout && layout.length > MAX_LAYOUT_LENGTH)
+      return t(
+        "改名后版式会超过 {0} 个字符，请缩短字段名或版式。",
+        MAX_LAYOUT_LENGTH,
+      );
+    return "";
+  }
+  const validation = draft && validate(draft);
   function commit() {
     if (!draft || validation) return;
     const next = {
       ...draft,
-      name: draft.name.trim(),
+      name,
       description: draft.source === "selection" ? "" : draft.description.trim(),
     };
     const outputSchema = before
@@ -190,14 +209,7 @@ export function ActionFields({
           [next.id]: next.type === "number" ? 0 : "",
         },
       };
-    update({
-      outputSchema,
-      sample,
-      layout:
-        before && action.layout && before.name !== next.name
-          ? renameLayoutField(action.layout, before.name, next.name)
-          : action.layout,
-    });
+    update({ outputSchema, sample, layout });
     setDraft(null);
   }
   function move(id: string, index: number) {
