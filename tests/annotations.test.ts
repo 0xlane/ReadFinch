@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   locateAnnotations,
+  locateHead,
   annotationSegments,
 } from "../src/shared/annotations";
 
@@ -25,6 +26,34 @@ test("nested, out-of-order and repeated literal annotations remain individually 
   assert.equal(segments.find((p) => p.start === 20)?.index, 3);
   assert.equal(segments.find((p) => p.start === 0)?.index, 1);
   assert.deepEqual(locateAnnotations(source, "invalid"), []);
+});
+
+test("a modifier points to the nearest complete word or phrase outside its own span", () => {
+  function linked(source: string, text: string, head: string) {
+    const [mark] = locateAnnotations(source, [{ text, head }]);
+    return locateHead(source, mark);
+  }
+  assert.deepEqual(
+    linked("The birds saw birds that birds like.", "that birds like", "birds"),
+    { start: 14, end: 19 },
+  );
+  assert.deepEqual(linked("birds and small birds", "small", " birds "), {
+    start: 16,
+    end: 21,
+  });
+  assert.deepEqual(linked("早到的男孩在读书", "早到的", "男孩"), {
+    start: 3,
+    end: 5,
+  });
+  assert.deepEqual(
+    linked("The blue birds in the tree", "in the tree", "blue birds"),
+    { start: 4, end: 14 },
+  );
+  assert.deepEqual(linked("art in art", "in", "art"), { start: 0, end: 3 });
+  assert.equal(linked("They start here", "here", "art"), undefined);
+  assert.equal(linked("birds that fly", "that fly", "bird"), undefined);
+  assert.equal(linked("birds that fly", "that fly", "fly"), undefined);
+  assert.equal(linked("birds that fly", "that fly", "  "), undefined);
 });
 
 test("a completed annotation remains visible while a later JSON string is still streaming", () => {

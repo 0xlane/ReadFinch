@@ -1,6 +1,10 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { annotationSegments, locateAnnotations } from "../shared/annotations";
+import {
+  annotationSegments,
+  locateAnnotations,
+  locateHead,
+} from "../shared/annotations";
 import { SpeechButton } from "./SpeechButton";
 import { isComposing } from "./keyboard";
 import { t } from "../shared/i18n";
@@ -10,6 +14,36 @@ import {
   sentenceDetails,
   sentenceRole,
 } from "../shared/sentence-labels";
+
+// Highlight across annotation boundaries without splitting words into more
+// Tab stops or replacing text nodes underneath an existing selection.
+function highlightHead(
+  paragraph: HTMLElement,
+  { start, end }: { start: number; end: number },
+) {
+  const nodes = document.createTreeWalker(paragraph, NodeFilter.SHOW_TEXT);
+  const range = new Range();
+  let offset = 0;
+  while (nodes.nextNode()) {
+    const node = nodes.currentNode as Text;
+    if (start >= offset && start < offset + node.length)
+      range.setStart(node, start - offset);
+    if (end <= offset + node.length) {
+      range.setEnd(node, end - offset);
+      break;
+    }
+    offset += node.length;
+  }
+  const key = "rf-sentence-head";
+  const highlight = CSS.highlights.get(key) ?? new Highlight();
+  highlight.priority = -1; // Find results remain visible above this hint.
+  highlight.add(range);
+  CSS.highlights.set(key, highlight);
+  return () => {
+    highlight.delete(range);
+    if (!highlight.size) CSS.highlights.delete(key);
+  };
+}
 
 export function SentenceResult({
   source,
@@ -79,6 +113,7 @@ export function SentenceResult({
   }
   const selected = ranges[visible[index]];
   const details = sentenceDetails(selected);
+  const head = !folded && locateHead(source, selected);
   const selectedParts = parts.filter(
     (part) => part.start >= selected.start && part.end <= selected.end,
   );
@@ -159,7 +194,12 @@ export function SentenceResult({
           {t("断句")}
         </button>
       </div>
-      <p className="sentence-original">
+      <p
+        className="sentence-original"
+        ref={(node) => {
+          if (node && head) return highlightHead(node, head);
+        }}
+      >
         {parts.map((part) => {
           const hidden = folded && part.fold;
           if (hidden)

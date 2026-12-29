@@ -57,6 +57,18 @@ example("embedded", "The small birds in the tree sang.", [
   { text: "in the tree", type: "attributive" },
   { text: "sang", type: "predicate" },
 ]);
+example("linked", "I saw birds near the blue birds that birds like.", [
+  { text: "I", type: "subject" },
+  { text: "saw", type: "predicate" },
+  { text: "blue", type: "attributive", head: "birds" },
+  { text: "birds", occurrence: 2, type: "object" },
+  {
+    text: "that birds like",
+    type: "attributive",
+    form: "clause",
+    head: "blue birds",
+  },
+]);
 example("fragment", "When she arrived", [
   { text: "When she arrived", type: "adverbial", form: "clause" },
   { text: "she", type: "subject" },
@@ -107,6 +119,12 @@ const button = (name) => card.getByRole("button", { name, exact: true });
 const mode = button("只看主干");
 const prev = button("上一处标注");
 const next = button("下一处标注");
+const linked = () =>
+  main.evaluate(() =>
+    [...(CSS.highlights.get("rf-sentence-head") ?? [])].map((range) =>
+      range.toString(),
+    ),
+  );
 const open = async (actionId, phrase) => {
   await main.evaluate(
     (actionId) =>
@@ -131,7 +149,9 @@ try {
   await open("sentence", "Small observations");
   await next.click();
   await selected("carefully recorded", "2 / 3");
+  assert.deepEqual(await linked(), ["observations"]);
   await mode.click();
+  assert.deepEqual(await linked(), []);
   await selected("Small observations", "1 / 2");
   assert.ok(await prev.isDisabled());
   await mode.click();
@@ -269,7 +289,37 @@ try {
   console.log(
     "Folded modifiers stay out of the enclosing phrase and its accessible name",
   );
+  await open("linked", "I saw birds");
+  await active.press("End");
+  await selected("that birds like", "5 / 5");
+  assert.deepEqual(await linked(), ["blue birds"]);
+  const original = card.locator(".sentence-original");
+  await original.evaluate((el) => {
+    const range = new Range();
+    range.selectNodeContents(el);
+    const selection = document.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+  });
+  await card
+    .locator(".sentence-fragment")
+    .filter({ hasText: /^birds$/ })
+    .hover();
+  assert.deepEqual(await linked(), []);
+  await card
+    .locator(".sentence-fragment")
+    .filter({ hasText: /^blue$/ })
+    .hover();
+  assert.deepEqual(await linked(), ["birds"]);
+  assert.equal(
+    await main.evaluate(() => document.getSelection().toString()),
+    await original.textContent(),
+  );
+  console.log(
+    "Linked words span annotations and moving the pointer preserves text selection",
+  );
   await open("grammar", "Had I known");
+  assert.deepEqual(await linked(), []);
   await main.getByRole("button", { name: "320 px", exact: true }).click();
   const role = card.locator(".sentence-inspector-heading strong");
   assert.equal(await role.innerText(), "条件状语从句");

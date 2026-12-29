@@ -96,6 +96,39 @@ export function locateAnnotations(source: string, value: unknown) {
   return ranges;
 }
 
+const words = new Intl.Segmenter(undefined, { granularity: "word" });
+
+// Heads have no occurrence field. Prefer the nearest complete word or
+// phrase outside the modifier, keeping the preceding one in a tie.
+export function locateHead(
+  source: string,
+  mark: { start: number; end: number; head?: string },
+) {
+  const head = mark.head?.trim();
+  if (!head) return;
+  const segments = words.segment(source);
+  let nearest: { start: number; end: number } | undefined;
+  for (let from = 0; from < source.length;) {
+    const start = source.indexOf(head, from);
+    if (start < 0) break;
+    const end = start + head.length;
+    const word = segments.containing(start)!;
+    from = word.index + word.segment.length;
+    if (
+      word.index !== start ||
+      (end < source.length && segments.containing(end)?.index !== end)
+    )
+      continue;
+    if (end <= mark.start) nearest = { start, end };
+    else if (start >= mark.end) {
+      if (!nearest || start - mark.end < mark.start - nearest.end)
+        nearest = { start, end };
+      break;
+    }
+  }
+  return nearest;
+}
+
 export function annotationSegments(
   source: string,
   ranges: ReturnType<typeof locateAnnotations>,

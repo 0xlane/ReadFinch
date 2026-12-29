@@ -303,6 +303,11 @@ summary {
   line-height: 1.95;
   white-space: pre-wrap;
 }
+.sentence-original ::highlight(rf-sentence-head),
+.sentence-original::highlight(rf-sentence-head) {
+  color: var(--text);
+  background-color: color-mix(in srgb, #1cb27c 27%, transparent);
+}
 .sentence-fragment {
   cursor: pointer;
   text-decoration: underline dotted

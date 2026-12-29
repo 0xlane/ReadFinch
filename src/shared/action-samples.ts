@@ -171,6 +171,7 @@ export function localizedSample(
               {
                 text: "carefully recorded",
                 type: "attributive",
+                head: "observations",
                 note: explain.modifier,
               },
               {
