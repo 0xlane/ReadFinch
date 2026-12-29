@@ -107,6 +107,33 @@ function quoteFinder(source: string) {
   };
 }
 
+export function annotationData(entry: object, text: string): Annotation {
+  const item: Annotation = { text };
+  for (const key of [
+    "role",
+    "note",
+    "type",
+    "tier",
+    "replacement",
+    "tag",
+    "form",
+    "sense",
+    "head",
+    "obstacle",
+    "restore",
+  ] as const) {
+    const field = (entry as Record<string, unknown>)[key];
+    if (typeof field === "string") item[key] = field;
+  }
+  if ("fix" in entry && typeof entry.fix === "string")
+    item.replacement = entry.fix;
+  if (!item.tier && item.type) {
+    const category = writingType(item.type);
+    if (category) item.tier = category[2];
+  }
+  return item;
+}
+
 export function locateAnnotations(source: string, value: unknown) {
   const ranges: (Annotation & { start: number; end: number })[] = [];
   const items = annotationItems(value, true);
@@ -133,29 +160,7 @@ export function locateAnnotations(source: string, value: unknown) {
     const offset = positions[index];
     if (offset === undefined) continue;
     const { start, end } = original(offset, offset + quote.length);
-    const item: Annotation = { text: source.slice(start, end) };
-    for (const key of [
-      "role",
-      "note",
-      "type",
-      "tier",
-      "replacement",
-      "tag",
-      "form",
-      "sense",
-      "head",
-      "obstacle",
-      "restore",
-    ] as const) {
-      const field = (entry as Record<string, unknown>)[key];
-      if (typeof field === "string") item[key] = field;
-    }
-    if ("fix" in entry && typeof entry.fix === "string")
-      item.replacement = entry.fix;
-    if (!item.tier && item.type) {
-      const category = writingType(item.type);
-      if (category) item.tier = category[2];
-    }
+    const item = annotationData(entry, source.slice(start, end));
     ranges.push({ ...item, start, end });
     nextOccurrence.set(quote, index + 1);
   }

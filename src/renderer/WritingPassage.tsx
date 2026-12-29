@@ -14,7 +14,7 @@ import {
   type locateAnnotations,
 } from "../shared/annotations";
 import { t } from "../shared/i18n";
-import { printedText, spaceLabel } from "../shared/writing-format";
+import { writingFix } from "../shared/writing-format";
 import { isComposing } from "./keyboard";
 
 export function WritingFix({
@@ -24,19 +24,12 @@ export function WritingFix({
   item: Annotation;
   inline?: boolean;
 }) {
-  const { replacement, text, tier } = item;
-  // Models sometimes leave a blank fix for praise. Only corrections use
-  // an empty replacement to mean the author should remove the phrase.
-  if (
-    replacement === undefined ||
-    printedText(replacement) === printedText(text) ||
-    (tier === "good" && !replacement.trim())
-  )
-    return null;
+  const fix = writingFix(item);
+  if (!fix) return null;
   return (
     <>
       {inline && " → "}
-      <b>{spaceLabel(replacement) ?? (replacement || t("删掉"))}</b>
+      <b>{fix}</b>
     </>
   );
 }

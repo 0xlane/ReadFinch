@@ -1,4 +1,17 @@
 import { t } from "./i18n";
+import type { Annotation } from "./annotations";
+
+export function writingFix({ text, replacement, tier }: Annotation) {
+  // Models sometimes leave a blank fix for praise. Only corrections use
+  // an empty replacement to mean the author should remove the phrase.
+  if (
+    replacement === undefined ||
+    printedText(replacement) === printedText(text) ||
+    (tier === "good" && !replacement.trim())
+  )
+    return;
+  return spaceLabel(replacement) ?? (replacement || t("删掉"));
+}
 
 // Keep punctuation, casing, emoji joiners, spelling and actual spacing edits
 // distinct while comparing equivalent renderings of the same text.

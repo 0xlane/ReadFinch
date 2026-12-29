@@ -1,5 +1,12 @@
 import type { Action } from "./config";
-import { annotationItems } from "./annotations";
+import {
+  annotationData,
+  annotationItems,
+  locateAnnotations,
+  writingLabel,
+  type Annotation,
+} from "./annotations";
+import { writingFix } from "./writing-format";
 import {
   displayFields,
   parseOutput,
@@ -11,13 +18,61 @@ import {
 import { t } from "./i18n";
 import { sentenceDetails, sentenceRole } from "./sentence-labels";
 
+function writingAdvice(marks: unknown[], selection: string) {
+  // Follow the passage, as the card does. If a saved or edited passage
+  // no longer matches, keep all the model's quotes in the supplied order.
+  const supplied: Annotation[] = [];
+  for (const item of marks) {
+    if (!item || typeof item !== "object") return;
+    const mark = item as Record<string, unknown>;
+    if (typeof mark.text !== "string" || !mark.text.trim()) return;
+    if (
+      [
+        mark.replacement,
+        mark.fix,
+        mark.type,
+        mark.tier,
+        mark.tag,
+        mark.note,
+      ].some((part) => part != null && typeof part !== "string")
+    )
+      return;
+    supplied.push(annotationData(mark, mark.text));
+  }
+  const located = locateAnnotations(selection, marks);
+  const items =
+    located.length === marks.length
+      ? located.sort((a, b) => a.start - b.start)
+      : supplied;
+  return items
+    .map((item) => {
+      const fix = writingFix(item);
+      return [
+        item.text + (fix ? " → " + fix : ""),
+        writingLabel(item),
+        item.note,
+      ]
+        .filter(Boolean)
+        .join("\n");
+    })
+    .join("\n\n");
+}
+
 // Only these built-in fields encode annotations inside a string. Other fields,
 // including JSON returned by custom commands, are already user-facing text.
-function readableField(id: string, value: string, partial: boolean) {
+function readableField(
+  id: string,
+  value: string,
+  partial: boolean,
+  selection: string,
+) {
   const forms = id === "dictionary-context-term";
-  if (!forms && id !== "sentence-analysis-annotations") return value;
+  const writing = id === "improve-writing-annotations";
+  if (!forms && !writing && id !== "sentence-analysis-annotations")
+    return value;
   const marks = annotationItems(value, partial);
   if (!marks) return value;
+  if (writing) return writingAdvice(marks, selection) ?? value;
   const lines: string[] = [];
   for (const item of marks) {
     if (!item || typeof item !== "object") return value;
@@ -173,7 +228,7 @@ export function copyableResult(
         if (field.value === null || field.value === "") return "";
         const value =
           field.source === "model"
-            ? readableField(field.id, String(field.value), partial)
+            ? readableField(field.id, String(field.value), partial, selection)
             : String(field.value);
         return !value || fields.length === 1
           ? value

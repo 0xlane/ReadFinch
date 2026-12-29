@@ -211,6 +211,62 @@ test("copying midway through a word form or sentence mark keeps only complete an
   assert.equal(parts('[{"text":"took"}', { id: forms }), '[{"text":"took"}');
 });
 
+test("feedback-only writing copies the advice in reading order and cannot replace a selection", () => {
+  const advice = { ...field, id: "improve-writing-annotations" };
+  const feedback = { ...writing, outputSchema: [advice] };
+  const selection = "She go very very often.";
+  const data = [
+    {
+      text: "very",
+      occurrence: 2,
+      type: "clarity",
+      fix: "",
+      note: "Only once.",
+    },
+    { text: "go", type: "grammar", replacement: "goes", note: "Singular." },
+    { text: "She", type: "good", replacement: "" },
+  ];
+  const raw = JSON.stringify({ [advice.name]: JSON.stringify(data) });
+  const copy = (source: string) =>
+    copyableResult(raw, "writing", snapshotOutput(feedback), source);
+  const old = getLocale();
+  try {
+    setLocale("en");
+    assert.equal(
+      copy(selection),
+      "She\nStrength\n\ngo → goes\nGrammar\nSingular.\n\nvery → Remove\nClarity\nOnly once.",
+    );
+    assert.match(
+      copy("Edited source"),
+      /^very → Remove[\s\S]*go → goes[\s\S]*She\nStrength$/,
+    );
+    const input = JSON.stringify([
+      { text: "word", replacement: "  " },
+      { text: "stay", replacement: "stay" },
+    ]);
+    assert.equal(parts(input, advice), "word → Space × 2\n\nstay");
+    const other = '[{"text":"one","replacement":42}]';
+    assert.equal(parts(other, advice), other);
+    setLocale("zh-CN");
+    assert.match(copy(selection), /go → goes\n语法错误/);
+    assert.match(copy(selection), /very → 删掉/);
+    assert.equal(replacementText(raw, feedback), "");
+    const partial = raw.slice(0, raw.indexOf("Singular"));
+    assert.equal(
+      copyableResult(
+        partial,
+        "writing",
+        snapshotOutput(feedback),
+        selection,
+        true,
+      ),
+      "very → 删掉\n清晰\nOnly once.",
+    );
+  } finally {
+    setLocale(old);
+  }
+});
+
 test("partial cards never retract displayed text or show half a surrogate pair", () => {
   const view = {
     outputSchema: [{ ...field, name: "definition", id: "definition" }],
