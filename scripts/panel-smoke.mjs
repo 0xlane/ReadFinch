@@ -89,7 +89,9 @@ try {
     capture: "",
     clipboard: "",
   };
-  state.config.actions.forEach((a) => (a.shortcut = ""));
+  state.config.actions.forEach((a) => {
+    a.shortcut = a.id === "translate" ? "Control+Alt+Shift+F7" : "";
+  });
   Object.assign(state.config.providers[0], {
     model: "fixture",
     requiresKey: false,
@@ -306,9 +308,37 @@ try {
   assert.notEqual((await info(second)).id, firstSession.id);
   assert.equal(await visiblePanels(), 2);
   assert.equal((await info(first)).id, firstSession.id);
-  await second.getByLabel("原文", { exact: true }).fill("Second independent");
-  await second.getByLabel("原文", { exact: true }).press("Enter");
+  const secondEditor = second.getByLabel("原文", { exact: true });
+  const ime = await second.context().newCDPSession(second);
+  const triggerTranslationShortcut = () =>
+    app.evaluate(() => {
+      const test = globalThis.__readfinchTest;
+      test.nextSelection(undefined);
+      test.shortcut("action:translate", "panel");
+    });
+  await secondEditor.fill("Second ");
+  await ime.send("Input.imeSetComposition", {
+    text: "unfinished",
+    selectionStart: 10,
+    selectionEnd: 10,
+  });
+  assert.equal(await secondEditor.inputValue(), "Second unfinished");
+  await triggerTranslationShortcut();
+  // Allow the system shortcut repeat guard to release before pressing again.
+  await new Promise((r) => setTimeout(r, 950));
+  assert.equal(requests.length, 1);
+  assert.equal(await secondEditor.inputValue(), "Second unfinished");
+  await ime.send("Input.insertText", { text: "independent" });
+  await ime.detach();
+  assert.equal(await secondEditor.inputValue(), "Second independent");
+  await triggerTranslationShortcut();
   await second.getByText("第二个窗口独立完成", { exact: true }).waitFor();
+  assert.equal(requests.length, 2);
+  assert.ok(requests[1].includes("Second independent"));
+  assert.ok(requests.every((s) => !s.includes("unfinished")));
+  checks.push(
+    "Global action shortcuts ignore IME previews and translate only committed text",
+  );
   firstReply.resolve();
   await first.getByText("第一个窗口独立完成", { exact: true }).waitFor();
   assert.equal(

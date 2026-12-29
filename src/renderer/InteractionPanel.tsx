@@ -218,6 +218,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     } else setKeptOcrText(true);
   }
   const pendingInputRead = useRef(0);
+  const composing = useRef(false);
   function cancelInputRead() {
     if (!pendingInputRead.current) return;
     void window.readfinch.call("cancelInputRead", {
@@ -272,6 +273,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       if (!value || sessionId.current === value.id) return;
       dismissPanelSelect();
       pendingInputRead.current = 0;
+      composing.current = false;
       stop();
       if (value.source === "empty" && value.clipboardNotice)
         setReadError({ source: "clipboard", message: value.clipboardNotice });
@@ -332,6 +334,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       window.readfinch.on("hidden", () => {
         dismissPanelSelect();
         pendingInputRead.current = 0;
+        composing.current = false;
         setPrevious(null);
         stop();
         stopSpeaking();
@@ -377,6 +380,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     ];
     void window.readfinch.call("interactionGet").then(receive);
     const key = (event: KeyboardEvent) => {
+      if (composing.current) return;
       readingKey(event);
       if (
         event.key === "Escape" &&
@@ -391,12 +395,21 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     };
     addEventListener("keydown", key);
     addEventListener("blur", dismissPanelSelect);
-    const edits = ["input", "compositionstart", "paste", "drop"];
+    // Electron action shortcuts have no KeyboardEvent.isComposing flag.
+    // Losing the field can also end a composition without compositionend.
+    const composition = (event: Event) => {
+      composing.current = event.type === "compositionstart";
+      if (composing.current) cancelInputRead();
+    };
+    const ime = ["compositionstart", "compositionend", "focusout"];
+    const edits = ["input", "paste", "drop"];
+    for (const event of ime) addEventListener(event, composition, true);
     for (const event of edits) addEventListener(event, cancelInputRead, true);
     return () => {
       offs.forEach((off) => off());
       removeEventListener("keydown", key);
       removeEventListener("blur", dismissPanelSelect);
+      for (const event of ime) removeEventListener(event, composition, true);
       for (const event of edits)
         removeEventListener(event, cancelInputRead, true);
     };
@@ -690,6 +703,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     if (
       !session ||
       session.id !== sessionId.current ||
+      composing.current ||
       document.querySelector("dialog[open]")
     )
       return;
@@ -882,6 +896,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       event.shiftKey ||
       event.altKey ||
       (!quickInput && !event.ctrlKey && !event.metaKey) ||
+      composing.current ||
       isComposing(event.nativeEvent)
     )
       return;
