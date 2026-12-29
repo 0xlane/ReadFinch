@@ -94,8 +94,37 @@ try {
     .waitFor();
   await assertInView(rows.last());
   await assertInView(main.locator(".note-detail h3").first());
-  assert.deepEqual(errors, []);
   console.log("Note links and pagination bring the requested notes into view");
+
+  const search = main.getByLabel("搜索笔记", { exact: true });
+  const find = process.platform === "darwin" ? "Meta+f" : "Control+f";
+  await main.keyboard.press(find);
+  assert.ok(await search.evaluate((input) => input === document.activeElement));
+  await assertInView(search);
+  // Enter must wait for this query, even before the search debounce elapses.
+  await search.fill("Translation 47");
+  await main.keyboard.press("Enter");
+  await main.locator(".note-detail").getByText("Passage 47").waitFor();
+  await main.keyboard.press(find);
+  assert.ok(
+    await search.evaluate(
+      (input) =>
+        input.selectionStart === 0 && input.selectionEnd === input.value.length,
+    ),
+  );
+  await main.keyboard.insertText("missing");
+  await main.keyboard.press("Enter");
+  await main.getByRole("heading", { name: "没有匹配的笔记" }).waitFor();
+  assert.ok(await search.evaluate((input) => input === document.activeElement));
+  await main.keyboard.press("Escape");
+  assert.equal(await search.inputValue(), "");
+  await main.getByText("共 " + count + " 条笔记", { exact: true }).waitFor();
+  await search.fill("Translation 3");
+  await search.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await main.getByText("共 11 条笔记", { exact: true }).waitFor();
+  assert.equal(await main.locator(".note-row[aria-expanded=true]").count(), 0);
+  console.log("Find, replace query, clear and IME-safe Enter passed");
+  assert.deepEqual(errors, []);
 } catch (error) {
   await main.screenshot({ path: path.join(dir, "failure.png") });
   throw error;

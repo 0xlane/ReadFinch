@@ -13,7 +13,10 @@ import {
 import { t } from "../shared/i18n";
 import { NOTE_PAGE_SIZE, type LocalNote, type NotePage } from "../shared/notes";
 import type { LocalNotebase } from "../shared/notebases";
+import { currentShortcutPlatform, formatShortcut } from "../shared/shortcuts";
 import { Result, copyableResult } from "./Result";
+
+const mac = currentShortcutPlatform() === "darwin";
 
 export function LocalNotebook({
   noteId,
@@ -22,8 +25,12 @@ export function LocalNotebook({
   noteId?: string;
   books: LocalNotebase[];
 }) {
-  const [data, setData] = useState<NotePage | null>(null);
+  const [data, setData] = useState<
+    (NotePage & { search: string; book: string }) | null
+  >(null);
   const [search, setSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const [openMatch, setOpenMatch] = useState(false);
   const [book, setBook] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(noteId ?? "");
@@ -44,14 +51,55 @@ export function LocalNotebook({
   }
   function resetFilter() {
     reveal.current = null;
+    setOpenMatch(false);
     setFocusId(undefined);
     setSelected("");
     setOffset(0);
   }
+  useEffect(() => {
+    function find(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.shiftKey ||
+        !(mac
+          ? event.metaKey && !event.ctrlKey
+          : event.ctrlKey && !event.metaKey) ||
+        event.key.toLowerCase() !== "f" ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      event.preventDefault();
+      reveal.current = null;
+      searchInput.current?.focus();
+      searchInput.current?.select();
+    }
+    window.addEventListener("keydown", find);
+    return () => window.removeEventListener("keydown", find);
+  }, []);
   // List and detail arrive independently. Only scroll for an explicit navigation,
   // never when a background save refreshes the notebook.
   useLayoutEffect(() => {
-    if (!page.current || !data || !reveal.current) return;
+    if (!page.current || !data) return;
+    if (openMatch) {
+      // The first visible row can still belong to the previous search.
+      if (
+        data.search !== search ||
+        data.book !== book ||
+        data.offset !== offset
+      )
+        return;
+      setOpenMatch(false);
+      const first = data.notes[0];
+      if (!first) return;
+      reveal.current = "link";
+      if (first.id !== selected) {
+        setSelected(first.id);
+        return;
+      }
+    }
+    if (!reveal.current) return;
     if (reveal.current === "page") {
       if (data.offset !== offset) return;
       page.current.scrollIntoView({ block: "start" });
@@ -77,7 +125,7 @@ export function LocalNotebook({
       });
     }
     reveal.current = null;
-  }, [data, offset, note, selected]);
+  }, [data, offset, note, selected, openMatch, search, book]);
   useEffect(
     () => window.readfinch.on("notesChanged", () => setRevision((n) => n + 1)),
     [],
@@ -109,7 +157,7 @@ export function LocalNotebook({
               setOffset(Math.max(0, offset - NOTE_PAGE_SIZE));
               return;
             }
-            setData(page);
+            setData({ ...page, search, book });
             setError("");
             if (focusId) {
               setOffset(page.offset);
@@ -163,12 +211,27 @@ export function LocalNotebook({
       </header>
       <div className="notebook-controls">
         <label className="notebook-search">
-          <Search size={17} />
+          <Search size={17} aria-hidden />
           <input
+            ref={searchInput}
+            type="search"
+            aria-keyshortcuts={mac ? "Meta+F" : "Control+F"}
+            title={formatShortcut("CommandOrControl+F")}
             aria-label={t("搜索笔记")}
             placeholder={t("搜索原文、释义或结果")}
+            autoComplete="off"
+            spellCheck={false}
             maxLength={200}
             value={search}
+            onBlur={() => setOpenMatch(false)}
+            onKeyDown={(event) => {
+              if (event.nativeEvent.isComposing || event.keyCode === 229)
+                return;
+              if (event.key === "Enter" && search.trim()) {
+                event.preventDefault();
+                setOpenMatch(true);
+              }
+            }}
             onChange={(e) => {
               setSearch(e.target.value);
               resetFilter();
@@ -199,7 +262,9 @@ export function LocalNotebook({
       {data &&
         (data.notes.length ? (
           <>
-            <div className="notes-count">{t("共 {0} 条笔记", data.total)}</div>
+            <div className="notes-count" role="status">
+              {t("共 {0} 条笔记", data.total)}
+            </div>
             <div className="note-list">
               {data.notes.map((n) => (
                 <article key={n.id} data-open={selected === n.id}>
@@ -339,7 +404,7 @@ export function LocalNotebook({
             )}
           </>
         ) : (
-          <div className="notes-empty">
+          <div className="notes-empty" role="status">
             <span>
               {search || book ? <Search size={27} /> : <LibraryBig size={30} />}
             </span>
