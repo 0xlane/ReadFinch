@@ -305,6 +305,55 @@ try {
   console.log(
     "Only unmodified arrows move fields and each moved row stays fully visible.",
   );
+  const add = btn(main, "添加字段");
+  const remove = dialog("删除输出字段？");
+  const checkRow = async (field) => {
+    const edit = btn(main, "编辑字段「" + field + "」");
+    assert.ok(
+      await edit.evaluate((el) => {
+        const rect = el.closest(".schema-row").getBoundingClientRect();
+        const header = el
+          .closest(".output-fields")
+          .querySelector(".section-line");
+        return (
+          document.activeElement === el &&
+          rect.top >= header.getBoundingClientRect().bottom &&
+          rect.bottom <=
+            el.closest(".settings-content").getBoundingClientRect().bottom
+        );
+      }),
+      "Reveal the row and focus its edit button: " + field,
+    );
+    assert.ok(
+      await add.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        return el.contains(
+          document.elementFromPoint(rect.left + 10, rect.top + 10),
+        );
+      }),
+    );
+  };
+  await add.click();
+  const extra = dialog("添加输出字段").getByLabel("字段名", { exact: true });
+  await extra.fill("补充说明");
+  await extra.press("Enter");
+  await checkRow("补充说明");
+  await add.click();
+  await extra.waitFor();
+  await main.keyboard.press("Escape");
+  assert.ok(await add.evaluate((el) => document.activeElement === el));
+  for (const [field, next] of [
+    ["补充说明", "字段 15"],
+    ["字段 5", "字段 6"],
+  ]) {
+    await btn(main, "删除字段「" + field + "」").click();
+    await btn(remove, "删除").press("Enter");
+    await remove.waitFor({ state: "detached" });
+    await checkRow(next);
+  }
+  console.log(
+    "New fields, adjacent edit buttons and the add control stay within reach in a long list.",
+  );
   const original = "A".repeat(74) + "🐦雀名测试";
   await name.fill(original);
   const copy = btn(main.locator(".command-footer"), "复制");

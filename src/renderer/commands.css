@@ -206,6 +206,18 @@
   display: grid;
   gap: 6px;
 }
+.output-fields > .section-line:has(button) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--api-paper);
+  padding-block: 6px;
+  margin-block: -6px;
+}
+.schema-row:has(.field-grip),
+.schema-row :is(button, .field-grip) {
+  scroll-margin-block-start: 48px;
+}
 .schema-row {
   display: flex;
   scroll-margin-block: 8px;

@@ -12,7 +12,7 @@ import type { Action } from "../shared/config";
 import type { LocalNotebase } from "../shared/notebases";
 import { alignWritingSystem } from "../shared/action-templates";
 import { NoteColumnSelect } from "./NoteColumnSelect";
-import { reorderWithArrows } from "./keyboard";
+import { guardToggleKey, reorderWithArrows } from "./keyboard";
 import {
   fieldNameError,
   layoutFieldReferences,
@@ -190,6 +190,17 @@ export function ActionFields({
   const [draft, setDraft] = useState<OutputField | null>(null),
     [deleting, setDeleting] = useState<OutputField | null>(null);
   const [mapping, setMapping] = useState<string | null>();
+  const rows = useRef<HTMLDivElement>(null);
+  const reveal = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    if (!reveal.current) return;
+    const button = rows.current?.querySelector<HTMLButtonElement>(
+      `[data-edit-field="${CSS.escape(reveal.current)}"]`,
+    );
+    reveal.current = undefined;
+    button?.focus({ preventScroll: true });
+    button?.closest(".schema-row")?.scrollIntoView({ block: "nearest" });
+  }, [fields]);
   const dragging = useRef(""),
     [dragOver, setDragOver] = useState("");
   const before = fields.find((f) => f.id === draft?.id);
@@ -282,6 +293,7 @@ export function ActionFields({
         },
       };
     const noteConnection = action.noteConnection;
+    if (!before) reveal.current = next.id;
     update({
       ...schemaChange(outputSchema),
       sample,
@@ -327,7 +339,7 @@ export function ActionFields({
           </button>
         )}
       </div>
-      <div className="schema-rows">
+      <div className="schema-rows" ref={rows}>
         {fields.map((f, i) => (
           <div
             className="schema-row"
@@ -395,6 +407,8 @@ export function ActionFields({
                 <button
                   className="icon-button"
                   aria-label={t("编辑字段「{0}」", f.name)}
+                  data-edit-field={f.id}
+                  onKeyDown={guardToggleKey}
                   onClick={() => {
                     setMapping(undefined);
                     setDraft({ ...f });
@@ -567,6 +581,10 @@ export function ActionFields({
                 delete values[deleting.id];
                 delete noteLabels[deleting.id];
                 delete mappings[deleting.id];
+                // The originating delete button is about to disappear. Land
+                // on a safe edit control in the same position or the last row.
+                const index = fields.findIndex((f) => f.id === deleting.id);
+                reveal.current = (fields[index + 1] ?? fields[index - 1])?.id;
                 update({
                   ...schemaChange(fields.filter((f) => f.id !== deleting.id)),
                   sample: action.sample && { ...action.sample, values },
