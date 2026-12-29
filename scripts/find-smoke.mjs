@@ -301,6 +301,27 @@ try {
   console.log(
     "Find stays local, tracks streaming text and navigates literal matches in both directions",
   );
+  await scroll.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await result.evaluate((el) => {
+    const node = el.firstChild;
+    const start = node.textContent.lastIndexOf("NEEDLE");
+    getSelection().setBaseAndExtent(node, start + 6, node, start - 1);
+  });
+  await find();
+  await status("3 / 3");
+  assert.equal(await field.inputValue(), "NEEDLE");
+  assert.ok((await checkVisible()) > 0);
+  await field.press("Enter");
+  await status("1 / 3");
+  await field.press("Shift+F3");
+  await status("3 / 3");
+  await field.press("Escape");
+  await field.waitFor({ state: "hidden" });
+  console.log(
+    "Find starts at the selected occurrence and wraps in both directions.",
+  );
   const translation = await result.textContent();
   assert.equal(await selectAll(), translation);
   await panel.locator(".rf-source-text").click();
@@ -556,6 +577,14 @@ try {
   );
   assert.ok(layout.ranges <= 1000);
   await capturePanel(app, panel, path.join(dir, "narrow-dark.png"));
+  await result.evaluate((el) => {
+    document.activeElement.blur();
+    const text = el.firstChild;
+    getSelection().setBaseAndExtent(text, 20, text, 21);
+  });
+  await find();
+  await status("11 / 20000");
+  await checkVisible();
   console.log(
     "Every match stays navigable without a live range per occurrence",
     layout,

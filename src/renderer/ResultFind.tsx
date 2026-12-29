@@ -7,7 +7,7 @@ import {
   type RefObject,
 } from "react";
 import { t } from "../shared/i18n";
-import { isComposing } from "./keyboard";
+import { isComposing, selectedReadingRange } from "./keyboard";
 import { findMatches, revealMatch } from "./result-find";
 import "./result-find.css";
 
@@ -26,13 +26,17 @@ export function ResultFind({
     null,
   );
   const shouldReveal = useRef(true);
-  const [query, setQuery] = useState<string | null>(null);
+  const [search, setSearch] = useState<{
+    query: string;
+    selection?: StaticRange | null;
+  } | null>(null);
+  const query = search?.query ?? null;
   const [position, setPosition] = useState(0);
   const count = matches?.count ?? 0;
   const open = query !== null;
 
   function close() {
-    setQuery(null);
+    setSearch(null);
     previous.current?.focus({ preventScroll: true });
     previous.current = null;
   }
@@ -70,11 +74,9 @@ export function ResultFind({
           : "";
       if (!open && document.activeElement instanceof HTMLElement)
         previous.current = document.activeElement;
-      setQuery(
-        term && term.length <= limit && !/[\r\n]/.test(term)
-          ? term
-          : (query ?? ""),
-      );
+      if (term && term.length <= limit && !/[\r\n]/.test(term))
+        setSearch({ query: term, selection: selectedReadingRange(selection) });
+      else if (!open) setSearch({ query: "" });
       input.current?.focus({ preventScroll: true });
       input.current?.select();
     } else if (open && event.key === "Escape") {
@@ -96,7 +98,7 @@ export function ResultFind({
       onKey(event);
     }
     window.addEventListener("keydown", key, true);
-    const off = window.readfinch.on("hidden", () => setQuery(null));
+    const off = window.readfinch.on("hidden", () => setSearch(null));
     return () => {
       off();
       window.removeEventListener("keydown", key, true);
@@ -110,22 +112,25 @@ export function ResultFind({
 
   useLayoutEffect(() => {
     const root = area.current;
-    setPosition(0);
     shouldReveal.current = true;
     if (!root || !query?.trim()) {
+      setPosition(0);
       setMatches(null);
       return;
     }
+    if (search?.selection) input.current?.select();
     let timer = 0;
     const observer = new MutationObserver(() => {
       if (!timer) timer = window.setTimeout(update, 100);
     });
-    const update = () => {
+    const update = (initial = false) => {
       timer = 0;
       observer.disconnect();
       const found = findMatches(root, query);
       setMatches(found);
-      setPosition((index) => Math.min(index, Math.max(0, found.count - 1)));
+      if (initial) setPosition(found.selectedIndex(search?.selection));
+      else
+        setPosition((index) => Math.min(index, Math.max(0, found.count - 1)));
       const highlight = new Highlight();
       // Common single characters can occur hundreds of thousands of times.
       if (found.count <= 1000)
@@ -141,14 +146,14 @@ export function ResultFind({
       for (const tree of [root, ...found.shadows])
         observer.observe(tree, options);
     };
-    update();
+    update(true);
     return () => {
       clearTimeout(timer);
       observer.disconnect();
       CSS.highlights.delete("rf-match");
       CSS.highlights.delete("rf-current");
     };
-  }, [area, query]);
+  }, [area, query, search]);
   useLayoutEffect(() => {
     if (!area.current || !matches || !count || position >= count) {
       shouldReveal.current = true;
@@ -177,7 +182,7 @@ export function ResultFind({
         aria-keyshortcuts={mac ? "Meta+F" : "Control+F"}
         maxLength={limit}
         value={query}
-        onChange={(e) => setQuery(e.currentTarget.value)}
+        onChange={(e) => setSearch({ query: e.currentTarget.value })}
       />
       <span role="status" aria-live="polite">
         {query.trim() && (count ? position + 1 + " / " + count : t("无匹配"))}

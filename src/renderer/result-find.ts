@@ -66,7 +66,21 @@ export function findMatches(root: HTMLElement, query: string) {
     match.setEnd(last.node, end - last.start);
     return match;
   }
-  return { count: offsets.length, range, shadows };
+  // The selection can run backwards or span inline elements. Its endpoints
+  // identify the occurrence even when the same word appears on every line.
+  function selectedIndex(selection?: StaticRange | null) {
+    if (!selection) return 0;
+    const first = nodes.find(({ node }) => node === selection.startContainer);
+    const last = nodes.find(({ node }) => node === selection.endContainer);
+    if (!first || !last) return 0;
+    const from = first.start + selection.startOffset;
+    const to = last.start + selection.endOffset;
+    const index = offsets.findIndex(
+      (offset) => offset >= from && offset + query.length <= to,
+    );
+    return Math.max(0, index);
+  }
+  return { count: offsets.length, range, shadows, selectedIndex };
 }
 
 export function revealMatch(match: Range, area: HTMLElement) {
