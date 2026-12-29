@@ -667,7 +667,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
   }
   const working = !!activeAction && kind === "text";
-  // Editing the context leaves the current stream alone until an explicit
+  // Editing the draft leaves the current stream alone until an explicit
   // update. run() cancels the old job before submitting the revised draft.
   const canSubmitDraft =
     !!text.trim() && (!running || (working && draftChanged));
@@ -756,7 +756,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     )
     .replace(/\+/g, " + ");
   function changeSource(value: string) {
-    stop();
+    if (working) {
+      translationIntent.current++;
+      resetCopy();
+    } else stop();
     setText(value);
   }
   function editSource() {
@@ -1554,10 +1557,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           )}
           {phase === "done" &&
             activeAction?.id === "translate" &&
-            !hasEdits &&
             cfg.noteSuggestion.enabled &&
             suggestions && (
-              <NoteSuggestionCard key={suggestions.id} data={suggestions} />
+              <div hidden={hasEdits}>
+                <NoteSuggestionCard key={suggestions.id} data={suggestions} />
+              </div>
             )}
           {!ocrInput && !resultNotice && jobNotice}
         </div>

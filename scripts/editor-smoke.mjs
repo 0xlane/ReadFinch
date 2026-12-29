@@ -302,6 +302,45 @@ try {
   console.log(
     "Explicit context updates replace the active stream once and close its connection",
   );
+  const previous = requests.length;
+  holdNext = true;
+  await button("重新生成").click();
+  await panel
+    .locator(".rf-translation")
+    .filter({ hasText: "Reply " + (previous + 1) })
+    .waitFor();
+  await button("编辑原文").click();
+  const original = await source.inputValue();
+  await source.fill("");
+  assert.ok(await button("更新结果").isDisabled());
+  assert.ok(
+    await button("停止").isVisible(),
+    "Clearing the draft stopped generation",
+  );
+  await source.fill(original);
+  assert.equal(await button("更新结果").count(), 0);
+  await source.press("Control+Enter");
+  assert.ok(await button("停止").isVisible());
+  assert.equal(aborted, 2);
+  await source.fill("A flower blooms.");
+  await source.press("Control+Enter");
+  await reply(previous + 2, "translate");
+  assert.match(requests.at(-1)[1].content, /A flower blooms/);
+  for (let attempt = 0; attempt < 50 && aborted < 3; attempt++)
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(aborted, 3);
+  const flower = suggestions.getByRole("checkbox", { name: "flower" });
+  await flower.uncheck();
+  await button("编辑原文").click();
+  await source.fill("A rose blooms.");
+  assert.equal(await flower.count(), 0);
+  await source.fill("A flower blooms.");
+  await flower.waitFor();
+  assert.equal(await flower.isChecked(), false, "Keep the previous choice");
+  assert.equal(requests.length, previous + 2);
+  console.log(
+    "Source edits keep generation and notes available until the revised text is submitted",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   if (panel && !panel.isClosed()) {
