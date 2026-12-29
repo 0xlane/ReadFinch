@@ -6,6 +6,7 @@ import { revisionText } from "../shared/result-text";
 import { t } from "../shared/i18n";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { WritingFix, WritingPassage } from "./WritingPassage";
+import { WritingDiff } from "./WritingDiff";
 const string = (value: unknown) => (typeof value === "string" ? value : "");
 export function WritingResult({
   data,
@@ -111,7 +112,9 @@ export function WritingResult({
               {showImproved && !sameContent && (
                 <p className="revision">
                   {revisedParts?.map((part, index) =>
-                    part.removed ? null : part.added && !part.formatting ? (
+                    part.removed ? null : part.added &&
+                      !part.formatting &&
+                      part.value.trim() ? (
                       <mark key={index}>{part.value}</mark>
                     ) : (
                       <span key={index}>{part.value}</span>
@@ -152,32 +155,11 @@ export function WritingResult({
             </details>
           )}
           {comparison && !sameContent ? (
-            <details
+            <WritingDiff
+              comparison={comparison}
               open={showDiff}
-              onToggle={(e) => setShowDiff(e.currentTarget.open)}
-            >
-              <summary>
-                {t(comparison.byLine ? "按段落查看修改对比" : "查看修改对比")}
-              </summary>
-              <div className="diff" data-lines={comparison.byLine}>
-                {showDiff &&
-                  comparison.parts.map((part, index) =>
-                    part.formatting ? (
-                      part.removed ? null : (
-                        <span key={index} title={t("仅调整了字符格式")}>
-                          {part.value}
-                        </span>
-                      )
-                    ) : part.added ? (
-                      <ins key={index}>{part.value}</ins>
-                    ) : part.removed ? (
-                      <del key={index}>{part.value}</del>
-                    ) : (
-                      <span key={index}>{part.value}</span>
-                    ),
-                  )}
-              </div>
-            </details>
+              onOpen={setShowDiff}
+            />
           ) : !pending && revision && !sameContent ? (
             <small className="writing-summary">
               {t("改动较多，无法逐词对比。")}

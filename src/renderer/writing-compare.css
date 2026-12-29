@@ -2,19 +2,40 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.diff[data-lines="true"] :is(ins, del) {
+.diff[data-lines="true"] :is(ins, del):not([data-space]) {
   display: block;
   position: relative;
   padding: 0.2em 0.5em;
   padding-inline-start: 1.5em;
   text-decoration: none;
 }
-.diff[data-lines="true"] :is(ins, del)::before {
+.diff[data-lines="true"] :is(ins, del):not([data-space])::before {
   content: "+";
   position: absolute;
   inset-inline-start: 0.45em;
   font-weight: 600;
 }
-.diff[data-lines="true"] del::before {
+.diff[data-lines="true"] del:not([data-space])::before {
   content: "−";
+}
+.rf-writing .diff [data-space] {
+  display: inline-block;
+  box-sizing: border-box;
+  max-width: calc(100% - 0.4em);
+  margin-inline: 0.2em;
+  padding-inline: 0.3em;
+  border-radius: 0.3em;
+  font-size: 0.82em;
+  line-height: 1.55;
+  vertical-align: 0.06em;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.rf-writing .diff [data-space]::before {
+  content: attr(data-space);
+}
+.rf-writing .diff [data-space] > span {
+  white-space: nowrap;
+  font-size: 0;
 }

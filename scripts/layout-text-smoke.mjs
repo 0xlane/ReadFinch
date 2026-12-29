@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { build } from "esbuild";
 import { _electron as electron } from "playwright";
@@ -61,10 +61,16 @@ await build({
         }));
         builder.onLoad(
           { filter: /.*/, namespace: "inline-css" },
-          async (args) => ({
-            contents: await readFile(args.path, "utf8"),
-            loader: "text",
-          }),
+          async (args) => {
+            // Shadow styles need their @imports inlined just like the app's
+            // Vite build. The temporary fixture has no adjacent stylesheets.
+            const css = await build({
+              entryPoints: [args.path],
+              bundle: true,
+              write: false,
+            });
+            return { contents: css.outputFiles[0].text, loader: "text" };
+          },
         );
       },
     },
@@ -173,6 +179,46 @@ try {
   await comparison.click();
   console.log(
     "Character formatting stays out of word corrections and preserves the exact copy.",
+  );
+  const spaced = "The  article\twas clear.\n\nYes.";
+  const tightened = "The article was clear.\nYes.";
+  await page.evaluate(
+    (args) => window.showResult(...args),
+    [spaced, tightened, true],
+  );
+  assert.equal(await page.locator(".revision mark").count(), 0);
+  const spacing = page.getByText("查看间距和换行调整", { exact: true });
+  await spacing.click();
+  await page.locator(".diff [data-space]").first().waitFor();
+  assert.ok(
+    await page
+      .locator(".diff [data-space]")
+      .evaluateAll((edits) =>
+        edits.every(
+          (node) =>
+            getComputedStyle(node, "::before").content.includes(
+              node.dataset.space,
+            ) && node.getBoundingClientRect().width > 20,
+        ),
+      ),
+    "The space labels need to be visible inside the result shadow root",
+  );
+  assert.deepEqual(
+    await page
+      .locator(".diff del")
+      .evaluateAll((els) => els.map((el) => el.getAttribute("data-space"))),
+    ["− 空格 × 2", "− 制表符", "− 换行"],
+  );
+  assert.equal(
+    await page.locator(".diff ins").first().getAttribute("aria-label"),
+    "插入空格",
+  );
+  assert.equal(await page.locator(".revision").textContent(), tightened);
+  await page.locator(".writing-revision button[aria-label]").click();
+  assert.equal(await page.evaluate(() => window.copiedText), tightened);
+  await spacing.click();
+  console.log(
+    "Space, tab and line break edits are legible without adding labels to the copy.",
   );
   const oldParagraph = "The first draft uses this expression. ".repeat(180);
   const newParagraph = "A clearer version describes the idea directly. ".repeat(
