@@ -1,0 +1,42 @@
+.config-backups {
+  margin: 8px 0 0;
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  scroll-margin-bottom: 16px;
+}
+.config-backups summary {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 500;
+}
+.config-backups-heading,
+.config-backups li {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.config-backups-heading,
+.config-backups p {
+  color: var(--muted);
+  font-size: 12px;
+}
+.config-backups p[role="alert"] {
+  color: var(--error);
+}
+.config-backups ul {
+  max-height: min(38vh, 300px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 6px;
+  margin: 6px 0 0;
+}
+.config-backups li {
+  padding: 8px 2px;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.config-backups .secondary {
+  flex-shrink: 0;
+  padding: 4px 12px;
+}

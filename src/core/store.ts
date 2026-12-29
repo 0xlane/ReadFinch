@@ -10,7 +10,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { initialTargetLanguage } from "../shared/languages";
 import { parseJsonFile } from "../shared/json-file";
-import type { ConfigRecovery } from "../shared/api";
+import type { ConfigBackup, ConfigRecovery } from "../shared/api";
 import {
   defaultConfig,
   mergeConfig,
@@ -154,15 +154,17 @@ export class ConfigStore {
       throw Error("配置文件超过 2 MB");
     return { next, serialized };
   }
-  previewImport(input: string) {
+  previewImport(input: string, backup?: ConfigBackup) {
     const { next: config } = this.prepare(input);
     let mergeError: string | undefined;
-    try {
-      this.prepare(mergeConfig(this.value, config));
-    } catch (error) {
-      mergeError = (error as Error).message;
+    if (!backup) {
+      try {
+        this.prepare(mergeConfig(this.value, config));
+      } catch (error) {
+        mergeError = (error as Error).message;
+      }
     }
-    return { config, revision: this.revision, mergeError };
+    return { config, revision: this.revision, mergeError, backup };
   }
   async save(input: unknown, expected = this.revision): Promise<Config> {
     const { next, serialized } = this.prepare(input);
@@ -211,7 +213,10 @@ export class ConfigStore {
     this.queue = task.catch(() => {});
     return task;
   }
-  async backup(label: string, value: Config = this.config) {
+  async backup(
+    label: Exclude<ConfigBackup["source"], "previous">,
+    value: Config = this.config,
+  ) {
     const file = path.join(
       this.dir,
       "backups",

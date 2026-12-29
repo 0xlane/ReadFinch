@@ -17,6 +17,7 @@ import { ModelDirectory } from "../shared/model-directory";
 import { bundledDirectory } from "../shared/model-capabilities";
 import { ProviderSelect } from "./ProviderSelect";
 import { ConfigImportPreview } from "./ConfigImportPreview";
+import { ConfigBackups } from "./ConfigBackups";
 import { Providers } from "./Providers";
 import { ProviderKeyField } from "./ProviderKeyField";
 import { SpeechSettings } from "./SpeechSettings";
@@ -53,6 +54,7 @@ import { rebaseDraft, sameDraft } from "../shared/draft";
 import type {
   Snapshot,
   ImportPreview,
+  ConfigBackup,
   SyncResult,
   SettingsTab,
   SettingsLocation,
@@ -261,6 +263,7 @@ export function Settings({
   }>();
   const transferStatus = useRef<HTMLDivElement>(null);
   const chooseFile = useRef<HTMLButtonElement>(null);
+  const backupTrigger = useRef<HTMLButtonElement | null>(null);
   const [sync, setSync] = useState({ ...snapshot.sync, password: "" });
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
   const [visionResult, setVisionResult] = useState({
@@ -310,7 +313,9 @@ export function Settings({
     if (!busy && imported && imported.revision !== snapshot.revision) {
       setImported(null);
       setFileNotice({
-        text: t("本机配置已更改，请重新选择文件后再导入。"),
+        text: imported.backup
+          ? t("本机配置已更改，请重新选择备份。")
+          : t("本机配置已更改，请重新选择文件后再导入。"),
         error: true,
       });
     }
@@ -371,6 +376,38 @@ export function Settings({
         if (text) setFileNotice({ text });
       } catch (error) {
         setFileNotice({ text: (error as Error).message, error: true });
+      }
+    });
+  }
+  function previewFile(backup?: ConfigBackup, trigger?: HTMLButtonElement) {
+    setImported(null);
+    backupTrigger.current = trigger ?? null;
+    transfer(async () => {
+      await save();
+      setImported(
+        await window.readfinch.call(
+          "previewImport",
+          backup && { fileName: backup.fileName, savedAt: backup.savedAt },
+        ),
+      );
+    });
+  }
+  function applyFile(mode: "merge" | "replace") {
+    if (!imported) return;
+    transfer(async () => {
+      try {
+        onSnapshot(
+          await window.readfinch.call("applyImport", {
+            token: imported.token,
+            mode,
+            revision: imported.revision,
+          }),
+        );
+        return imported.backup
+          ? t("配置已恢复，之前的配置已备份。")
+          : t("配置导入成功，旧配置已备份");
+      } finally {
+        setImported(null);
       }
     });
   }
@@ -1458,13 +1495,7 @@ export function Settings({
                   className="secondary"
                   disabled={busy}
                   ref={chooseFile}
-                  onClick={() => {
-                    setImported(null);
-                    transfer(async () => {
-                      await save();
-                      setImported(await window.readfinch.call("previewImport"));
-                    });
-                  }}
+                  onClick={() => previewFile()}
                 >
                   {t("选择文件")}
                   <ArrowRight size={15} />
@@ -1489,34 +1520,27 @@ export function Settings({
               busy={busy}
               cancel={() => {
                 setImported(null);
-                chooseFile.current?.focus();
+                const trigger = backupTrigger.current;
+                if (trigger?.getClientRects().length) trigger.focus();
+                else chooseFile.current?.focus();
               }}
             >
-              {(["merge", "replace"] as const).map((mode) => (
+              {!imported.backup && (
                 <button
-                  className={mode === "merge" ? "primary" : "secondary"}
-                  key={mode}
-                  disabled={busy || (mode === "merge" && !!imported.mergeError)}
-                  onClick={() =>
-                    transfer(async () => {
-                      try {
-                        onSnapshot(
-                          await window.readfinch.call("applyImport", {
-                            token: imported.token,
-                            mode,
-                            revision: imported.revision,
-                          }),
-                        );
-                        return t("配置导入成功，旧配置已备份");
-                      } finally {
-                        setImported(null);
-                      }
-                    })
-                  }
+                  className="primary"
+                  disabled={busy || !!imported.mergeError}
+                  onClick={() => applyFile("merge")}
                 >
-                  {mode === "merge" ? t("合并配置") : t("备份并替换")}
+                  {t("合并配置")}
                 </button>
-              ))}
+              )}
+              <button
+                className={imported.backup ? "primary" : "secondary"}
+                disabled={busy}
+                onClick={() => applyFile("replace")}
+              >
+                {imported.backup ? t("备份并恢复") : t("备份并替换")}
+              </button>
             </ConfigImportPreview>
           )}
           <section className="settings-card">
@@ -1536,6 +1560,11 @@ export function Settings({
                 {t("打开数据目录")}
               </button>
             </div>
+            <ConfigBackups
+              revision={snapshot.revision}
+              busy={busy}
+              review={previewFile}
+            />
           </section>
         </>
       )}

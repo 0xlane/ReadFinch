@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import {
+  mkdir,
   mkdtemp,
+  utimes,
   readFile,
   readdir,
   rename,
@@ -9,6 +11,10 @@ import {
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import {
+  listConfigBackups,
+  readConfigBackup,
+} from "../src/core/config-backups";
 import { ConfigStore } from "../src/core/store";
 import { parseConfig } from "../src/shared/config";
 
@@ -81,4 +87,50 @@ test("moving the primary file does not recreate it on autosave", async () => {
     "config.json.bak",
     "moved.json",
   ]);
+});
+
+test("the recovery list includes only application backups and resolves them newest first", async () => {
+  const { store, initial, saved, backup } = await fixture();
+  await utimes(backup, 100, 100);
+  const dir = store.dir;
+  for (const label of [
+    "before-import",
+    "before-download",
+    "conflict-local",
+    "conflict-remote",
+    "external-local",
+    "before-restore",
+  ] as const)
+    await store.backup(label);
+  const folder = path.join(dir, "backups");
+  await writeFile(path.join(folder, "personal-file.json"), saved);
+  await writeFile(
+    path.join(folder, "2026-01-01T12-00-00-123Z-unrelated-123abc.json"),
+    saved,
+  );
+  await mkdir(
+    path.join(folder, "2026-01-01T12-00-00-123Z-before-import-123abc.json"),
+  );
+  const list = await listConfigBackups(dir);
+  assert.equal(list.length, 7);
+  assert.equal(new Set(list.map((b) => b.source)).size, 7);
+  assert.ok(list.every((b, i) => !i || b.savedAt <= list[i - 1].savedAt));
+  assert.equal(list.at(-1)!.source, "previous");
+  assert.equal((await readConfigBackup(dir, list.at(-1)!)).raw, initial);
+  const entry = list.find((item) => item.source === "before-import")!;
+  const { raw } = await readConfigBackup(dir, entry);
+  assert.deepEqual(parseConfig(raw), parseConfig(saved));
+  assert.deepEqual(store.previewImport(raw, entry).backup, entry);
+  for (const fileName of ["personal-file.json", "config.json", store.file])
+    await assert.rejects(
+      readConfigBackup(dir, { ...entry, fileName }),
+      /已更改或移除/,
+    );
+  await rename(
+    path.join(folder, entry.fileName),
+    path.join(folder, "moved.json"),
+  );
+  await assert.rejects(readConfigBackup(dir, entry), /已更改或移除/);
+  await utimes(backup, 200, 200);
+  await assert.rejects(readConfigBackup(dir, list.at(-1)!), /已更改或移除/);
 });

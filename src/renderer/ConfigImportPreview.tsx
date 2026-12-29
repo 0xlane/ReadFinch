@@ -4,6 +4,7 @@ import type { Config } from "../shared/config";
 import { sameDraft } from "../shared/draft";
 import { actionLabel, t } from "../shared/i18n";
 import { providerName } from "../shared/provider-labels";
+import { backupLabel } from "./ConfigBackups";
 import "./config-import.css";
 
 type Named = { id: string; name: string };
@@ -135,11 +136,13 @@ export function ConfigImportPreview({
       }}
     >
       <h3 id="import-title">
-        {t("导入预览 · schema v")}
+        {preview.backup ? t("恢复预览 · schema v") : t("导入预览 · schema v")}
         {config.schemaVersion}
       </h3>
       <p>
-        <bdi>{preview.fileName}</bdi>
+        <bdi title={preview.fileName}>
+          {preview.backup ? backupLabel(preview.backup) : preview.fileName}
+        </bdi>
       </p>
       <ItemList
         title={t("提供商")}
@@ -179,15 +182,15 @@ export function ConfigImportPreview({
         <p>
           <strong>
             {config.selection.automatic
-              ? t("导入后将开启自动划词。")
-              : t("导入后将关闭自动划词。")}
+              ? t("应用后将开启自动划词。")
+              : t("应用后将关闭自动划词。")}
           </strong>
         </p>
       )}
       {localOnly > 0 && (
         <p>
           <strong>
-            {preview.mergeError
+            {preview.mergeError || preview.backup
               ? t("替换会移除 {0} 个仅在本机的项目。", localOnly)
               : t(
                   "合并会保留 {0} 个仅在本机的项目，替换会移除它们。",
@@ -196,7 +199,9 @@ export function ConfigImportPreview({
           </strong>
         </p>
       )}
-      {preview.mergeError ? (
+      {preview.backup ? (
+        <p>{t("恢复前会先备份当前配置。本机凭据和已收藏的笔记不受影响。")}</p>
+      ) : preview.mergeError ? (
         <>
           <div className="alert error" role="alert">
             {t("无法合并。{0}", preview.mergeError)}

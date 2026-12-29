@@ -108,8 +108,21 @@ export type Interaction = {
   error?: string;
   pinned?: boolean;
 };
+export type ConfigBackup = {
+  fileName: string;
+  savedAt: number;
+  source:
+    | "previous"
+    | "before-import"
+    | "before-restore"
+    | "before-download"
+    | "conflict-local"
+    | "conflict-remote"
+    | "external-local";
+};
 export type ImportPreview = {
   token: string;
+  backup?: ConfigBackup;
   fileName: string;
   revision: string;
   config: Config;
@@ -272,7 +285,11 @@ export type CallMap = {
   };
   selectionGet: { arg: void; result: Selection | null };
   exportConfig: { arg: void; result: string | null };
-  previewImport: { arg: void; result: ImportPreview | null };
+  configBackups: { arg: void; result: ConfigBackup[] };
+  previewImport: {
+    arg: void | Pick<ConfigBackup, "fileName" | "savedAt">;
+    result: ImportPreview | null;
+  };
   discardImport: { arg: { token: string }; result: void };
   applyImport: {
     arg: { token: string; mode: "merge" | "replace"; revision: string };

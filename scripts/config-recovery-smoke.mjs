@@ -415,3 +415,79 @@ await run(
     );
   },
 );
+
+await run(
+  "restore",
+  raw,
+  backup,
+  ["--settings"],
+  async ({ call, main, native, data, file }) => {
+    const folder = path.join(data, "backups");
+    await mkdir(folder, { recursive: true });
+    const brokenName = "2026-01-01T12-01-01-123Z-conflict-remote-123abc.json";
+    await writeFile(path.join(folder, brokenName), broken);
+    await writeFile(path.join(folder, "personal-file.json"), raw);
+    await native.evaluate((w) => w.setContentSize(760, 560));
+    await call("settingsOpen", { tab: "config" });
+    const group = main.locator(".config-backups");
+    const rows = group.locator("li");
+    const previous = rows.filter({ hasText: "上次保存前" }).getByRole("button");
+    const review = main.locator(".config-import");
+    const restore = review.getByRole("button", { name: "备份并恢复" });
+    await group.locator("summary").click();
+    await previous.waitFor();
+    assert.equal(await rows.count(), 2);
+    await previous.click();
+    await restore.waitFor();
+    assert.match(await review.innerText(), /恢复预览.*\n+上次保存前/);
+    assert.doesNotMatch(await review.innerText(), /合并配置/);
+    await main.keyboard.press("Escape");
+    await review.waitFor({ state: "hidden" });
+    assert.ok(await previous.evaluate((el) => document.activeElement === el));
+    assert.equal(await readFile(file, "utf8"), raw);
+    await rows
+      .filter({ hasText: "同步冲突时的远程配置" })
+      .getByRole("button")
+      .click();
+    await main.getByText("JSON 格式无效", { exact: false }).waitFor();
+    assert.equal(await review.count(), 0);
+    assert.equal(await readFile(file, "utf8"), raw);
+    await rename(
+      path.join(folder, brokenName),
+      path.join(folder, "moved.json"),
+    );
+    await rows
+      .filter({ hasText: "同步冲突时的远程配置" })
+      .getByRole("button")
+      .click();
+    await main.getByText("备份已更改或移除", { exact: false }).waitFor();
+    await group.getByRole("button", { name: "刷新备份列表" }).click();
+    await rows
+      .filter({ hasText: "同步冲突时的远程配置" })
+      .waitFor({ state: "hidden" });
+    await previous.click();
+    await restore.click();
+    await main.getByText("配置已恢复", { exact: false }).waitFor();
+    assert.equal((await call("snapshot")).config.providers[0].name, "Backup");
+    const undo = rows.filter({ hasText: "恢复前" }).first();
+    await undo.waitFor();
+    await undo.getByRole("button").click();
+    await restore.waitFor();
+    assert.match(await review.innerText(), /恢复前 ·/);
+    await restore.click();
+    await review.waitFor({ state: "hidden" });
+    assert.equal((await call("snapshot")).config.providers[0].name, "Current");
+    assert.equal(
+      parseConfig(await readFile(file, "utf8")).providers[0].name,
+      "Current",
+    );
+    assert.equal(
+      (await readdir(folder)).filter((f) => f.includes("-before-restore-"))
+        .length,
+      2,
+    );
+    console.log(
+      "Backup preview can be cancelled, missing or invalid files stay harmless, and a restore is reversible.",
+    );
+  },
+);

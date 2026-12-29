@@ -43,6 +43,7 @@ import { sameDraft } from "../shared/draft";
 import { CompletionCache } from "../core/completion-cache";
 import { providerFetch } from "./provider-network";
 import { ConfigStore, readJson, atomicWrite, digest } from "../core/store";
+import { listConfigBackups, readConfigBackup } from "../core/config-backups";
 import { DavSync, davUrl, type DavSettings } from "../core/sync";
 import {
   complete,
@@ -2818,18 +2819,34 @@ async function handle(
       );
       return result.filePath;
     }
+    case "configBackups":
+      if (win !== main) throw Error(t("仅设置窗口可操作"));
+      return listConfigBackups(store.dir);
     case "previewImport": {
+      if (win !== main) throw Error(t("仅设置窗口可操作"));
       // A cancelled picker or an invalid second file must invalidate the first.
       pendingImport = undefined;
       const request = ++importRequest;
-      const file = await dialog.showOpenDialog(win, {
-        properties: ["openFile"],
-        filters: [{ name: "JSON", extensions: ["json"] }],
-      });
-      if (file.canceled) return null;
-      const preview = store.previewImport(
-        await readFile(file.filePaths[0], "utf8"),
-      );
+      let preview: ReturnType<ConfigStore["previewImport"]>;
+      let fileName: string;
+      if (arg !== undefined) {
+        const selected = z
+          .strictObject({ fileName: z.string().max(120), savedAt: z.number() })
+          .parse(arg);
+        const { backup, raw } = await readConfigBackup(store.dir, selected);
+        fileName = backup.fileName;
+        preview = store.previewImport(raw, backup);
+      } else {
+        const file = await dialog.showOpenDialog(win, {
+          properties: ["openFile"],
+          filters: [{ name: "JSON", extensions: ["json"] }],
+        });
+        if (file.canceled) return null;
+        fileName = path.basename(file.filePaths[0]);
+        preview = store.previewImport(
+          await readFile(file.filePaths[0], "utf8"),
+        );
+      }
       const { config } = preview;
       const ids = await configuredCredentialIds(config.providers);
       if (request !== importRequest) return null;
@@ -2839,7 +2856,7 @@ async function handle(
         mergeError: preview.mergeError && t(preview.mergeError),
         // Compare against the same localized defaults shown in settings.
         config: localizeBuiltinConfig(config, interfaceLocale()),
-        fileName: path.basename(file.filePaths[0]),
+        fileName,
         shortcuts: shortcutPreview(config, process.platform),
         missingProviderIds: config.providers
           .filter((p) => p.enabled && missingProviderKey(p, ids))
@@ -2847,9 +2864,11 @@ async function handle(
       };
     }
     case "discardImport":
+      if (win !== main) throw Error(t("仅设置窗口可操作"));
       if (pendingImport?.token === arg.token) pendingImport = undefined;
       return;
     case "applyImport": {
+      if (win !== main) throw Error(t("仅设置窗口可操作"));
       const preview = pendingImport;
       if (!preview || preview.token !== arg.token)
         throw Error(t("导入预览已过期"));
@@ -2858,15 +2877,21 @@ async function handle(
         preview.revision !== store.revision ||
         arg.revision !== preview.revision
       )
-        throw Error(t("本机配置已更改，请重新选择文件后再导入。"));
+        throw Error(
+          preview.backup
+            ? t("本机配置已更改，请重新选择备份。")
+            : t("本机配置已更改，请重新选择文件后再导入。"),
+        );
       const mode = z.enum(["merge", "replace"]).parse(arg.mode);
+      if (mode === "merge" && preview.backup)
+        throw Error(t("备份只能用于恢复。"));
       if (mode === "merge" && preview.mergeError)
         throw Error(preview.mergeError);
       const config =
         mode === "merge"
           ? mergeConfig(store.config, preview.config)
           : preview.config;
-      await store.backup("before-import");
+      await store.backup(preview.backup ? "before-restore" : "before-import");
       await store.save(config, preview.revision);
       return configChanged();
     }
