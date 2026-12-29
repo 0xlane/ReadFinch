@@ -18,6 +18,7 @@ import type { Config } from "../shared/config";
 import { formatShortcut } from "../shared/shortcuts";
 import { ActionIcon, ReferenceIcon } from "./ui";
 import { speakText, stopSpeaking, useSpeechStatus } from "./speech";
+import { trackToolbarDrag } from "./toolbar-drag";
 
 const position = (r: ToolbarRect) => ({
   left: r.x,
@@ -56,7 +57,7 @@ export function SelectionToolbar({
     !item.action && reading ? t("停止朗读") : item.name;
   const itemIcon = (item: ToolbarItem) =>
     !item.action && reading ? <Square size={15} /> : icon(item);
-  const dragging = useRef("");
+  const cancelDrag = useRef<(() => void) | null>(null);
   const pressedMenu = useRef<{
     mode: "more" | "disable";
     open: boolean;
@@ -76,12 +77,11 @@ export function SelectionToolbar({
       if (
         !state ||
         state.token !== latest.current?.token ||
-        state.mode === "none"
+        state.mode !== "more"
       ) {
         if (!state || state.token !== latest.current?.token)
           pressedMenu.current = null;
-        dragging.current = "";
-        setOver("");
+        cancelDrag.current?.();
         if (!state || state.token !== latest.current?.token) stopSpeaking();
       }
       latest.current = state;
@@ -97,12 +97,14 @@ export function SelectionToolbar({
     function key(e: KeyboardEvent) {
       if (e.key === "Escape") {
         pressedMenu.current = null;
+        cancelDrag.current?.();
         send({ type: "menu", mode: "none" });
       }
     }
     window.addEventListener("keydown", key);
     return () => {
       alive = false;
+      cancelDrag.current?.();
       off();
       window.removeEventListener("keydown", key);
     };
@@ -293,36 +295,21 @@ export function SelectionToolbar({
                     }
                   }}
                   onPointerDown={(e) => {
-                    if (e.button !== 0) return;
-                    dragging.current = item.key;
+                    if (e.button !== 0 || !e.isPrimary || cancelDrag.current)
+                      return;
+                    cancelDrag.current = trackToolbarDrag(
+                      e.currentTarget,
+                      e.nativeEvent,
+                      setOver,
+                      (key) => {
+                        cancelDrag.current = null;
+                        setOver("");
+                        if (key && key !== item.key)
+                          send({ type: "move", key: item.key, over: key });
+                        send({ type: "drag", active: false });
+                      },
+                    );
                     send({ type: "drag", active: true });
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                  }}
-                  onPointerMove={(e) => {
-                    if (dragging.current === item.key)
-                      setOver(
-                        document
-                          .elementFromPoint(e.clientX, e.clientY)
-                          ?.closest<HTMLElement>("[data-toolbar-key]")?.dataset
-                          .toolbarKey ?? "",
-                      );
-                  }}
-                  onPointerUp={(e) => {
-                    if (dragging.current !== item.key) return;
-                    const key = document
-                      .elementFromPoint(e.clientX, e.clientY)
-                      ?.closest<HTMLElement>("[data-toolbar-key]")
-                      ?.dataset.toolbarKey;
-                    dragging.current = "";
-                    setOver("");
-                    if (key && key !== item.key)
-                      send({ type: "move", key: item.key, over: key });
-                    send({ type: "drag", active: false });
-                  }}
-                  onPointerCancel={(e) => {
-                    dragging.current = "";
-                    setOver("");
-                    send({ type: "drag", active: false });
                   }}
                 >
                   <GripVertical size={12} />

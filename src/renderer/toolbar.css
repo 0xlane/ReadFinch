@@ -81,6 +81,8 @@
 .toolbar-scroll {
   flex: 1;
   overflow: auto;
+  /* Reordering changes the first visible row. Keep the drop location still. */
+  overflow-anchor: none;
   scrollbar-width: thin;
 }
 .toolbar-row {

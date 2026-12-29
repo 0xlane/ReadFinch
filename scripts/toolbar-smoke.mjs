@@ -105,6 +105,77 @@ async function move(x, y, options, page = popup) {
   await page.mouse.move(x, y, options);
 }
 
+async function checkLongMenu() {
+  const { config, revision } = await state();
+  const template = config.actions.find((a) => a.id === "dictionary");
+  config.actions.push(
+    ...Array.from({ length: 10 }, (_, i) => ({
+      ...template,
+      id: "test-command-" + i,
+      name: "Test " + i,
+      pinned: false,
+      shortcut: "",
+    })),
+  );
+  await call("saveConfig", { config, revision });
+  await select();
+  const more = button(pill, "更多指令");
+  const scroll = popup.locator(".toolbar-scroll");
+  const grip = button(popup, "调整顺序 朗读");
+  const index = async () => (await state()).config.selection.speechIndex;
+  const last = config.actions.filter((a) => a.enabled).length;
+  await hover(more);
+  await scroll.waitFor();
+  const menuWindow = await app.browserWindow(popup);
+  await until(
+    () => menuWindow.evaluate((win) => win.isVisible()),
+    "long menu shown",
+  );
+  await hover(grip);
+  async function dragToEdge(end) {
+    const b = await scroll.boundingBox();
+    const g = await grip.boundingBox();
+    const center = g.y + g.height / 2;
+    assert.ok(
+      center > b.y && center < b.y + b.height,
+      "the moved grip should stay in view",
+    );
+    await move(g.x + g.width / 2, center);
+    await popup.mouse.down();
+    await move(b.x + 16, b.y + (end ? b.height - 5 : 5), { steps: 5 });
+    const row = popup.locator(".toolbar-row");
+    const target = end ? row.last() : row.first();
+    await until(
+      async () =>
+        scroll.evaluate(
+          (el, down) =>
+            down
+              ? el.scrollTop >= el.scrollHeight - el.clientHeight - 1
+              : el.scrollTop === 0,
+          end,
+        ),
+      "edge scrolling",
+    );
+    await until(
+      async () => (await target.getAttribute("data-over")) === "true",
+      "drag across long menu",
+    );
+    await popup.mouse.up();
+  }
+  await dragToEdge(true);
+  await until(async () => (await index()) === last, "move to end");
+  await until(
+    async () =>
+      await grip.evaluate((el) => !el.parentElement.nextElementSibling),
+    "last grip rendered",
+  );
+  await dragToEdge(false);
+  await until(async () => (await index()) === 0, "move to beginning");
+  check(
+    "Holding a grip at either edge scrolls past the first five actions and drops on the indicated row",
+  );
+}
+
 async function disable() {
   await hover(pill.locator(".selection-toolbar"));
   await click(button(pill, "关闭划词工具栏"));
@@ -428,6 +499,7 @@ try {
     async () => (await state()).config.selection.automatic,
     "resume globally",
   );
+  await checkLongMenu();
   await select();
   await disable();
   await click(button(popup, "禁用 1 小时"));
