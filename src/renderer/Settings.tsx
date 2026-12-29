@@ -16,7 +16,11 @@ import { ProviderKeyField } from "./ProviderKeyField";
 import { SpeechSettings } from "./SpeechSettings";
 import { OcrSettings } from "./OcrSettings";
 import { ShortcutRecorder } from "./ShortcutRecorder";
-import { shortcutBindings } from "../shared/shortcuts";
+import {
+  formatShortcut,
+  shortcutBindings,
+  shortcutConflict,
+} from "../shared/shortcuts";
 import {
   Sun,
   Moon,
@@ -123,6 +127,11 @@ export function Settings({
   const [autoState, setAutoState] = useState("已保存");
   const [autoError, setAutoError] = useState("");
   const [retriedShortcuts, setRetriedShortcuts] = useState(false);
+  const [rejectedShortcut, setRejectedShortcut] = useState<{
+    id: string;
+    message: string;
+  }>();
+  useEffect(() => setRejectedShortcut(undefined), [tab]);
   useEffect(() => setRetriedShortcuts(false), [tab, snapshot.revision]);
   const ocrSignature = JSON.stringify([
     draft.defaults.ocrProfileId,
@@ -377,9 +386,45 @@ export function Settings({
     bindings.some(({ id, key }) => id === error.id && key === error.key),
   );
   const shortcutError = (id: string) =>
-    shortcutErrors.find((error) => error.id === id)?.message;
+    rejectedShortcut?.id === id
+      ? { message: rejectedShortcut.message, rejected: true }
+      : shortcutErrors.find((error) => error.id === id);
+  function assignShortcut(id: string, shortcut: string) {
+    const update = (current: Config) =>
+      id.startsWith("action:")
+        ? {
+            ...current,
+            actions: current.actions.map((item) =>
+              "action:" + item.id === id ? { ...item, shortcut } : item,
+            ),
+          }
+        : {
+            ...current,
+            shortcuts: { ...current.shortcuts, [id]: shortcut },
+          };
+    // Reject just the attempted binding. An invalid draft would also block
+    // unrelated settings from autosaving until this shortcut was corrected.
+    const conflict = shortcutConflict(update(draft));
+    setRetriedShortcuts(false);
+    if (conflict) {
+      setRejectedShortcut({
+        id,
+        message: t(
+          "未采用 {0}。{1}，已保留原设置。",
+          formatShortcut(shortcut),
+          conflict,
+        ),
+      });
+      return;
+    }
+    setRejectedShortcut(undefined);
+    setDraft(update);
+  }
   const unavailable = autoState === "已保存" && shortcutErrors.length > 0;
+  const unchanged =
+    tab === "shortcuts" && rejectedShortcut && autoState === "已保存";
   async function retryShortcuts() {
+    setRejectedShortcut(undefined);
     setRetriedShortcuts(false);
     const state = await perform(() => window.readfinch.call("retryShortcuts"));
     if (!state) return;
@@ -437,12 +482,14 @@ export function Settings({
         >
           {autoState.includes("中") ? (
             <LoaderCircle size={13} className="spin" />
-          ) : autoState === "已保存" && !unavailable ? (
+          ) : autoState === "已保存" && !unavailable && !unchanged ? (
             <Check size={13} />
           ) : null}
           {unavailable
             ? t("已保存 · {0} 个快捷键未生效", shortcutErrors.length)
-            : t(autoState)}
+            : unchanged
+              ? t("快捷键未更改")
+              : t(autoState)}
         </span>
       </header>
       <div aria-live="polite">
@@ -876,12 +923,7 @@ export function Settings({
                   }
                   value={value}
                   error={shortcutError(key)}
-                  onChange={(shortcut) =>
-                    setDraft((current) => ({
-                      ...current,
-                      shortcuts: { ...current.shortcuts, [key]: shortcut },
-                    }))
-                  }
+                  onChange={(shortcut) => assignShortcut(key, shortcut)}
                 />
               </div>
             ))}
@@ -900,12 +942,7 @@ export function Settings({
                   value={action.shortcut}
                   error={shortcutError("action:" + action.id)}
                   onChange={(shortcut) =>
-                    setDraft((current) => ({
-                      ...current,
-                      actions: current.actions.map((item) =>
-                        item.id === action.id ? { ...item, shortcut } : item,
-                      ),
-                    }))
+                    assignShortcut("action:" + action.id, shortcut)
                   }
                 />
               </div>

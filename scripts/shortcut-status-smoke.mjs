@@ -139,9 +139,41 @@ try {
       [inputKey, actionKey, freeKey],
     ),
   );
-  assert.deepEqual(errors, []);
   console.log(
     "Retry restores newly available shortcuts without rewriting configuration",
+  );
+  for (const [name, key] of [
+    ["翻译", freeKey],
+    ["输入翻译", actionKey],
+  ]) {
+    const previous = await field(name).inputValue();
+    await record(name, key);
+    const conflict = main.locator(".shortcut-row [role=alert]");
+    await conflict.filter({ hasText: /快捷键冲突，已保留原设置。/ }).waitFor();
+    assert.ok((await conflict.innerText()).includes(key.split("+").at(-1)));
+    assert.equal(await field(name).getAttribute("aria-invalid"), null);
+    await main.getByText("快捷键未更改", { exact: true }).waitFor();
+    assert.equal(await field(name).inputValue(), previous);
+    assert.equal((await snapshot()).revision, recovered.revision);
+    assert.equal(await main.getByText("待完善", { exact: true }).count(), 0);
+  }
+  await main.screenshot({ path: path.join(dir, "duplicate.png") });
+  await record("读取剪贴板", "Backspace");
+  await main.waitForFunction(
+    async () =>
+      (await window.readfinch.call("snapshot")).config.shortcuts.clipboard ===
+      "",
+  );
+  assert.equal(await main.locator(".shortcut-row [role=alert]").count(), 0);
+  assert.equal((await snapshot()).config.shortcuts.input, freeKey);
+  assert.equal(
+    (await snapshot()).config.actions.find((a) => a.id === "translate")
+      .shortcut,
+    actionKey,
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Duplicate bindings retain the old key without blocking other settings from saving",
   );
 } catch (error) {
   console.error(

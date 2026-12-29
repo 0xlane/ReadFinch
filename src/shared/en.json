@@ -591,6 +591,8 @@
   "请使用 Ctrl、Alt、⌘ 或 Win 加一个普通按键": "Use Ctrl, Alt, ⌘ or Win with a non-modifier key",
   "未设置": "Unassigned",
   "「{0}」与「{1}」的快捷键冲突": "Shortcut conflict between {0} and {1}",
+  "未采用 {0}。{1}，已保留原设置。": "Could not use {0}. {1}. Your previous setting is unchanged.",
+  "快捷键未更改": "Shortcut unchanged",
   "已保存 · {0} 个快捷键未生效": "Saved · Unavailable shortcuts ({0})",
   "重试注册": "Retry registration",
   "仅设置窗口可重试注册快捷键": "Only Settings can retry shortcut registration",
