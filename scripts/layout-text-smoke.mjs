@@ -128,6 +128,22 @@ try {
       }
     }
   }
+  await page.evaluate(
+    (args) => window.showResult(...args),
+    ["Keep running 🏃‍♀️!", "Keep running 🏃‍♂️!", true],
+  );
+  assert.deepEqual(await page.locator(".revision mark").allTextContents(), [
+    "🏃‍♂️",
+  ]);
+  const comparison = page.getByText("查看修改对比", { exact: true });
+  await comparison.click();
+  await page.locator(".diff ins").waitFor();
+  assert.equal(await page.locator(".diff ins").textContent(), "🏃‍♂️");
+  assert.equal(await page.locator(".diff del").textContent(), "🏃‍♀️");
+  await comparison.click();
+  console.log(
+    "A writing correction never splits the visible parts of a joined emoji.",
+  );
   const oldParagraph = "The first draft uses this expression. ".repeat(180);
   const newParagraph = "A clearer version describes the idea directly. ".repeat(
     180,

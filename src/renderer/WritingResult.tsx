@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Check, Copy } from "lucide-react";
-import { diffLines, diffWordsWithSpace } from "diff";
+import { writingComparison } from "../shared/writing-comparison";
 import { locateAnnotations, writingLabel } from "../shared/annotations";
 import { revisionText } from "../shared/result-text";
 import { t } from "../shared/i18n";
@@ -27,22 +27,7 @@ export function WritingResult({
     // The unwritten tail of a stream is not a deletion. Wait for the full
     // revision before doing a word comparison on the renderer thread.
     if (pending || !revision || source === revision) return;
-    const words = diffWordsWithSpace(source, revision, {
-      timeout: 25,
-      maxEditLength: 1000,
-    });
-    if (words) return { parts: words, byLine: false };
-    // A large rewrite can exceed the word budget. Only show a coarser
-    // comparison when the two versions share some meaningful context.
-    if (!source.includes("\n") && !revision.includes("\n")) return;
-    const lines = diffLines(source, revision, {
-      timeout: 10,
-      maxEditLength: 500,
-    });
-    if (
-      lines?.some((part) => !part.added && !part.removed && part.value.trim())
-    )
-      return { parts: lines, byLine: true };
+    return writingComparison(source, revision);
   }, [source, revision, pending]);
   const revisedParts = comparison?.byLine ? undefined : comparison?.parts;
   const summary = string(data.explanation || data.summary);
