@@ -37,8 +37,43 @@ function francLanguage(sample: string): string {
   return languageTag(language ?? "und");
 }
 
+// Inline translations and quoted examples often use a different script.
+// Keep the original sample if it consists mainly of the example itself.
+function surroundingText(input: string) {
+  // For a headword like 日本語（にほんご）, its reading is the best clue.
+  if (
+    /^(?:\p{Script=Han}+[（(][\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}ー]+[）)]\s*)+\p{P}*$/u.test(
+      input,
+    )
+  )
+    return input;
+  const outside = input
+    .replace(
+      /「[^「」\r\n]+」|『[^『』\r\n]+』|（[^（）\r\n]+）|\([^()\r\n]+\)/gu,
+      " ",
+    )
+    .replace(
+      /“[^“”\r\n]+”|‘[^‘’\r\n]+’|«[^«»\r\n]+»|"[^"\r\n]+"|`[^`\r\n]+`/gu,
+      " ",
+    )
+    // Treat apostrophes in contractions as letters, not quotation marks.
+    .replace(/(?<!\p{Script=Latin})'[^'\r\n]+'(?!\p{Script=Latin})/gu, " ");
+  if (outside === input || (outside.match(/\p{L}/gu)?.length ?? 0) < 3)
+    return input;
+  return outside.trim().replace(/\s+/gu, " ");
+}
+
 export function basicLanguage(text: string): string {
-  const sample = text.trim().slice(0, 2000);
+  const cleaned = text.trim().slice(0, 2000);
+  const sample = surroundingText(cleaned);
+  // Short questions about a word give trigrams very little context.
+  if (
+    sample !== cleaned &&
+    /^(?:what(?:['’]s| (?:do|does|is|are))|how (?:do|does|is|can)|please (?:look up|translate|explain))\b/i.test(
+      sample,
+    )
+  )
+    return "en";
   // A word selected for lookup is often shorter than franc's ten-letter threshold.
   if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(sample)) return "ja";
   if (/\p{Script=Hangul}/u.test(sample)) return "ko";

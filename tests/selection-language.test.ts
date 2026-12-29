@@ -62,3 +62,34 @@ test("ambiguous short scripts, isolated symbols, digit strings and mixed alphabe
   ])
     assert.equal(basicLanguage(sample), "und", sample);
 });
+
+test("inline examples use the surrounding language while standalone quotes keep their own", () => {
+  for (const [sample, language] of [
+    ["这是『ありがとう』的用法。", "zh"],
+    ["这个词（ありがとう）是什么意思？", "zh"],
+    ["这个词(ありがとう)是什么意思？", "zh"],
+    ["‘안녕하세요’是什么意思？", "zh"],
+    ["请翻译'고맙다'的意思。", "zh"],
+    ["要查的词 «안녕하세요» 读音是什么？", "zh"],
+    ["今天我们学习「谢谢」和『ありがとう』。", "zh"],
+    ["请比较 `こんにちは` 和 “안녕하세요”。", "zh"],
+    ['请告诉我 "ありがとう" 的用法。', "zh"],
+    ["What does ‘こんにちは’ mean?", "en"],
+    ["What's 'こんにちは' in English?", "en"],
+    ["Please look up ‘한글’ in the dictionary.", "en"],
+    ["한국어로 ‘ありがとう’는 뭐예요?", "ko"],
+    ["『안녕』を日本語で教えて。", "ja"],
+    ["‘ありがとう’", "ja"],
+    ["(안녕하세요)", "ko"],
+    ["『ありがとう』！", "ja"],
+    ["（こんにちは）😊", "ja"],
+    ["『ありがとう』と言いました。", "ja"],
+    ["例『ありがとう』", "ja"],
+    ["自動車（じどうしゃ）", "ja"],
+    ["東京(とうきょう) 都(と)", "ja"],
+    ["日本語（にほんご）。", "ja"],
+    ["韓國語(한국어)", "ko"],
+    ["‘안녕’ ‘안녕하세요’", "ko"],
+  ])
+    assert.equal(basicLanguage(sample), language, sample);
+});
