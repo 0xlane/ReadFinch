@@ -1,10 +1,17 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
 import { isComposing } from "./keyboard";
+import { searchIcons } from "./icon-search";
 import {
   catalogIcons,
   defaultIconId,
-  featuredIcons,
   iconPosition,
   iconSets,
   legacyIcons,
@@ -14,34 +21,6 @@ import {
 import { t } from "../shared/i18n";
 import { ActionIcon } from "./ui";
 
-const aliases: Record<string, string> = {
-  书: "book",
-  笔记: "note",
-  语言: "language",
-  翻译: "translat",
-  写作: "pencil",
-  词典: "dictionary",
-  代码: "code",
-  学习: "school",
-  聊天: "message",
-  收藏: "bookmark",
-  爱心: "heart",
-  星: "star",
-  灯: "bulb",
-  科学: "science",
-  音乐: "music",
-  动物: "animal",
-  植物: "plant",
-  花: "flower",
-  相机: "camera",
-  图片: "photo",
-  时间: "clock",
-  天气: "cloud",
-  箭头: "arrow",
-  颜色: "color",
-  工具: "tool",
-  文件: "file",
-};
 export function CommandIconPicker({
   value,
   onChange,
@@ -101,19 +80,14 @@ export function CommandIconPicker({
     document.addEventListener("pointerdown", outside);
     return () => document.removeEventListener("pointerdown", outside);
   }, [open]);
-  const q = query.trim().toLowerCase(),
-    keyword = aliases[q] ?? q;
-  const featured = featuredIcons
-    .filter((i) => !q || i.zh.includes(q) || i.id.includes(keyword))
-    .map((i) => i.id);
-  const matches =
-    family === "featured" && !q
-      ? featured
-      : catalogIcons.filter(
-          (id) =>
-            (family === "featured" || id.startsWith(family + ":")) &&
-            (id.includes(keyword) || featured.includes(id)),
-        );
+  const searching = !!query.trim();
+  const matches = useMemo(
+    () => (open ? searchIcons(query, family) : []),
+    [open, query, family],
+  );
+  const count = (
+    !searching && family === "featured" ? catalogIcons : matches
+  ).length.toLocaleString(document.documentElement.lang);
   const size = 48,
     pages = Math.ceil(matches.length / size);
   function choose(icon: string) {
@@ -223,7 +197,11 @@ export function CommandIconPicker({
                   setPage(0);
                 }}
               >
-                {set === "featured" ? t("常用") : setLabels[set]}
+                {set === "featured"
+                  ? searching
+                    ? t("全部")
+                    : t("常用")
+                  : setLabels[set]}
               </button>
             ))}
           </div>
@@ -251,13 +229,12 @@ export function CommandIconPicker({
             )}
           </div>
           <footer>
-            <span>
-              {t(
-                "本地图标 {0} 个",
-                catalogIcons.length.toLocaleString(
-                  document.documentElement.lang,
-                ),
-              )}
+            <span role="status">
+              {!searching
+                ? t("本地图标 {0} 个", count)
+                : matches.length === 1
+                  ? t("找到 1 个图标")
+                  : t("找到 {0} 个图标", count)}
             </span>
             {pages > 1 && (
               <>

@@ -445,7 +445,24 @@ try {
   assert.ok((await scrollToEnd()) > 0);
   await icon.fill("arrow");
   assert.ok(await firstRowVisible());
-  await button("常用").click();
+  await picker.getByRole("button", { name: "全部", exact: true }).click();
+  for (const [query, expected] of [
+    ["书", "tabler:book"],
+    ["ＴＡＢＬＥＲ：ＢＯＯＫ", "tabler:book"],
+    ["arrow right", "tabler:arrow-right"],
+    ["Remix translate", "ri:translate"],
+    ["tabler:book-2", "tabler:book-2"],
+  ]) {
+    await icon.fill(query);
+    assert.equal(
+      await grid.locator("button").first().getAttribute("aria-label"),
+      expected,
+    );
+  }
+  assert.equal(
+    await picker.locator("footer [role=status]").textContent(),
+    "找到 1 个图标",
+  );
   console.log(
     "Icon search stays put, new results start at the top and both page boundaries stay open",
   );
