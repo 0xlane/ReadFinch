@@ -1080,20 +1080,22 @@ details {
 .markdown > :last-child {
   margin-bottom: 0;
 }
-.markdown h1,
-.markdown h2,
-.markdown h3 {
-  margin: 16px 0 6px;
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1em 0 0.4em;
+  font-size: inherit;
   line-height: 1.5;
 }
+.markdown > :first-child {
+  margin-top: 0;
+}
 .markdown h1 {
-  font-size: 20px;
+  font-size: 1.33em;
 }
 .markdown h2 {
-  font-size: 18px;
+  font-size: 1.2em;
 }
 .markdown h3 {
-  font-size: 16px;
+  font-size: 1.07em;
 }
 .markdown ul,
 .markdown ol {
@@ -1105,15 +1107,17 @@ details {
   border: 1px solid var(--line);
   border-radius: 5px;
   padding: 12px;
-  font-size: 12px;
+  font-size: max(12px, 0.94em);
   line-height: 1.6;
 }
 .markdown code {
+  font-size: max(12px, 0.94em);
   background: var(--subtle);
   border-radius: 3px;
   padding: 1px 3px;
 }
 .markdown pre code {
+  font-size: inherit;
   background: none;
   padding: 0;
 }

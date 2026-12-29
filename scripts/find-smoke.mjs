@@ -91,6 +91,14 @@ const server = createServer(async (req, res) => {
         "| 自然 | 解释 |",
         "| --- | --- |",
         "| 测试 | " + "B".repeat(160) + " |",
+        "",
+        "# Examples",
+        "### In context",
+        "Compare `fly` and `flight time`.",
+        "",
+        "```js",
+        'const term = "fold";',
+        "```",
       ].join("\n"),
     });
     done();
@@ -656,11 +664,43 @@ try {
   await find();
   assert.ok((await visibleCell("departure schedule")) > 0);
   await capturePanel(app, panel, path.join(dir, "last-column.png"));
-  assert.ok((await visibleCell("flight")) < 1);
+  assert.ok((await visibleCell("Expression")) < 1);
   assert.equal(await scroll.evaluate((el) => el.scrollLeft), 0);
   assert.equal(requests, 6);
   console.log(
     "Wide tables keep words intact and Find reveals the correct column without scrolling the rest of the answer sideways.",
+  );
+  await field.press("Escape");
+  const textSize = () =>
+    panel.locator(".rf-result .markdown").evaluate((el) => {
+      const size = (selector) =>
+        parseFloat(getComputedStyle(el.querySelector(selector)).fontSize);
+      return [
+        size("h1"),
+        size("h3"),
+        size("p"),
+        size("p code"),
+        size("pre code"),
+      ];
+    });
+  const [title, heading, body, inline, block] = await textSize();
+  assert.ok(title > heading && heading >= body && body === 22);
+  assert.ok(inline >= 20 && inline === block);
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.appearance.fontSize = 12;
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  await panel.waitForFunction(
+    () =>
+      getComputedStyle(document.querySelector(".rf-result .markdown"))
+        .fontSize === "12px",
+  );
+  const [smallTitle, smallHeading, ...rest] = await textSize();
+  assert.ok(smallTitle < title && smallHeading < heading && smallHeading >= 12);
+  assert.deepEqual(rest, [12, 12, 12]);
+  console.log(
+    "Markdown headings and code adapt to the reading size on the open result.",
   );
   assert.deepEqual(errors, []);
 } catch (error) {
