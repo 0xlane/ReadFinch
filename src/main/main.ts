@@ -1438,12 +1438,13 @@ function openImage(image: Capture, source: "capture" | "image" | "clipboard") {
   openPanel({ id: randomUUID(), source, text: "", capture: image });
 }
 function restoreAfterCapture(cancelled = true) {
-  for (const win of captureHidden)
-    if (!win.isDestroyed() && panels.get(win)?.pinned) win.showInactive();
-  if (cancelled && captureReturn && !captureReturn.isDestroyed()) {
-    captureReturn.show();
-    captureReturn.focus();
+  for (const win of captureHidden) {
+    if (win.isDestroyed()) continue;
+    if (!cancelled && !panels.get(win)?.pinned) dismissPanel(win);
+    else if (win !== captureReturn || !cancelled) win.showInactive();
   }
+  if (cancelled && captureReturn && !captureReturn.isDestroyed())
+    macPanels.show(captureReturn);
   captureReturn = undefined;
   captureHidden = [];
   watchPanelFocus();
@@ -1461,13 +1462,8 @@ async function capture() {
   captureHidden = [...panels.keys()].filter((win) => win.isVisible());
   native.invalidate();
   hideToolbar();
-  for (const win of captureHidden) {
-    if (!panels.get(win)?.pinned) {
-      cancelWindowJobs(win);
-      send(win, "hidden", undefined);
-    }
-    win.hide();
-  }
+  // Until a crop is accepted the user can still return to the same session.
+  for (const win of captureHidden) win.hide();
   main.hide();
   try {
     await new Promise((r) => setTimeout(r, 200));

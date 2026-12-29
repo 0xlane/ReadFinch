@@ -1,0 +1,238 @@
+// Run with node --import tsx scripts/capture-session-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+if (
+  process.platform === "linux" &&
+  (process.env.XDG_SESSION_TYPE === "wayland" || process.env.WAYLAND_DISPLAY)
+) {
+  console.log(
+    "Skipping the desktopCapturer test on the system portal capture path.",
+  );
+  process.exit(0);
+}
+
+const dir = path.resolve(".local/capture-session-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const errors = [];
+let requests = 0,
+  aborted = 0,
+  finish;
+const server = createServer(async (req, res) => {
+  for await (const _ of req) {
+    /* Consume the request before streaming. */
+  }
+  const frame = (content) =>
+    `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`;
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  res.on("close", () => {
+    if (!res.writableEnded) aborted++;
+  });
+  res.write(frame("Reply " + ++requests));
+  finish = () => res.end(frame(" complete") + "data: [DONE]\n\n");
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+config.defaults.sourceLanguage = "English";
+config.defaults.targetLanguage = "简体中文";
+if ("secondaryLanguage" in config.defaults)
+  config.defaults.secondaryLanguage = "English";
+config.cache.enabled = false;
+config.noteSuggestion.enabled = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) {
+  action.shortcut = "";
+  action.pinned = false;
+}
+Object.assign(config.providers[0], {
+  model: "gpt-4o",
+  modelKind: "vision",
+  endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  requiresKey: false,
+});
+config.defaults.ocrProfileId = config.providers[0].id;
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+let app, panel;
+try {
+  app = await electron.launch({
+    args: [".", "--data-dir=" + dir, "--settings"],
+    env,
+  });
+  app.on("window", (page) =>
+    page.on("pageerror", (e) => errors.push(e.message)),
+  );
+  const main = await app.firstWindow();
+  await main.locator(".settings-content").waitFor();
+  const open = (source, actionId) =>
+    main.evaluate((arg) => window.readfinch.call("panelOpen", arg), {
+      source,
+      actionId,
+    });
+  await open("empty", "translate");
+  panel =
+    app.windows().find((w) => w.url().includes("mode=panel")) ??
+    (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
+  panel.setDefaultTimeout(7000);
+  const button = (name) => panel.getByRole("button", { name, exact: true });
+  const source = panel.getByLabel("原文", { exact: true });
+  const native = await app.browserWindow(panel);
+  const until = async (condition, message) => {
+    for (let i = 0; i < 90; i++) {
+      if (await condition()) return;
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    assert.fail(message);
+  };
+  const session = () =>
+    panel.evaluate(() => window.readfinch.call("interactionGet"));
+  await app.evaluate(
+    ({ desktopCapturer, app, nativeImage, screen, systemPreferences }) => {
+      if (process.platform === "darwin")
+        systemPreferences.getMediaAccessStatus = () => "granted";
+      const synthetic = async () => {
+        const width = 900,
+          height = 630;
+        const bitmap = Buffer.alloc(width * height * 4, 0xfa);
+        const thumbnail = nativeImage.createFromBitmap(bitmap, {
+          width,
+          height,
+        });
+        if (thumbnail.isEmpty()) throw Error("Synthetic image was empty");
+        app.once("browser-window-created", (_event, w) => {
+          // Exercise capture IPC on the synthetic image without displaying a fullscreen window.
+          w.show = () => {};
+          w.focus = () => {};
+          w.webContents.setBackgroundThrottling(false);
+        });
+        return [
+          {
+            display_id: String(
+              screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).id,
+            ),
+            thumbnail,
+          },
+        ];
+      };
+      desktopCapturer.getSources = synthetic;
+      if (desktopCapturer.getSources !== synthetic)
+        throw Error("Cannot isolate capture");
+    },
+  );
+  const capture = async () => {
+    await panel.evaluate(() => window.readfinch.call("capture"));
+    const match = (w) => !w.isClosed() && w.url().includes("mode=capture");
+    const overlay =
+      app.windows().find(match) ??
+      (await app.waitForEvent("window", { predicate: match, timeout: 6200 }));
+    await overlay.waitForFunction(
+      () => document.querySelector(".capture-overlay > img")?.complete,
+      undefined,
+      { timeout: 5200 },
+    );
+    assert.equal(
+      (await overlay.evaluate(() => window.readfinch.call("captureData")))
+        .width,
+      900,
+    );
+    return overlay;
+  };
+  const cancel = async (overlay) => {
+    const close = overlay.waitForEvent("close", { timeout: 6000 });
+    await overlay.keyboard.press("Escape").catch((e) => {
+      if (!overlay.isClosed()) throw e;
+    });
+    await close;
+    await until(
+      () => native.evaluate((win) => win.isVisible()),
+      "Result panel should return",
+    );
+  };
+
+  await panel.waitForFunction(() =>
+    document.activeElement?.classList.contains("source-editor"),
+  );
+  await source.fill("Please keep this draft.");
+  await source.evaluate((el) => el.setSelectionRange(7, 11, "backward"));
+  const initial = (await session()).id;
+  await cancel(await capture());
+  assert.equal((await session()).id, initial);
+  assert.equal(await source.inputValue(), "Please keep this draft.");
+  assert.deepEqual(
+    await source.evaluate((el) => [
+      el.selectionStart,
+      el.selectionEnd,
+      el.selectionDirection,
+    ]),
+    [7, 11, "backward"],
+  );
+  assert.equal(requests, 0);
+
+  await source.press("Enter");
+  await panel.getByText("Reply 1", { exact: true }).waitFor();
+  await cancel(await capture());
+  assert.equal(aborted, 0, "Dismissing a capture must leave the stream open");
+  await button("停止").waitFor();
+  const overlay = await capture();
+  finish();
+  await panel
+    .getByText("Reply 1 complete", { exact: true })
+    .waitFor({ state: "attached" });
+  await cancel(overlay);
+  await button("重新生成").waitFor();
+  assert.equal((await session()).id, initial);
+  assert.equal(requests, 1);
+  assert.equal(aborted, 0);
+  console.log(
+    "Escape restores the selection and preserves both pending and completed translations.",
+  );
+
+  await button("重新生成").click();
+  await panel.getByText("Reply 2", { exact: true }).waitFor();
+  const crop = await capture();
+  assert.equal(aborted, 0);
+  await crop.mouse.move(40, 70);
+  await crop.mouse.down();
+  await crop.mouse.move(260, 190);
+  const closed = crop.waitForEvent("close", { timeout: 6000 });
+  await crop.mouse.up().catch((e) => {
+    if (!crop.isClosed()) throw e;
+  });
+  await closed;
+  await button("识别文字").waitFor();
+  await until(
+    () => aborted === 1,
+    "Accepting a new crop must stop the replaced translation",
+  );
+  assert.equal((await session()).source, "capture");
+  assert.notEqual((await session()).id, initial);
+  assert.equal(requests, 2, "A cloud OCR preview must wait for confirmation");
+  console.log(
+    "A confirmed crop replaces the unpinned translation only when the preview is ready.",
+  );
+  assert.deepEqual(errors, []);
+} catch (error) {
+  if (panel && !panel.isClosed()) {
+    console.error({
+      errors,
+      requests,
+      text: await panel.locator("body").innerText(),
+    });
+    await panel
+      .screenshot({ path: path.join(dir, "failure.png"), timeout: 2000 })
+      .catch(() => {});
+  }
+  throw error;
+} finally {
+  await app?.close();
+  server.closeAllConnections();
+  server.close();
+}
