@@ -335,7 +335,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         event.key === "Escape" &&
         !event.defaultPrevented &&
         !event.repeat &&
-        !isComposing(event)
+        !isComposing(event) &&
+        !document.querySelector("dialog[open]")
       ) {
         event.preventDefault();
         escapePanel();

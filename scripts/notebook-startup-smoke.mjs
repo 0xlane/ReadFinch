@@ -97,8 +97,34 @@ async function check(mode) {
       await dialog.getByRole("alert").innerText(),
       /无法打开本地笔记库/,
     );
-    await dialog.getByRole("button", { name: "取消" }).click();
+    const create = dialog.getByRole("button", { name: "创建并保存" });
+    assert.ok(await create.evaluate((el) => document.activeElement === el));
+    // A held Enter should never submit a second request on failure.
+    assert.equal(
+      await create.evaluate((el) =>
+        el.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "Enter",
+            repeat: true,
+            cancelable: true,
+            bubbles: true,
+          }),
+        ),
+      ),
+      false,
+    );
+    // With neither button focused, Escape still belongs to the modal.
+    if (mode === "corrupt") await create.blur();
+    await panel.keyboard.press("Escape");
     await dialog.waitFor({ state: "hidden" });
+    assert.ok(
+      await panel
+        .locator(".note-bookmark")
+        .evaluate((el) => document.activeElement === el),
+    );
+    assert.ok(
+      await (await app.browserWindow(panel)).evaluate((w) => w.isVisible()),
+    );
     assert.deepEqual(
       (await call("snapshot")).config.localNotebases,
       config.localNotebases,

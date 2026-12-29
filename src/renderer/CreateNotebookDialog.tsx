@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef } from "react";
 import { t } from "../shared/i18n";
-import { isComposing } from "./keyboard";
+import { guardToggleKey, isComposing } from "./keyboard";
 
 export function CreateNotebookDialog({
   description,
@@ -16,12 +16,18 @@ export function CreateNotebookDialog({
   onCreate: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const create = useRef<HTMLButtonElement>(null);
   const descriptionId = useId();
   useLayoutEffect(() => {
     const node = dialog.current!;
     node.showModal();
     return () => node.close();
   }, []);
+  useLayoutEffect(() => {
+    // Disabling both buttons during a save moves focus to the document.
+    if (error && !busy && !dialog.current?.contains(document.activeElement))
+      create.current?.focus();
+  }, [busy, error]);
   return (
     <dialog
       className="save-book-prompt"
@@ -46,6 +52,7 @@ export function CreateNotebookDialog({
           type="button"
           className="secondary compact"
           disabled={busy}
+          onKeyDown={guardToggleKey}
           onClick={onCancel}
         >
           {t("取消")}
@@ -53,7 +60,9 @@ export function CreateNotebookDialog({
         <button
           type="button"
           className="primary compact"
+          ref={create}
           disabled={busy}
+          onKeyDown={guardToggleKey}
           onClick={onCreate}
         >
           {busy ? t("保存中…") : t("创建并保存")}
