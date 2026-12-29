@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { annotationSegments, locateAnnotations } from "../shared/annotations";
 import { SpeechButton } from "./SpeechButton";
+import { isComposing } from "./keyboard";
 import { t } from "../shared/i18n";
 import {
   isSentenceClause,
@@ -20,6 +21,17 @@ export function SentenceResult({
   const [current, setCurrent] = useState<number>();
   const [skeleton, setSkeleton] = useState(false),
     [chunks, setChunks] = useState(false);
+  const focusTarget = useRef<HTMLSpanElement>(null);
+  const focusAfterMove = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusAfterMove.current) return;
+    focusAfterMove.current = false;
+    focusTarget.current?.focus({ preventScroll: true });
+    focusTarget.current?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+    });
+  });
   const ranges = locateAnnotations(source, marks);
   if (!ranges.length) return <p className="sentence-original">{source}</p>;
   const modifiers = ranges.filter(isSentenceModifier);
@@ -67,6 +79,20 @@ export function SentenceResult({
   }
   const selected = ranges[visible[index]];
   const details = sentenceDetails(selected);
+  // Outer clauses can share their first word with a nested annotation.
+  // Give only the first visible part of the current annotation a Tab stop.
+  const anchor = parts.find(
+    (part) =>
+      !(folded && part.fold) &&
+      part.text.trim() &&
+      part.start >= selected.start &&
+      part.end <= selected.end,
+  );
+  function move(to: number, focus = false) {
+    if (to === index || to < 0 || to >= visible.length) return;
+    focusAfterMove.current = focus;
+    setCurrent(visible[to]);
+  }
   const breaks = new Set(
     ranges
       .filter(
@@ -77,7 +103,36 @@ export function SentenceResult({
       .map((r) => r.start),
   );
   return (
-    <div className="sentence-analysis">
+    <div
+      className="sentence-analysis"
+      onKeyDown={(event) => {
+        const el = event.target;
+        if (
+          !(el instanceof HTMLElement) ||
+          !el.matches(".sentence-fragment, .sentence-step") ||
+          event.defaultPrevented ||
+          event.ctrlKey ||
+          event.altKey ||
+          event.metaKey ||
+          event.shiftKey ||
+          isComposing(event.nativeEvent)
+        )
+          return;
+        const target =
+          event.key === "ArrowLeft"
+            ? index - 1
+            : event.key === "ArrowRight"
+              ? index + 1
+              : event.key === "Home"
+                ? 0
+                : event.key === "End"
+                  ? visible.length - 1
+                  : undefined;
+        if (target === undefined) return;
+        event.preventDefault();
+        move(target, el.classList.contains("sentence-fragment"));
+      }}
+    >
       <div className="sentence-modes">
         <button
           type="button"
@@ -107,6 +162,7 @@ export function SentenceResult({
                 title={hidden.text}
                 aria-label={t("展开{0}", sentenceRole(hidden))}
                 onClick={() => {
+                  focusAfterMove.current = true;
                   setSkeleton(false);
                   setCurrent(ranges.indexOf(hidden));
                 }}
@@ -120,14 +176,20 @@ export function SentenceResult({
             <span
               key={part.start}
               role="button"
-              tabIndex={0}
+              tabIndex={part === anchor ? 0 : -1}
+              ref={part === anchor ? focusTarget : undefined}
+              aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+              aria-description={t("使用左右方向键浏览标注")}
               className="sentence-fragment"
               data-role={ranges[part.index].type}
               data-break={chunks && breaks.has(part.start)}
               data-selected={
                 part.start >= selected.start && part.end <= selected.end
               }
-              aria-label={[part.text, sentenceRole(ranges[part.index])]
+              aria-label={[
+                part === anchor ? selected.text : part.text,
+                sentenceRole(part === anchor ? selected : ranges[part.index]),
+              ]
                 .filter(Boolean)
                 .join(" · ")}
               onPointerMove={(event) => {
@@ -140,10 +202,16 @@ export function SentenceResult({
                 )
                   setCurrent(part.index);
               }}
-              onFocus={() => setCurrent(part.index)}
               onClick={() => setCurrent(part.index)}
               onKeyDown={(e) => {
-                if (e.key === "Enter" || e.key === " ") {
+                if (
+                  (e.key === "Enter" || e.key === " ") &&
+                  !e.ctrlKey &&
+                  !e.metaKey &&
+                  !e.altKey &&
+                  !e.shiftKey &&
+                  !isComposing(e.nativeEvent)
+                ) {
                   e.preventDefault();
                   setCurrent(part.index);
                 }
@@ -161,20 +229,26 @@ export function SentenceResult({
             <SpeechButton text={source} label={t("朗读原句")} size={15} />
             <button
               type="button"
+              className="sentence-step"
               aria-label={t("上一处标注")}
-              disabled={index === 0}
-              onClick={() => setCurrent(visible[index - 1])}
+              aria-disabled={index === 0}
+              tabIndex={index === 0 ? -1 : 0}
+              title={t("上一处标注") + " (←)"}
+              onClick={() => move(index - 1)}
             >
               <ChevronLeft size={15} />
             </button>
-            <small>
+            <small title={t("使用左右方向键浏览标注")}>
               {index + 1} / {visible.length}
             </small>
             <button
               type="button"
+              className="sentence-step"
               aria-label={t("下一处标注")}
-              disabled={index === visible.length - 1}
-              onClick={() => setCurrent(visible[index + 1])}
+              aria-disabled={index === visible.length - 1}
+              tabIndex={index === visible.length - 1 ? -1 : 0}
+              title={t("下一处标注") + " (→)"}
+              onClick={() => move(index + 1)}
             >
               <ChevronRight size={15} />
             </button>

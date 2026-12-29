@@ -179,6 +179,62 @@ try {
   console.log(
     "Later annotations do not move a selection made during streaming",
   );
+  const active = card.locator('.sentence-fragment[tabindex="0"]');
+  const focused = (el) => el.evaluate((node) => node.matches(":focus"));
+  const move = async (key, text, position) => {
+    await main.keyboard.press(key);
+    await selected(text, position);
+    assert.ok(await focused(active), "Keep keyboard focus on " + text);
+  };
+  await active.focus();
+  await move("Home", "They", "1 / 6");
+  await move("ArrowRight", "know", "2 / 6");
+  await move("ArrowRight", "that she knows", "3 / 6");
+  assert.equal(
+    await active.getAttribute("aria-label"),
+    "that she knows · 宾语从句",
+  );
+  await move("ArrowRight", "that", "4 / 6");
+  await move("ArrowLeft", "that she knows", "3 / 6");
+  assert.ok(
+    await active.evaluate((el) =>
+      [
+        { isComposing: true },
+        { keyCode: 229 },
+        { ctrlKey: true },
+        { shiftKey: true },
+      ].every((flags) =>
+        el.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "ArrowRight",
+            bubbles: true,
+            cancelable: true,
+            ...flags,
+          }),
+        ),
+      ),
+    ),
+  );
+  await selected("that she knows", "3 / 6");
+  await move("End", "knows", "6 / 6");
+  await main.keyboard.press("Tab");
+  assert.ok(await focused(button("朗读原句")));
+  await mode.click();
+  await card.locator(".clause-fold").press("Enter");
+  assert.ok(await focused(active));
+  await selected("that she knows", "3 / 6");
+  await prev.press("Enter");
+  await main.keyboard.press("Enter");
+  await selected("They", "1 / 6");
+  assert.ok(await focused(prev));
+  assert.ok(await prev.isDisabled());
+  await main.keyboard.press("Enter");
+  await selected("They", "1 / 6");
+  await main.keyboard.press("ArrowRight");
+  await selected("know", "2 / 6");
+  console.log(
+    "Keyboard navigation keeps one text stop and survives unfolding and reaching the ends",
+  );
   await open("grammar", "Had I known");
   await main.getByRole("button", { name: "320 px", exact: true }).click();
   const role = card.locator(".sentence-inspector-heading strong");

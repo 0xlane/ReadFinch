@@ -342,11 +342,11 @@ summary {
   padding: 4px;
   border-radius: 4px;
 }
-.sentence-nav button:disabled {
+.sentence-nav button:is(:disabled, [aria-disabled="true"]) {
   opacity: 0.3;
   cursor: default;
 }
-.sentence-nav button:enabled:hover {
+.sentence-nav button:enabled:not([aria-disabled="true"]):hover {
   background: var(--subtle);
 }
 .sentence-nav button[aria-pressed="true"] {
