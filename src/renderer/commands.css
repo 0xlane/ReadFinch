@@ -626,8 +626,11 @@
   min-width: 0;
   width: 100%;
 }
-.notebook-mapping .book-map-line select[aria-invalid="true"] {
+.notebook-mapping :is(select, input)[aria-invalid="true"] {
   border-color: var(--error);
+}
+.book-map-line .form-error {
+  grid-column: 1 / -1;
 }
 .book-create-fields {
   margin-block: 12px;

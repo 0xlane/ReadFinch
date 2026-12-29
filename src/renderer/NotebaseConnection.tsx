@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { ArrowRight, Database, Plus } from "lucide-react";
 import type { Action, Config } from "../shared/config";
 import {
+  ColumnNameError,
   connectedBook,
   connectNotebase,
   createNotebase,
@@ -24,7 +25,11 @@ export function NotebaseConnection({
 }) {
   const [creating, setCreating] = useState(false),
     [name, setName] = useState(""),
-    [error, setError] = useState("");
+    [error, setError] = useState<Error>();
+  const errorId = useId();
+  const invalidField =
+    error instanceof ColumnNameError ? error.fieldId : undefined;
+  const nameError = !!error && !invalidField;
   const [columnNames, setColumnNames] = useState<Record<string, string>>({}),
     [primary, setPrimary] = useState("");
   const binding = action.noteConnection,
@@ -80,7 +85,7 @@ export function NotebaseConnection({
         <button
           className="secondary compact"
           onClick={() => {
-            setError("");
+            setError(undefined);
             setName(actionLabel(action));
             setColumnNames({});
             setPrimary(fields[0].id);
@@ -157,72 +162,113 @@ export function NotebaseConnection({
       )}
       {creating && (
         <ActionDialog title={t("新建笔记库")} close={() => setCreating(false)}>
-          <label className="field">
-            <span>{t("笔记库名称")}</span>
-            <input
-              data-initial-focus
-              maxLength={80}
-              aria-label={t("笔记库名称")}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <p className="hint">
-            {t("使用当前指令的输出字段建库，并自动连接。")}
-          </p>
-          <details className="book-create-fields">
-            <summary>
-              {t("笔记库字段")} · {fields.length}
-            </summary>
-            {fields.map((f) => (
-              <label className="book-map-line" key={f.id}>
-                <span>{f.name}</span>
-                <ArrowRight size={13} />
-                <input
-                  maxLength={80}
-                  aria-label={t("新建列「{0}」", f.name)}
-                  value={columnNames[f.id] ?? f.name}
-                  onChange={(e) =>
-                    setColumnNames({ ...columnNames, [f.id]: e.target.value })
-                  }
-                />
-              </label>
-            ))}
-            <label className="field">
-              <span>{t("笔记标题")}</span>
-              <select
-                value={primary}
-                onChange={(e) => setPrimary(e.target.value)}
-              >
-                {fields.map((f) => (
-                  <option value={f.id} key={f.id}>
-                    {columnNames[f.id] ?? f.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </details>
-          {error && <p role="alert">{error}</p>}
-          <footer>
-            <button className="secondary" onClick={() => setCreating(false)}>
-              {t("取消")}
-            </button>
-            <button
-              className="primary"
-              onClick={() => {
-                try {
-                  onChange(
-                    createNotebase(config, action, name, columnNames, primary),
-                  );
-                  setCreating(false);
-                } catch (e) {
-                  setError((e as Error).message);
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              try {
+                onChange(
+                  createNotebase(config, action, name, columnNames, primary),
+                );
+                setCreating(false);
+              } catch (e) {
+                setError(e as Error);
+                const key =
+                  e instanceof ColumnNameError
+                    ? "column-" + e.fieldId
+                    : "book-name";
+                const target = event.currentTarget.elements.namedItem(key);
+                if (target instanceof HTMLInputElement) {
+                  const section = target.closest("details");
+                  if (section) section.open = true;
+                  target.focus();
+                  target.select();
                 }
-              }}
-            >
-              {t("创建并连接")}
-            </button>
-          </footer>
+              }
+            }}
+          >
+            <label className="field">
+              <span>{t("笔记库名称")}</span>
+              <input
+                data-initial-focus
+                name="book-name"
+                maxLength={80}
+                aria-label={t("笔记库名称")}
+                aria-invalid={nameError || undefined}
+                aria-describedby={nameError ? errorId : undefined}
+                value={name}
+                onChange={(e) => {
+                  if (nameError) setError(undefined);
+                  setName(e.target.value);
+                }}
+              />
+              {nameError && (
+                <small className="form-error" id={errorId} role="alert">
+                  {error?.message}
+                </small>
+              )}
+            </label>
+            <p className="hint">
+              {t("使用当前指令的输出字段建库，并自动连接。")}
+            </p>
+            <details className="book-create-fields">
+              <summary>
+                {t("笔记库字段")} · {fields.length}
+              </summary>
+              {fields.map((f) => (
+                <label className="book-map-line" key={f.id}>
+                  <span>{f.name}</span>
+                  <ArrowRight size={13} />
+                  <input
+                    name={"column-" + f.id}
+                    maxLength={80}
+                    aria-label={t("新建列「{0}」", f.name)}
+                    aria-invalid={invalidField === f.id || undefined}
+                    aria-describedby={
+                      invalidField === f.id ? errorId : undefined
+                    }
+                    value={columnNames[f.id] ?? f.name}
+                    onChange={(e) => {
+                      if (invalidField) setError(undefined);
+                      setColumnNames({
+                        ...columnNames,
+                        [f.id]: e.target.value,
+                      });
+                    }}
+                  />
+                  {invalidField === f.id && (
+                    <small className="form-error" id={errorId} role="alert">
+                      {error?.message}
+                    </small>
+                  )}
+                </label>
+              ))}
+              <label className="field">
+                <span>{t("笔记标题")}</span>
+                <select
+                  value={primary}
+                  onChange={(e) => setPrimary(e.target.value)}
+                >
+                  {fields.map((f) => (
+                    <option value={f.id} key={f.id}>
+                      {columnNames[f.id] ?? f.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </details>
+            <footer>
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => setCreating(false)}
+              >
+                {t("取消")}
+              </button>
+              <button className="primary" type="submit">
+                {t("创建并连接")}
+              </button>
+            </footer>
+          </form>
         </ActionDialog>
       )}
     </div>

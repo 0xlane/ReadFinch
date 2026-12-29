@@ -272,6 +272,57 @@ try {
   const afterCancel = current((await call("snapshot")).config);
   assert.equal(afterCancel.noteConnection.mappings.selected, "original");
   assert.equal(afterCancel.outputSchema.length, 2);
+  await tab("笔记库").click();
+  const newBook = btn(main, "新建笔记库");
+  await newBook.press("Enter");
+  const form = dialog("新建笔记库");
+  const bookName = form.getByLabel("笔记库名称", { exact: true });
+  const title = form.getByRole("combobox", { name: "笔记标题", exact: true });
+  const rename = form.getByLabel("新建列「释义」", { exact: true });
+  const disclosure = form.locator("summary");
+  const error = form.getByRole("alert");
+  await bookName.fill(" 练习册 ");
+  await bookName.press("Enter");
+  assert.match(await error.innerText(), /已有同名笔记库/);
+  assert.ok(await bookName.evaluate((el) => el === document.activeElement));
+  await main.keyboard.insertText("新练习册");
+  assert.equal(await error.count(), 0);
+  await disclosure.click();
+  await rename.fill("原文");
+  await disclosure.click();
+  await btn(form, "创建并连接").click();
+  assert.equal(await rename.getAttribute("aria-invalid"), "true");
+  assert.ok(
+    await rename.evaluate(
+      (el) => el.closest("details").open && el === document.activeElement,
+    ),
+  );
+  assert.match(await error.innerText(), /已有同名字段/);
+  await main.keyboard.insertText("ctx");
+  await rename.press("Enter");
+  assert.match(await error.innerText(), /保留/);
+  await main.keyboard.insertText("释义记录");
+  assert.equal(await error.count(), 0);
+  await title.selectOption("body");
+  await rename.press("Enter");
+  await form.waitFor({ state: "detached" });
+  assert.ok(await newBook.evaluate((el) => el === document.activeElement));
+  await waitForConfig(main, (c) =>
+    c.localNotebases.some((b) => b.name === "新练习册"),
+  );
+  const created = (await call("snapshot")).config;
+  const activeBook = created.localNotebases.find(
+    (b) => b.id === current(created).noteConnection.notebaseId,
+  );
+  assert.equal(activeBook.name, "新练习册");
+  assert.equal(activeBook.columns[0].name, "释义记录");
+  assert.equal(
+    current(created).noteConnection.mappings.body,
+    activeBook.columns[0].id,
+  );
+  console.log(
+    "Enter creates a notebook after inline name errors reveal and focus the affected column.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   await main

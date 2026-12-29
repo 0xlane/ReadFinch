@@ -1,6 +1,10 @@
 import { z } from "zod";
 import type { Action, Config } from "./config";
-import { OutputFieldSchema, type OutputField } from "./action-output";
+import {
+  fieldNameError,
+  OutputFieldSchema,
+  type OutputField,
+} from "./action-output";
 import { actionLabel, t } from "./i18n";
 import { uniqueName } from "./names";
 
@@ -79,6 +83,13 @@ export function connectNotebase(
   }
   return { providerId: LOCAL_NOTES, notebaseId: book.id, mappings };
 }
+export class ColumnNameError extends Error {
+  readonly fieldId: string;
+  constructor(fieldId: string, message: string) {
+    super(message);
+    this.fieldId = fieldId;
+  }
+}
 export function createNotebase(
   config: Config,
   action: Action,
@@ -104,11 +115,17 @@ export function createNotebase(
     name: (columnNames[f.id] ?? f.name).trim(),
     type: f.type,
   }));
-  if (
-    new Set(columns.map((c) => c.name)).size !== columns.length ||
-    columns.some((c) => !column.safeParse(c).success)
-  )
-    throw Error(t("笔记字段名必须有效且唯一"));
+  const seen = new Set<string>();
+  for (const [index, item] of columns.entries()) {
+    if (seen.has(item.name))
+      throw new ColumnNameError(fields[index].id, t("已有同名字段"));
+    if (!column.safeParse(item).success)
+      throw new ColumnNameError(
+        fields[index].id,
+        fieldNameError(item.name) || t("笔记字段名必须有效且唯一"),
+      );
+    seen.add(item.name);
+  }
   const primaryIndex = fields.findIndex((f) => f.id === titleFieldId);
   const book = { id: crypto.randomUUID(), name, columns: [...columns] };
   if (primaryIndex > 0)
