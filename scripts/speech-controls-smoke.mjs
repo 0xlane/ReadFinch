@@ -49,6 +49,16 @@ config.defaults.targetLanguage = "简体中文";
 config.noteSuggestion.enabled = false;
 for (const key in config.shortcuts) config.shortcuts[key] = "";
 for (const action of config.actions) action.shortcut = "";
+config.actions.push({
+  ...config.actions.find((a) => a.id === "dictionary"),
+  id: "bilingual",
+  name: "双语",
+  pinned: false,
+  layout:
+    '<button data-speak="ReadFinch" data-speak-lang="en" title="Listen in English">English</button>' +
+    '<button data-speak="ReadFinch" data-speak-lang="zh-CN">中文</button>' +
+    '<button data-speak="">♪</button>',
+});
 Object.assign(config.providers[0], {
   model: "test-translate",
   endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
@@ -317,6 +327,46 @@ try {
   await until(() => speech[6].cancelled, "leaving the sentence stops reading");
   console.log(
     "Sentence narration can be stopped while loading and ends on card change",
+  );
+  const word = button(card, "朗读");
+  const example = button(card, "朗读例句");
+  await word.click();
+  await until(() => speech.length === 8, "dictionary term request");
+  assert.equal(await stop.getAttribute("data-speak-state"), "loading");
+  assert.equal(await example.getAttribute("aria-pressed"), "false");
+  await example.press("Enter");
+  await until(
+    () => speech.length === 9 && speech[7].cancelled,
+    "switch to reading the example",
+  );
+  assert.equal(await word.getAttribute("aria-busy"), "false");
+  assert.equal(await stop.evaluate((el) => el.matches(":focus")), true);
+  await stop.press("Space");
+  await until(() => speech[8].cancelled, "stop the example");
+  await preview("bilingual");
+  const english = button(card, "English");
+  const chinese = button(card, "中文");
+  await english.click();
+  await until(() => speech.length === 10, "first language");
+  await chinese.click();
+  await until(
+    () => speech.length === 11 && speech[9].cancelled,
+    "switch the voice for identical words",
+  );
+  assert.deepEqual(
+    speech.slice(9).map(({ input, voice }) => [input, voice]),
+    [
+      [phrase, "alloy"],
+      [phrase, "echo"],
+    ],
+  );
+  assert.equal(await english.getAttribute("title"), "Listen in English");
+  assert.equal(await chinese.getAttribute("aria-pressed"), "true");
+  assert.equal(await button(card, "朗读").isDisabled(), true);
+  await preview("sentence");
+  await until(() => speech[10].cancelled, "stop the custom card");
+  console.log(
+    "Dictionary controls and bilingual readings switch independently",
   );
   assert.deepEqual(errors, []);
   console.log(

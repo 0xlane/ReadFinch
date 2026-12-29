@@ -107,6 +107,10 @@ button[data-speak] {
   border-radius: 50%;
   line-height: 1;
 }
+button[data-speak]:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
 blockquote {
   padding: 0.65em 0.85em;
   border-left: 3px solid var(--line);
@@ -205,9 +209,16 @@ summary {
 .dictionary-v2 blockquote .card-speak {
   margin-left: 4px;
 }
-.dictionary-v2 .card-speak:hover {
+.dictionary-v2 .card-speak:enabled:hover {
   background: var(--subtle);
   color: var(--text);
+}
+[data-speak][aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--subtle);
+}
+[data-speak][data-speak-state="error"] {
+  color: var(--error);
 }
 .dictionary-v2 .card-speak::before {
   content: "";
@@ -216,6 +227,21 @@ summary {
   background: currentColor;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 5 6 9H3v6h3l5 4zM15 8a6 6 0 0 1 0 8M18 5a10 10 0 0 1 0 14'/%3E%3C/g%3E%3C/svg%3E")
     center/contain no-repeat;
+}
+.dictionary-v2 .card-speak[aria-pressed="true"]::before {
+  mask: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+.dictionary-v2 .card-speak[data-speak-state="loading"]::before {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--accent);
+  border-top-color: transparent;
+  border-radius: 50%;
+  background: transparent;
 }
 .dictionary-v2 .memory-tips {
   display: flex;
@@ -302,6 +328,7 @@ summary {
   height: 23px;
 }
 @media (prefers-reduced-motion: no-preference) {
+  .dictionary-v2 .card-speak[data-speak-state="loading"]::before,
   .sentence-nav .spin {
     animation: speech-loading 1s linear infinite;
   }

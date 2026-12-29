@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { renderCard } from "./action-layout";
 import {
@@ -7,7 +7,8 @@ import {
   type OutputView,
 } from "../shared/action-output";
 import { WritingResult } from "./WritingResult";
-import { speakText, stopSpeaking } from "./speech";
+import { speakText, stopSpeaking, useSpeechStatus } from "./speech";
+import { cardReaders, reflectCardSpeech, type CardReader } from "./card-speech";
 import { SentenceResult } from "./SentenceResult";
 import { annotationSegments, locateAnnotations } from "../shared/annotations";
 import cardStyles from "./action-card.css?inline";
@@ -66,7 +67,10 @@ export function SchemaResult({
 }) {
   const host = useRef<HTMLDivElement>(null),
     played = useRef(false),
-    speaking = useRef("");
+    speaking = useRef<CardReader | null>(null);
+  const prefix = useId();
+  const speech = useSpeechStatus();
+  const readers = useRef(new Map<HTMLElement, CardReader>());
   const previousScope = useRef<{ source: string; layout?: string } | null>(
     null,
   );
@@ -135,11 +139,27 @@ export function SchemaResult({
     if (focused instanceof HTMLElement && root.contains(focused))
       focused.focus({ preventScroll: true });
     setSlots(nextSlots);
+    const controls = cardReaders(wrap, prefix, state === "done");
+    readers.current = controls;
+    const old = speaking.current;
+    if (
+      old &&
+      (state !== "done" ||
+        ![...controls.values()].some(
+          (r) =>
+            r.key === old.key &&
+            r.words === old.words &&
+            r.language === old.language,
+        ))
+    ) {
+      stopSpeaking(old.key);
+      speaking.current = null;
+    }
     const voice = (el: HTMLElement) => {
-      const words = el.dataset.speak || el.textContent || "";
-      if (words.trim()) {
-        speaking.current = words;
-        void speakText(words, el.dataset.speakLang);
+      const reader = controls.get(el);
+      if (reader?.words) {
+        speaking.current = reader;
+        void speakText(reader.words, reader.language, { key: reader.key });
       }
     };
     const click = (e: Event) => {
@@ -150,9 +170,6 @@ export function SchemaResult({
       if (target && state === "done") voice(target);
     };
     root.addEventListener("click", click);
-    wrap.querySelectorAll<HTMLElement>("[data-speak]").forEach((el) => {
-      if (el instanceof HTMLButtonElement) el.disabled = state !== "done";
-    });
     if (state === "streaming") played.current = false;
     if (autoplay && !played.current && state === "done") {
       const first = wrap.querySelector<HTMLElement>("[data-speak-autoplay]");
@@ -172,7 +189,11 @@ export function SchemaResult({
     status,
     theme,
     autoplay,
+    prefix,
   ]);
+  useLayoutEffect(() => {
+    reflectCardSpeech(readers.current, speech);
+  }, [slots, speech]);
   useLayoutEffect(() => {
     if (theme) return;
     const observer = new MutationObserver(() => {
@@ -188,7 +209,7 @@ export function SchemaResult({
   }, [theme]);
   useLayoutEffect(
     () => () => {
-      if (speaking.current) stopSpeaking(speaking.current);
+      if (speaking.current) stopSpeaking(speaking.current.key);
     },
     [],
   );
