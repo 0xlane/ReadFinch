@@ -154,6 +154,24 @@ try {
     .waitFor();
   await pause(80);
   assert.equal(await scroller.evaluate((n) => n.scrollTop), 0);
+  await scroller.evaluate((n) => {
+    n.scrollTop = n.scrollHeight;
+    n.dispatchEvent(new Event("scroll"));
+  });
+  q.delta({ reasoning_content: "\n回到末尾后应自动滚动。\n继续检查下一段。" });
+  await scroller
+    .locator("p")
+    .filter({ hasText: /继续检查/ })
+    .waitFor();
+  await until(() =>
+    scroller.evaluate(
+      (n) => n.scrollHeight - n.scrollTop - n.clientHeight <= 8,
+    ),
+  );
+  await scroller.evaluate((n) => {
+    n.scrollTop = 0;
+    n.dispatchEvent(new Event("scroll"));
+  });
   await button("收起思考").click();
   await button("展开思考").click();
   await until(() =>

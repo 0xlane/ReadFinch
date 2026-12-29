@@ -97,6 +97,7 @@ export function Thinking({ value }: { value: ThinkingState }) {
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const autoScroll = useRef(true);
+  const lastTop = useRef(0);
   const contentId = useId();
   const text = value.text.trim();
   const active = value.status === "thinking";
@@ -106,8 +107,10 @@ export function Thinking({ value }: { value: ThinkingState }) {
   useEffect(() => {
     if (!open || !autoScroll.current) return;
     const frame = requestAnimationFrame(() => {
-      if (content.current)
-        content.current.scrollTop = content.current.scrollHeight;
+      const node = content.current;
+      if (!node || !autoScroll.current) return;
+      node.scrollTop = node.scrollHeight;
+      lastTop.current = node.scrollTop;
     });
     return () => cancelAnimationFrame(frame);
   }, [open, text]);
@@ -147,10 +150,15 @@ export function Thinking({ value }: { value: ThinkingState }) {
             <div
               className="thinking-content"
               ref={content}
-              onScroll={() => {
-                const node = content.current!;
-                if (node.scrollHeight - node.scrollTop - node.clientHeight > 8)
+              onScroll={({ currentTarget: node }) => {
+                // More text can arrive before a programmatic scroll event.
+                // Only an upward move away from the end pauses following.
+                const gap =
+                  node.scrollHeight - node.scrollTop - node.clientHeight;
+                if (gap <= 8) autoScroll.current = true;
+                else if (node.scrollTop < lastTop.current)
                   autoScroll.current = false;
+                lastTop.current = node.scrollTop;
               }}
             >
               <p>{text}</p>
