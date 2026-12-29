@@ -1,8 +1,10 @@
 import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
-import type { Action } from "../shared/config";
+import { useLayoutEffect, useRef, useState } from "react";
+import type { Action, Config } from "../shared/config";
 import { actionLabel, t } from "../shared/i18n";
+import { actionModel } from "../shared/models";
 import { formatShortcut } from "../shared/shortcuts";
+import { isComposing } from "./keyboard";
 import { ActionIcon } from "./ui";
 import "./command-chooser.css";
 
@@ -12,6 +14,13 @@ const descriptions: Record<string, string> = {
   sentence: "拆解句子结构与语法",
   polish: "改善语法与表达",
 };
+
+function pinnedFirst(actions: Action[]) {
+  return [
+    ...actions.filter((action) => action.pinned),
+    ...actions.filter((action) => !action.pinned),
+  ];
+}
 
 export function CommandChooser({
   actions,
@@ -23,10 +32,7 @@ export function CommandChooser({
   onRun: (action: Action) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const ordered = [
-    ...actions.filter((action) => action.pinned),
-    ...actions.filter((action) => !action.pinned),
-  ];
+  const ordered = pinnedFirst(actions);
   const primary = ordered.slice(0, 4);
   const additional = ordered.slice(4);
   function entry(action: Action) {
@@ -88,5 +94,139 @@ export function CommandChooser({
         </>
       )}
     </section>
+  );
+}
+
+export function CommandSwitch({
+  config,
+  current,
+  disabled,
+  running,
+  onRun,
+}: {
+  config: Config;
+  current: Action;
+  disabled: boolean;
+  running: boolean;
+  onRun: (action: Action) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const menu = useRef<HTMLDialogElement>(null);
+  const choices = config.actions.filter(
+    (action) => action.enabled && action.id !== current.id,
+  );
+  const available = choices.length > 0 && !disabled;
+  useLayoutEffect(() => {
+    if (!open) return;
+    const dialog = menu.current;
+    if (!available || !dialog) {
+      setOpen(false);
+      return;
+    }
+    dialog.showModal();
+    return window.readfinch.on("hidden", () => dialog.close());
+  }, [open, available]);
+  if (!choices.length) return null;
+
+  function navigate(event: React.KeyboardEvent<HTMLDialogElement>) {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      if (event.repeat || isComposing(event.nativeEvent))
+        event.preventDefault();
+      return;
+    }
+    if (
+      event.key === "Enter" &&
+      (event.repeat || isComposing(event.nativeEvent))
+    ) {
+      event.preventDefault();
+      return;
+    }
+    if (
+      isComposing(event.nativeEvent) ||
+      !["Home", "End", "ArrowDown", "ArrowUp"].includes(event.key)
+    )
+      return;
+    event.preventDefault();
+    const buttons = Array.from(event.currentTarget.querySelectorAll("button"));
+    const index = buttons.indexOf(document.activeElement as HTMLButtonElement);
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    const next =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? buttons.length - 1
+          : (index + step + buttons.length) % buttons.length;
+    buttons[next]?.focus();
+  }
+  return (
+    <>
+      <button
+        type="button"
+        className="switch-command"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        aria-label={t("切换指令")}
+        title={actionLabel(current) + " · " + t("切换指令")}
+        disabled={disabled}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" && event.repeat) event.preventDefault();
+        }}
+        onClick={() => setOpen(true)}
+      >
+        <ChevronDown size={15} />
+      </button>
+      {open && (
+        <dialog
+          ref={menu}
+          className="command-options"
+          aria-label={t("切换指令")}
+          aria-describedby="switch-hint"
+          closedby="any"
+          onClose={() => setOpen(false)}
+          onKeyDown={navigate}
+        >
+          <p id="switch-hint">
+            {running
+              ? t("选择后会停止当前请求，用当前输入运行新指令。")
+              : t("使用当前输入运行新指令，替换此处的结果。")}
+          </p>
+          <div>
+            {pinnedFirst(choices).map((action) => {
+              const label = actionLabel(action);
+              const { providerId, model } = actionModel(config, action);
+              const provider = config.providers.find(
+                (p) => p.id === providerId,
+              );
+              const service = [provider?.name, model]
+                .filter(Boolean)
+                .join(" · ");
+              return (
+                <button
+                  type="button"
+                  key={action.id}
+                  aria-label={label}
+                  aria-description={service}
+                  title={[label, service].filter(Boolean).join(" · ")}
+                  onClick={() => {
+                    menu.current?.close();
+                    onRun(action);
+                  }}
+                >
+                  <ActionIcon icon={action.icon} size={18} />
+                  <span>
+                    <strong>{label}</strong>
+                    <small>{service}</small>
+                  </span>
+                  {action.shortcut && (
+                    <kbd>{formatShortcut(action.shortcut)}</kbd>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </dialog>
+      )}
+    </>
   );
 }

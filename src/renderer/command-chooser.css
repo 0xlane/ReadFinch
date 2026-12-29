@@ -241,3 +241,105 @@
     transition: none;
   }
 }
+
+/* Keep the title clickable and leave the rest of the title bar draggable. */
+.rf-title:has(.switch-command) {
+  position: relative;
+  gap: 5px;
+  max-width: 65%;
+  -webkit-app-region: no-drag;
+}
+.switch-command {
+  flex: none;
+  color: var(--muted);
+  padding: 0;
+  height: 28px;
+}
+.switch-command::before {
+  content: "";
+  position: absolute;
+  inset: 0 -5px;
+  border-radius: 6px;
+}
+.switch-command:not(:disabled):is(
+    :hover,
+    :focus-visible,
+    [aria-expanded="true"]
+  )::before {
+  background: color-mix(in srgb, var(--muted) 10%, transparent);
+}
+.switch-command:focus-visible {
+  outline: none;
+}
+.switch-command:focus-visible::before {
+  outline: 2px solid var(--accent);
+}
+.command-options {
+  position: fixed;
+  inset: 39px auto auto 10px;
+  margin: 0;
+  padding: 5px;
+  width: min(340px, 100vw - 20px);
+  max-width: none;
+  max-height: calc(100vh - 48px);
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  -webkit-app-region: no-drag;
+}
+.command-options[open] {
+  display: flex;
+  flex-direction: column;
+}
+.command-options::backdrop {
+  background: transparent;
+}
+.command-options p {
+  font-size: 12px;
+  padding: 5px 8px 7px;
+  color: var(--muted);
+}
+.command-options > div {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.command-options button {
+  width: 100%;
+  text-align: left;
+  padding: 7px 9px;
+  gap: 10px;
+  border-radius: 6px;
+}
+.command-options button:is(:hover, :focus-visible) {
+  outline: none;
+  background: var(--hover);
+}
+.command-options button:focus-visible {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.command-options button > span:not([aria-hidden]) {
+  flex: 1;
+  min-width: 0;
+}
+.command-options strong {
+  display: block;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.command-options kbd {
+  max-width: 42%;
+  overflow-wrap: anywhere;
+}
+.command-options small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.command-options small,
+.command-options kbd {
+  color: var(--muted);
+  font-size: 11px;
+}

@@ -397,6 +397,101 @@ try {
   console.log(
     "Source edits keep generation and notes available until the revised text is submitted",
   );
+  const change = button("切换指令");
+  const menu = panel.getByRole("dialog", { name: "切换指令" });
+  const title = await panel.locator(".rf-title h2").boundingBox();
+  await panel.mouse.click(title.x + 3, title.y + title.height / 2);
+  await menu.waitFor();
+  const revise = menu.getByRole("button", { name: "修改措辞" });
+  assert.ok(await revise.evaluate((el) => el === document.activeElement));
+  assert.match(await revise.innerText(), /OpenAI · editor/);
+  const columns = await menu
+    .locator("strong")
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().left),
+    );
+  assert.equal(new Set(columns).size, 1, "All command labels should align");
+  assert.equal(await menu.getByRole("button", { name: "翻译" }).count(), 0);
+  await panel.keyboard.press("End");
+  await panel.keyboard.press("ArrowDown");
+  assert.ok(await revise.evaluate((el) => el === document.activeElement));
+  await panel.screenshot({ path: path.join(dir, "switch-command.png") });
+  await panel.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  assert.ok(await change.evaluate((el) => el === document.activeElement));
+  assert.equal(await flower.isChecked(), false);
+  assert.equal(requests.length, previous + 2);
+  await panel.keyboard.down("Enter");
+  await menu.waitFor();
+  await panel.keyboard.down("Enter");
+  await panel.keyboard.up("Enter");
+  assert.ok(await menu.isVisible(), "A held Enter must not run a new command");
+  await panel.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached" });
+  assert.equal(requests.length, previous + 2);
+  await source.fill("  ");
+  assert.ok(await change.isDisabled());
+  await source.fill("Try another command");
+  await context.fill("Keep this context");
+  await change.click();
+  await revise.press("Enter");
+  await reply(previous + 3);
+  assert.match(requests.at(-1)[1].content, /Try another command/);
+  assert.match(requests.at(-1)[1].content, /Keep this context/);
+  assert.equal(models.at(-1), "editor");
+  await change.click();
+  const translate = menu.getByRole("button", { name: "翻译" });
+  assert.match(await translate.innerText(), /Second · second/);
+  await translate.click();
+  await reply(previous + 4, "translate");
+  assert.equal(models.at(-1), "second");
+  assert.match(requests.at(-1)[1].content, /Try another command/);
+  assert.match(requests.at(-1)[1].content, /Keep this context/);
+  console.log(
+    "Switching commands uses the current draft and the chosen command's provider. Cancelling keeps the result.",
+  );
+  holdNext = true;
+  await button("重新生成").click();
+  await panel
+    .locator(".rf-translation")
+    .filter({ hasText: "Reply " + (previous + 5) })
+    .waitFor();
+  await change.click();
+  await menu.getByText(/选择后会停止当前请求/).waitFor();
+  await panel.mouse.click(8, 8);
+  await menu.waitFor({ state: "detached" });
+  assert.ok(await button("停止").isVisible());
+  const win = await app.browserWindow(panel);
+  await win.evaluate((w) => w.setContentSize(320, 238));
+  await panel.waitForFunction(() => innerWidth < 325 && innerHeight < 245);
+  await change.click();
+  await revise.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await panel.keyboard.press("End");
+  const fits = await menu.evaluate((el) => {
+    const last = document.activeElement.getBoundingClientRect();
+    return (
+      el.scrollWidth <= el.clientWidth &&
+      el.getBoundingClientRect().bottom <= innerHeight &&
+      last.top >= el.getBoundingClientRect().top &&
+      last.bottom <= innerHeight
+    );
+  });
+  assert.ok(
+    fits,
+    "Keyboard navigation scrolls the last command into the short panel",
+  );
+  await panel.screenshot({ path: path.join(dir, "switch-small.png") });
+  assert.equal(aborted, 3);
+  assert.equal(requests.length, previous + 5);
+  await panel.keyboard.press("Home");
+  await panel.keyboard.press("Enter");
+  await reply(previous + 6);
+  for (let attempt = 0; attempt < 50 && aborted < 4; attempt++)
+    await new Promise((resolve) => setTimeout(resolve, 30));
+  assert.equal(aborted, 4);
+  console.log(
+    "Only choosing a command interrupts the stream, including in a narrow panel",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   if (panel && !panel.isClosed()) {

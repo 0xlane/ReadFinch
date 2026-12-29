@@ -39,7 +39,7 @@ import {
 import type { Interaction, Snapshot, Capture } from "../shared/api";
 import type { Action } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
-import { CommandChooser } from "./CommandChooser";
+import { CommandChooser, CommandSwitch } from "./CommandChooser";
 import { actionModel, type ModelRef } from "../shared/models";
 import { ocrProfiles } from "../shared/config";
 import { ActionIcon, BrandMark, LanguageSelect, ReferenceIcon } from "./ui";
@@ -610,7 +610,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   shortcutAction.current = (id) => {
     // An incoming interaction can update the session ref before React commits
     // its new text. Never run a key press against the preceding render's text.
-    if (!session || session.id !== sessionId.current) return;
+    if (
+      !session ||
+      session.id !== sessionId.current ||
+      document.querySelector("dialog[open]")
+    )
+      return;
     const action = cfg.actions.find((item) => item.id === id && item.enabled);
     if (action) void run(action);
   };
@@ -991,6 +996,16 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               displayTitle
             )}
           </h2>
+          {working && (
+            <CommandSwitch
+              key={session?.id}
+              config={cfg}
+              current={activeAction}
+              disabled={!text.trim()}
+              running={running}
+              onRun={(action) => void run(action)}
+            />
+          )}
         </div>
         <div className="grow" />
         {working && activeAction.id === "translate" && (
