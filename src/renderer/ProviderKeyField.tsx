@@ -23,6 +23,19 @@ export function ProviderKeyField({
   const [stored, setStored] = useState("");
   const [error, setError] = useState("");
   useEffect(() => {
+    if (!visible) return;
+    const mask = () => {
+      setVisible(false);
+      setStored("");
+    };
+    const off = window.readfinch.on("hidden", mask);
+    window.addEventListener("blur", mask);
+    return () => {
+      window.removeEventListener("blur", mask);
+      off();
+    };
+  }, [visible]);
+  useEffect(() => {
     let active = true;
     setStored("");
     setError("");

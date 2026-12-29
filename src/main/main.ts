@@ -2959,7 +2959,12 @@ async function boot() {
   // key on macOS. Do not dismiss the toolbar before its mouse-up/click arrives.
   // Explicit settings/Dock entry points and outside clicks handle dismissal.
   main.on("focus", refreshPermissions);
-  main.on("hide", endShortcutRecording);
+  const settingsHidden = () => {
+    endShortcutRecording();
+    send(main, "hidden", undefined);
+  };
+  main.on("hide", settingsHidden);
+  main.on("minimize", settingsHidden);
   main.webContents.on("render-process-gone", endShortcutRecording);
   native.on("selection", showPill);
   const repositionToolbar = () => {

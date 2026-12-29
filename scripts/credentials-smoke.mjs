@@ -119,7 +119,43 @@ try {
     async () => (await key().inputValue()) === "fixture-key-one",
     "reveal saved key",
   );
+  const main = await app.browserWindow(page);
+  await call("window", { command: "close" });
+  assert.equal(await main.evaluate((win) => win.isVisible()), false);
+  await call("settingsOpen", { tab: "text" });
+  await until(
+    async () =>
+      !(await show().isChecked()) &&
+      (await key().getAttribute("type")) === "password" &&
+      (await key().inputValue()) === "",
+    "reopening settings masks the saved key",
+  );
+  await show().check();
+  await until(
+    async () => (await key().inputValue()) === "fixture-key-one",
+    "key still available after returning from tray",
+  );
+  await call("window", { command: "minimize" });
+  await until(() => main.evaluate((win) => win.isMinimized()), "minimized");
+  await call("settingsOpen", { tab: "text" });
+  await until(
+    async () =>
+      !(await show().isChecked()) && (await key().inputValue()) === "",
+    "restoring settings masks the saved key",
+  );
+  await show().check();
+  await until(
+    async () => (await key().inputValue()) === "fixture-key-one",
+    "reveal restored key before editing",
+  );
   await key().fill("fixture-key-two");
+  await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await until(
+    async () =>
+      !(await show().isChecked()) &&
+      (await key().getAttribute("type")) === "password",
+    "losing focus masks an edited key",
+  );
   await until(
     async () =>
       (await call("getCredential", {
@@ -128,6 +164,7 @@ try {
       })) === "fixture-key-two",
     "edited key saved",
   );
+  check("回到托盘、最小化或切换窗口时隐藏密钥，保留尚未保存的输入");
   await call("providerHeaders", {
     id: "text-default",
     endpoint,
