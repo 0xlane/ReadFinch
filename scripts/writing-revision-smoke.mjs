@@ -214,6 +214,44 @@ try {
   console.log(
     "Writing hints stay on screen, dismiss independently and never enter the selected original",
   );
+  const repetition = "Reading a little every day day makes a difference.";
+  revision = repetition.replace("day day", "day");
+  annotations = [
+    {
+      text: "a little every day",
+      type: "good",
+      replacement: "",
+      note: "表达自然。",
+    },
+    {
+      text: "day",
+      occurrence: 2,
+      type: "grammar",
+      fix: "",
+      note: "删除重复的词。",
+    },
+    {
+      text: "makes a difference",
+      tier: "good",
+      replacement: "makes a difference",
+    },
+  ];
+  await select(5, repetition);
+  const details = panel.locator(".writing-analysis li");
+  await details.nth(2).waitFor();
+  await button("重新生成").waitFor();
+  assert.deepEqual(await details.locator("b").allTextContents(), ["删掉"]);
+  assert.match(await details.nth(1).innerText(), /day → 删掉/);
+  await word.first().hover();
+  assert.match(await tip.innerText(), /表达自然/);
+  assert.equal(await tip.locator("b").count(), 0);
+  await word.nth(1).hover();
+  assert.equal(await tip.locator("b").innerText(), "删掉");
+  await word.nth(2).hover();
+  assert.equal(await tip.locator("b").count(), 0);
+  console.log(
+    "Empty fixes never turn a strength into a deletion, while actual removals remain clear",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   if (panel && !panel.isClosed()) {

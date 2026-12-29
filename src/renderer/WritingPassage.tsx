@@ -5,9 +5,37 @@ import {
   useState,
   type PointerEvent,
 } from "react";
-import { writingLabel, type locateAnnotations } from "../shared/annotations";
+import {
+  writingLabel,
+  type Annotation,
+  type locateAnnotations,
+} from "../shared/annotations";
 import { t } from "../shared/i18n";
 import { isComposing } from "./keyboard";
+
+export function WritingFix({
+  item,
+  inline = false,
+}: {
+  item: Annotation;
+  inline?: boolean;
+}) {
+  const { replacement, text, tier } = item;
+  // Models sometimes leave a blank fix for praise. Only corrections use
+  // an empty replacement to mean the author should remove the phrase.
+  if (
+    replacement === undefined ||
+    replacement === text ||
+    (tier === "good" && !replacement.trim())
+  )
+    return null;
+  return (
+    <>
+      {inline && " → "}
+      <b>{replacement || t("删掉")}</b>
+    </>
+  );
+}
 
 export function WritingPassage({
   source,
@@ -124,9 +152,7 @@ export function WritingPassage({
         >
           <strong>{writingLabel(item) || t("修改建议")}</strong>
           {!hideFixes && item.note && <span>{item.note}</span>}
-          {!hideFixes && item.replacement !== undefined && (
-            <b>{item.replacement || t("删掉")}</b>
-          )}
+          {!hideFixes && <WritingFix item={item} />}
         </div>
       )}
     </>

@@ -5,7 +5,7 @@ import { locateAnnotations, writingLabel } from "../shared/annotations";
 import { revisionText } from "../shared/result-text";
 import { t } from "../shared/i18n";
 import { useCopyFeedback } from "./useCopyFeedback";
-import { WritingPassage } from "./WritingPassage";
+import { WritingFix, WritingPassage } from "./WritingPassage";
 const string = (value: unknown) => (typeof value === "string" ? value : "");
 export function WritingResult({
   data,
@@ -124,13 +124,7 @@ export function WritingResult({
                   <li key={item.start + "-" + index}>
                     <div>
                       <strong>{item.text}</strong>
-                      {item.replacement !== undefined &&
-                        item.replacement !== item.text && (
-                          <>
-                            {" "}
-                            → <b>{item.replacement || t("删掉")}</b>
-                          </>
-                        )}
+                      <WritingFix item={item} inline />
                     </div>
                     {(item.tag || item.type) && (
                       <small>{writingLabel(item)}</small>
