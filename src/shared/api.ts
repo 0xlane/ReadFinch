@@ -74,6 +74,7 @@ export type SettingsTab =
 export type SettingsLocation = {
   tab: SettingsTab;
   request: number;
+  setupSessionId?: string;
   actionId?: string;
   noteId?: string;
   provider?: { id: string; field?: "key" | "model" };
@@ -277,7 +278,9 @@ export type CallMap = {
     result: SyncResult;
   };
   window: {
-    arg: { command: "minimize" | "close" | "pin" | "dismiss"; value?: boolean };
+    arg:
+      | { command: "minimize" | "close" | "pin" | "dismiss"; value?: boolean }
+      | { command: "returnToPanel"; sessionId: string };
     result: void;
   };
   openData: { arg: void; result: void };
@@ -302,6 +305,7 @@ export type EventMap = {
   speechStop: string;
   nativeStatus: { message: string; state: Snapshot["nativeState"] };
   settings: SettingsLocation;
+  setupEnded: void;
   toolbarState: ToolbarView | null;
   job: JobEvent;
   selection: Selection;

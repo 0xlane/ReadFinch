@@ -10,6 +10,7 @@ import {
   ScanLine,
   WandSparkles,
   FolderSync,
+  ArrowLeft,
   Minus,
   X,
   Circle,
@@ -47,6 +48,22 @@ function SettingsApp({
     request: 0,
   });
   const tab = location.tab;
+  const [setupId, setSetupId] = useState<string>();
+  const [returning, setReturning] = useState(false);
+  const flushSetup = useRef<() => Promise<boolean>>(null);
+  async function returnToPanel() {
+    if (!setupId || returning) return;
+    setReturning(true);
+    try {
+      if (await flushSetup.current?.())
+        await window.readfinch.call("window", {
+          command: "returnToPanel",
+          sessionId: setupId,
+        });
+    } finally {
+      setReturning(false);
+    }
+  }
   const nativeMacControls = snapshot.platform.startsWith("darwin");
   const content = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -54,16 +71,24 @@ function SettingsApp({
   }, [tab]);
   useEffect(() => {
     let current = true;
+    function navigate(value: SettingsLocation) {
+      setSetupId(value.setupSessionId);
+      setLocation(value);
+    }
     void window.readfinch.call("settingsLocation").then((v) => {
-      if (current) setLocation(v);
+      if (current) navigate(v);
     });
     const off = window.readfinch.on("settings", (v) => {
       current = false;
-      setLocation(v);
+      navigate(v);
     });
+    const offSetup = window.readfinch.on("setupEnded", () =>
+      setSetupId(undefined),
+    );
     return () => {
       current = false;
       off();
+      offSetup();
     };
   }, []);
   return (
@@ -74,6 +99,16 @@ function SettingsApp({
           {t("伴读雀")} <span className="muted">{t("设置")}</span>
         </span>
         <div className="grow" />
+        {setupId && (
+          <button
+            className="text-button setup-return"
+            disabled={returning}
+            onClick={() => void returnToPanel()}
+          >
+            <ArrowLeft size={14} />
+            {t("返回浮窗")}
+          </button>
+        )}
         {!nativeMacControls && (
           <>
             <button
@@ -88,7 +123,7 @@ function SettingsApp({
             <button
               className="window-control close-control"
               aria-label={t("关闭设置")}
-              title={t("关闭后继续在托盘运行")}
+              title={setupId ? t("返回浮窗") : t("关闭后继续在托盘运行")}
               onClick={() =>
                 void window.readfinch.call("window", { command: "close" })
               }
@@ -186,6 +221,7 @@ function SettingsApp({
         <Settings
           snapshot={snapshot}
           onSnapshot={onSnapshot}
+          flushSetup={flushSetup}
           initialTab={tab}
           navigation={location}
         />

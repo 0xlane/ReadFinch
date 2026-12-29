@@ -74,27 +74,38 @@ export function Providers(props: ProviderProps) {
   const [notice, setNotice] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLDivElement>(null);
+  const focusedTarget = useRef<SettingsLocation["provider"]>(undefined);
   useLayoutEffect(() => {
     const target = props.providerTarget;
-    if (!target || !config.providers.some((item) => item.id === target.id))
+    if (
+      !target ||
+      focusedTarget.current === target ||
+      !config.providers.some((item) => item.id === target.id)
+    )
       return;
-    select(target.id);
-    setAdding(false);
+    if (selected !== target.id || adding) {
+      select(target.id);
+      setAdding(false);
+      return;
+    }
+    const element = form.current;
+    if (!element || element.dataset.providerId !== target.id) return;
+    focusedTarget.current = target;
+    const input = target.field
+      ? element.querySelector<HTMLInputElement>(
+          target.field === "key"
+            ? "#provider-key"
+            : ".provider-model-control .model-anchor input",
+        )
+      : null;
+    // Focus before paint. A delayed focus can redirect typing from another field.
+    input?.focus({ preventScroll: true });
     const frame = requestAnimationFrame(() => {
-      const element = form.current;
-      if (!element || element.dataset.providerId !== target.id) return;
-      const input = target.field
-        ? element.querySelector<HTMLInputElement>(
-            target.field === "key"
-              ? "#provider-key"
-              : ".provider-model-control .model-anchor input",
-          )
-        : null;
-      input?.focus({ preventScroll: true });
+      if (input && document.activeElement !== input) return;
       (input ?? element).scrollIntoView({ block: input ? "center" : "start" });
     });
     return () => cancelAnimationFrame(frame);
-  }, [props.providerTarget]);
+  }, [props.providerTarget, selected, adding]);
   const provider =
     config.providers.find((p) => p.id === selected) ??
     config.providers.find((p) => p.id === config.defaults.textProfileId) ??

@@ -458,6 +458,11 @@ details {
 .window-titlebar > span .muted {
   margin-left: 8px;
 }
+.window-titlebar .setup-return {
+  margin-inline-end: 6px;
+  white-space: nowrap;
+  font-size: 12px;
+}
 .window-control {
   width: 46px;
   align-self: stretch;

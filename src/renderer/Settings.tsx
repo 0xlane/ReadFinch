@@ -1,5 +1,12 @@
 import { t, actionLabel } from "../shared/i18n";
-import { useEffect, useState, useRef, type ReactNode } from "react";
+import {
+  useEffect,
+  useState,
+  useRef,
+  useImperativeHandle,
+  type Ref,
+  type ReactNode,
+} from "react";
 import {
   suggestionAction,
   assignProvider,
@@ -61,11 +68,13 @@ const cacheDurations = [
 export function Settings({
   snapshot,
   onSnapshot,
+  flushSetup,
   initialTab = "general",
   navigation,
 }: {
   snapshot: Snapshot;
   onSnapshot: (s: Snapshot) => void;
+  flushSetup: Ref<() => Promise<boolean>>;
   initialTab?: Tab;
   navigation?: SettingsLocation;
 }) {
@@ -279,6 +288,18 @@ export function Settings({
     for (const [id, value] of Object.entries(latest.current.keys))
       if (value) await credential(id);
   }
+  useImperativeHandle(flushSetup, () => async () => {
+    try {
+      await save();
+      await flushCredentials();
+      return true;
+    } catch (error) {
+      setAutoState("保存失败");
+      setAutoError((error as Error).message);
+      document.querySelector(".settings-content")?.scrollTo({ top: 0 });
+      return false;
+    }
+  });
   function keyField(id: string, testButton: ReactNode) {
     const scope =
       draft.providers

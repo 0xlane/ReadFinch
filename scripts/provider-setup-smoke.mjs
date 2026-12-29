@@ -132,13 +132,27 @@ try {
   const visible = () => nativePanel.evaluate((win) => win.isVisible());
   const closeSettings = () =>
     main.evaluate(() => window.readfinch.call("window", { command: "close" }));
+  const back = button(main, "返回浮窗");
+  await back.waitFor();
   assert.equal(await visible(), false);
-  await main.locator("#provider-key").fill("local-test-fixture");
-  await main.waitForFunction(async () => {
-    const state = await window.readfinch.call("snapshot");
-    return state.credentialIds.includes("text:second");
-  });
   await closeSettings();
+  assert.equal(await visible(), true);
+  await configure.click();
+  await back.waitFor();
+  await focused("#provider-key");
+  const endpoint = main.getByLabel("API 基础地址", { exact: true });
+  await endpoint.fill("invalid");
+  assert.equal(await endpoint.inputValue(), "invalid");
+  assert.equal(await main.locator("#provider-key").inputValue(), "");
+  await back.click();
+  await main.locator(".alert.error").filter({ hasText: "HTTP(S)" }).waitFor();
+  assert.equal(await visible(), false);
+  await endpoint.fill(second.endpoint);
+  await main.locator("#provider-key").fill("local-test-fixture");
+  await back.click();
+  await panel.waitForFunction(() => !document.hidden);
+  const state = await main.evaluate(() => window.readfinch.call("snapshot"));
+  assert.ok(state.credentialIds.includes("text:second"));
   const run = button(panel, "运行「翻译」");
   await run.waitFor();
   assert.equal(await visible(), true);
@@ -161,6 +175,7 @@ try {
   await configure.click();
   await focused("#provider-key");
   assert.equal(await visible(), true);
+  assert.equal(await back.count(), 0);
   await setKey("local-test-fixture");
   await run.waitFor();
   await closeSettings();
@@ -229,8 +244,52 @@ try {
   await selected(first.id);
   await focused('.provider-model-control [role="combobox"]');
   await main.screenshot({ path: path.join(dir, "model.png") });
+  await back.waitFor();
+  await button(main, "截图识别").click();
+  await back.waitFor();
+  const nativeMain = await app.browserWindow(main);
+  await nativeMain.evaluate((win) => win.setSize(760, 610));
+  await main.waitForFunction(() => innerWidth < 800);
+  const setLanguage = (language) =>
+    main.evaluate(async (language) => {
+      const { config, revision } = await window.readfinch.call("snapshot");
+      config.appearance.language = language;
+      await window.readfinch.call("saveConfig", { config, revision });
+    }, language);
+  for (const language of ["en", "zh-CN"]) {
+    await setLanguage(language);
+    const control = button(
+      main,
+      language === "en" ? "Back to panel" : "返回浮窗",
+    );
+    await control.waitFor();
+    await main.screenshot({
+      path: path.join(dir, "return-narrow-" + language + ".png"),
+    });
+    assert.ok(
+      await control.evaluate((b) => {
+        const rect = b.getBoundingClientRect();
+        const search = document.querySelector(".settings-search");
+        return (
+          rect.right <= innerWidth &&
+          (!search || search.getBoundingClientRect().right <= rect.left)
+        );
+      }),
+    );
+  }
+  const { setupSessionId } = await main.evaluate(() =>
+    window.readfinch.call("settingsLocation"),
+  );
+  assert.ok(setupSessionId);
   await input();
   await source.fill("A different draft");
+  await back.waitFor({ state: "detached" });
+  await main.evaluate(
+    (sessionId) =>
+      window.readfinch.call("window", { command: "returnToPanel", sessionId }),
+    setupSessionId,
+  );
+  assert.equal(await nativeMain.evaluate((win) => win.isVisible()), true);
   await button(panel, "收起浮窗").click();
   await closeSettings();
   assert.equal(await visible(), false);

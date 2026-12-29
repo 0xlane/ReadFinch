@@ -180,7 +180,6 @@ let quitting = false;
 let speechOwner:
   { win: BrowserWindow; id: string; controller: AbortController } | undefined;
 let settingsLocation: SettingsLocation = { tab: "general", request: 0 };
-let setupSessionId: string | undefined;
 let toolbarFrame = "";
 let toolbarReady = false;
 let toolbarBarEpoch = 0;
@@ -712,6 +711,7 @@ function openSettings(
 ) {
   shortcutGeneration++;
   // Keep the draft in its renderer. Only a panel that opened setup can return.
+  let { setupSessionId } = settingsLocation;
   if (origin !== main) {
     const state = origin && origin === panel ? panels.get(origin) : undefined;
     setupSessionId =
@@ -728,6 +728,7 @@ function openSettings(
     noteId,
     actionId,
     provider,
+    setupSessionId,
     request: settingsLocation.request + 1,
   };
   hideToolbar();
@@ -735,9 +736,16 @@ function openSettings(
   openMain();
   send(main, "settings", settingsLocation);
 }
+function endSetup() {
+  const id = settingsLocation.setupSessionId;
+  if (id) {
+    delete settingsLocation.setupSessionId;
+    send(main, "setupEnded", undefined);
+  }
+  return id;
+}
 function resumeSetupPanel() {
-  const id = setupSessionId;
-  setupSessionId = undefined;
+  const id = endSetup();
   if (!id || !panel || panel.isDestroyed() || panel.isVisible() || captureBusy)
     return;
   const state = panels.get(panel);
@@ -1201,6 +1209,7 @@ function openInput() {
 }
 function openPanel(value: Interaction, anchor = screen.getCursorScreenPoint()) {
   shortcutGeneration++;
+  endSetup();
   // A pinned result owns its session, jobs and suggestions until explicitly closed.
   if (panel && panels.get(panel)?.pinned) panel = undefined;
   cancelWindowJobs(panel);
@@ -1242,6 +1251,7 @@ function openPanel(value: Interaction, anchor = screen.getCursorScreenPoint()) {
       }
     });
     win.on("closed", () => {
+      if (panel === win) endSetup();
       panels.delete(win);
       if (focusedPanel === win) focusedPanel = undefined;
       if (panel === win) panel = undefined;
@@ -2783,6 +2793,15 @@ async function handle(
     }
     case "window": {
       switch (arg.command) {
+        case "returnToPanel":
+          if (
+            win === main &&
+            settingsLocation.setupSessionId &&
+            arg.sessionId === settingsLocation.setupSessionId &&
+            !captureBusy
+          )
+            main.close();
+          break;
         case "minimize":
           win.minimize();
           break;
