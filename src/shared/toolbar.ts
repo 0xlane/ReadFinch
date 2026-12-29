@@ -84,6 +84,26 @@ export function editToolbar(
     actions: config.actions.map((a) => (a.enabled ? ordered[i++] : a)),
   };
 }
+export function appExcluded(
+  config: Config,
+  app: string,
+  platform = typeof process === "undefined" ? "" : process.platform,
+) {
+  const name = app.trim().toLowerCase();
+  return config.selection.excludedApps.some((item) => {
+    const rule = item.trim().toLowerCase();
+    if (!rule) return false;
+    if (name.includes(rule)) return true;
+    // Windows ProcessName omits the extension shown in Task Manager.
+    return (
+      platform === "win32" &&
+      rule.length > 4 &&
+      rule.endsWith(".exe") &&
+      name.endsWith(rule.slice(0, -4))
+    );
+  });
+}
+
 export function toolbarEnabled(
   config: Config,
   app: string,
@@ -94,9 +114,7 @@ export function toolbarEnabled(
   return (
     config.selection.automatic &&
     pausedUntil <= now &&
-    !config.selection.excludedApps.some((excluded) =>
-      name.includes(excluded.toLowerCase()),
-    ) &&
+    !appExcluded(config, name) &&
     !config.selection.disabledToolbarApps.some(
       (excluded) => name === excluded.toLowerCase(),
     )

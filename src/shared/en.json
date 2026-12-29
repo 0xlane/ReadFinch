@@ -394,6 +394,7 @@
   "重新启用": "Re-enable",
   "不启用划词的应用": "Exclude applications",
   "每行一个进程名或应用标识，按名称包含匹配。": "One process name per line. Matches part of an application name.",
+  "每行一个进程名，按名称包含匹配。可带 .exe 后缀。": "Enter one process name per line. Partial names work. The .exe extension is optional.",
   "图片、扫描 PDF 或无法划选的界面，使用“框选屏幕文字”快捷键或托盘入口。暂停自动划词仍可手动框选。": "For images and scanned PDFs, use Capture text from the tray or a shortcut. Manual capture remains available while paused.",
   "全局快捷键": "Global shortcuts",
   "选中文字后按快捷键，直接在浮窗中处理。暂停自动划词时仍可使用。": "Select text and press a shortcut to run an command, even when the automatic toolbar is paused.",

@@ -828,7 +828,11 @@ export function Settings({
             ))}
             <Field
               label={t("不启用划词的应用")}
-              hint={t("每行一个进程名或应用标识，按名称包含匹配。")}
+              hint={
+                snapshot.platform.startsWith("win32")
+                  ? t("每行一个进程名，按名称包含匹配。可带 .exe 后缀。")
+                  : t("每行一个进程名或应用标识，按名称包含匹配。")
+              }
             >
               <ExcludedAppsInput
                 apps={draft.selection.excludedApps}

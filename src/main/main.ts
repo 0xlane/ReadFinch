@@ -70,6 +70,7 @@ import {
 } from "../shared/action-language";
 import { resultLanguageName } from "../shared/languages";
 import {
+  appExcluded,
   editToolbar,
   toolbarEnabled,
   toolbarItems,
@@ -1116,12 +1117,7 @@ function openSelection(
   )
     return;
   const s = current === undefined ? native.current : current;
-  if (
-    !s ||
-    store.config.selection.excludedApps.some((a) =>
-      s.app.toLowerCase().includes(a.toLowerCase()),
-    )
-  ) {
+  if (!s || appExcluded(store.config, s.app)) {
     openPanel({
       id: randomUUID(),
       source: "selection-unavailable",

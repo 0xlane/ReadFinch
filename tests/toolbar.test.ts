@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { defaultConfig } from "../src/shared/config";
 import {
+  appExcluded,
   toolbarEnabled,
   toolbarItems,
   editToolbar,
@@ -64,6 +65,24 @@ test("menu expansion stays on the monitor and keeps the toolbar anchored", () =>
     }
   }
 });
+test("application exclusions match Windows process names with or without .exe", () => {
+  const config = defaultConfig();
+  config.selection.excludedApps = ["  Editor.EXE  ", "writing app", "   "];
+  assert.equal(appExcluded(config, "EDITOR", "win32"), true);
+  assert.equal(appExcluded(config, "Editor.exe", "win32"), true);
+  assert.equal(appExcluded(config, "EditorPlus", "win32"), false);
+  assert.equal(appExcluded(config, "Editor", "darwin"), false);
+  assert.equal(appExcluded(config, "Editor", "linux"), false);
+  assert.equal(appExcluded(config, "My Writing App", "darwin"), true);
+  assert.equal(appExcluded(config, "Unrelated", "win32"), false);
+  assert.equal(
+    toolbarEnabled(config, "Editor", 0),
+    process.platform !== "win32",
+  );
+  config.selection.excludedApps = ["EDITOR"];
+  assert.equal(toolbarEnabled(config, "EditorPlus", 0), false);
+});
+
 test("toolbar moves and pins include local speech and preserve disabled actions", () => {
   let c = defaultConfig();
   c.actions[2].enabled = false;
