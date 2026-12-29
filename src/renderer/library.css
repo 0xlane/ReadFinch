@@ -565,6 +565,11 @@
 .source-supplement select {
   width: fit-content;
 }
+.source-supplement .source-language {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
 .source-changes {
   display: flex;
   flex-wrap: wrap;

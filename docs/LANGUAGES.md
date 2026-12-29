@@ -16,4 +16,6 @@ Use `{{sourceLanguage}}` for the input language and `{{targetLanguage}}` for the
 
 Changing languages or the translation provider in one window updates the defaults for new selections. Existing translations and pinned results keep their own language and provider choices when you regenerate them. You can change these choices in the result window.
 
+Changing the source language, target language or provider refreshes the current translation. If you have edited the original text or additional instructions, ReadFinch waits for you to choose **Update result** or press **Ctrl+Enter** (**Command+Enter** on macOS) before sending those edits.
+
 An upgrade from a version with **Follow app language** saves its last effective target as a concrete language. Explicit source and target choices are kept. Exports and WebDAV carry those selections to another device without detecting them again.

@@ -10,12 +10,14 @@ const dir = path.resolve(".local/editor-" + Date.now());
 await mkdir(dir, { recursive: true });
 console.log(dir);
 const requests = [],
+  models = [],
   errors = [];
 const server = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
-  const { messages } = JSON.parse(raw);
+  const { messages, model } = JSON.parse(raw);
   requests.push(messages);
+  models.push(model);
   const content = "Reply " + requests.length;
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end(
@@ -27,6 +29,9 @@ const config = defaultConfig();
 config.appearance.language = "zh-CN";
 config.selection.automatic = false;
 config.defaults.sourceLanguage = "English";
+config.defaults.targetLanguage = "简体中文";
+if ("secondaryLanguage" in config.defaults)
+  config.defaults.secondaryLanguage = "English";
 config.cache.enabled = false;
 config.noteSuggestion.enabled = false;
 for (const key in config.shortcuts) config.shortcuts[key] = "";
@@ -46,6 +51,12 @@ Object.assign(config.providers[0], {
   model: "editor",
   endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
   requiresKey: false,
+});
+config.providers.push({
+  ...config.providers[0],
+  id: "second-editor",
+  name: "Second",
+  model: "second",
 });
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
@@ -175,6 +186,38 @@ try {
   await reply(6, "translate");
   console.log(
     "Command test focuses the editor and modified Enter targets the intended action",
+  );
+  await button("展开原文").click();
+  const from = panel.getByLabel("源语言", { exact: true });
+  const to = panel.getByLabel("目标语言", { exact: true });
+  await from.selectOption("Deutsch");
+  await reply(7, "translate");
+  assert.match(requests.at(-1)[1].content, /Deutsch/);
+  await context.fill("Unsubmitted instructions");
+  await from.selectOption("English");
+  await to.selectOption("日本語");
+  await panel
+    .getByLabel("文字提供商", { exact: true })
+    .selectOption("second-editor");
+  await panel.waitForFunction(async () => {
+    const { config } = await window.readfinch.call("snapshot");
+    return (
+      config.defaults.sourceLanguage === "English" &&
+      config.defaults.targetLanguage === "日本語" &&
+      config.actions.find((a) => a.id === "translate").providerId ===
+        "second-editor"
+    );
+  });
+  await button("更新结果").waitFor();
+  assert.equal(requests.length, 7);
+  await button("更新结果").click();
+  await reply(8, "translate");
+  assert.match(requests.at(-1)[1].content, /Unsubmitted instructions/);
+  assert.match(requests.at(-1)[1].content, /English/);
+  assert.match(requests.at(-1)[1].content, /日本語/);
+  assert.equal(models.at(-1), "second");
+  console.log(
+    "Clean source-language changes retranslate, but preference changes never submit a draft",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

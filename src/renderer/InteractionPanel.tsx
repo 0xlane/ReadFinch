@@ -67,9 +67,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [submitted, setSubmitted] = useState<{
     text: string;
     context: string;
+    sourceLanguage: string;
+    targetLanguage: string;
+    providerId: string;
   } | null>(null);
   const resultSource = submitted?.text ?? "";
-  const hasEdits =
+  const draftChanged =
     !!submitted && (submitted.text !== text || submitted.context !== context);
   const [phase, setPhase] = useState<
     "idle" | "running" | "done" | "cancelled" | "error"
@@ -99,6 +102,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [providerId, setProviderId] = useState(
     snapshot.config.defaults.textProfileId,
   );
+  const hasEdits =
+    draftChanged ||
+    (!!submitted &&
+      (sourceLanguage !== submitted.sourceLanguage ||
+        providerId !== submitted.providerId ||
+        (activeAction?.id === "translate" &&
+          target !== submitted.targetLanguage)));
   const modelChoice = useRef<
     { actionId: string | null; ref: ModelRef } | undefined
   >(undefined);
@@ -356,7 +366,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setActiveAction(action);
     setResult("");
     setThinking(null);
-    setSubmitted({ text, context });
     setSavedNote("");
     setConfirmBook(false);
     setSavingNote(false);
@@ -395,6 +404,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     const selectedId = binding.providerId;
     const selected = cfg.providers.find((item) => item.id === selectedId);
     setProviderId(selectedId);
+    setSubmitted({
+      text,
+      context,
+      sourceLanguage,
+      targetLanguage: targetOverride ?? target,
+      providerId: selectedId,
+    });
     if (
       (!binding.model && !(selected && isTranslationOnly(selected))) ||
       (selected?.requiresKey &&
@@ -503,15 +519,30 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       | { targetLanguage: string }
       | { providerId: string },
   ) {
+    const intent = ++translationIntent.current;
     const write = translationWrite.current.then(() =>
       window.readfinch.call("setTranslationPreference", preference),
     );
-    translationWrite.current = write.catch((e) =>
-      setNoteError((e as Error).message),
-    );
-    return write.then(
-      () => true,
-      () => false,
+    translationWrite.current = write.then(
+      () => {
+        // Changing a preference must not send unsubmitted text to a provider.
+        if (
+          activeAction?.id === "translate" &&
+          !draftChanged &&
+          intent === translationIntent.current
+        )
+          void latestRun.current(
+            activeAction,
+            "providerId" in preference ? preference.providerId : undefined,
+            "targetLanguage" in preference
+              ? preference.targetLanguage
+              : undefined,
+          );
+      },
+      (error) => {
+        if (intent === translationIntent.current)
+          setNoteError((error as Error).message);
+      },
     );
   }
   async function saveResult(create = false) {
@@ -639,13 +670,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             value={target}
             onChange={(value) => {
               setTarget(value);
-              const intent = ++translationIntent.current;
-              void rememberTranslation({ targetLanguage: value }).then(
-                (saved) => {
-                  if (saved && intent === translationIntent.current)
-                    void latestRun.current(activeAction, undefined, value);
-                },
-              );
+              rememberTranslation({ targetLanguage: value });
             }}
           />
         )}
@@ -941,15 +966,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       )}
                     />
                   </label>
-                  <LanguageSelect
-                    label={t("源语言")}
-                    auto
-                    value={sourceLanguage}
-                    onChange={(value) => {
-                      setSourceLanguage(value);
-                      void rememberTranslation({ sourceLanguage: value });
-                    }}
-                  />
+                  <label className="source-language">
+                    {t("源语言")}
+                    <LanguageSelect
+                      label={t("源语言")}
+                      auto
+                      value={sourceLanguage}
+                      onChange={(value) => {
+                        setSourceLanguage(value);
+                        rememberTranslation({ sourceLanguage: value });
+                      }}
+                    />
+                  </label>
                 </div>
               )}
               {working && hasEdits && (
@@ -1343,13 +1371,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               const ref = { providerId: p.id, model: p.model };
               setProviderId(p.id);
               modelChoice.current = { actionId: activeAction?.id ?? null, ref };
-              if (activeAction?.id === "translate") {
-                const intent = ++translationIntent.current;
-                void rememberTranslation({ providerId: p.id }).then((saved) => {
-                  if (saved && intent === translationIntent.current)
-                    void latestRun.current(activeAction, ref);
-                });
-              } else if (activeAction) void run(activeAction, ref);
+              if (activeAction?.id === "translate")
+                rememberTranslation({ providerId: p.id });
+              else if (activeAction && !draftChanged)
+                void run(activeAction, ref);
             }}
           />
         )}
