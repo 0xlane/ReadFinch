@@ -174,6 +174,30 @@ async function checkLongMenu() {
   check(
     "Holding a grip at either edge scrolls past the first five actions and drops on the indicated row",
   );
+  await until(
+    () => grip.evaluate((el) => !el.parentElement.previousElementSibling),
+    "first grip rendered",
+  );
+  await grip.focus();
+  for (let n = 0; n < 9; n++) await popup.keyboard.press("ArrowDown");
+  await until(async () => (await index()) === 9, "all nine steps saved");
+  const visibleGrip = () =>
+    grip.evaluate((el) => {
+      const bounds = el.closest(".toolbar-scroll").getBoundingClientRect();
+      const row = el.getBoundingClientRect();
+      return (
+        el === document.activeElement &&
+        row.top >= bounds.top &&
+        row.bottom <= bounds.bottom
+      );
+    });
+  await until(visibleGrip, "focus follows the grip past the fold");
+  for (let n = 0; n < 9; n++) await popup.keyboard.press("ArrowUp");
+  await until(async () => (await index()) === 0, "all reverse steps saved");
+  await until(visibleGrip, "focus follows the grip back up");
+  check(
+    "Rapid arrow presses reorder by one step each and keep the focused grip in view",
+  );
 }
 
 async function disable() {

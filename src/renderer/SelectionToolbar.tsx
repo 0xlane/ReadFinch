@@ -1,6 +1,7 @@
 import { t, actionLabel } from "../shared/i18n";
 import {
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type MouseEvent as ReactMouseEvent,
@@ -19,6 +20,7 @@ import { formatShortcut } from "../shared/shortcuts";
 import { ActionIcon, ReferenceIcon } from "./ui";
 import { speakText, stopSpeaking, useSpeechStatus } from "./speech";
 import { trackToolbarDrag } from "./toolbar-drag";
+import { isComposing } from "./keyboard";
 
 const position = (r: ToolbarRect) => ({
   left: r.x,
@@ -139,8 +141,18 @@ export function SelectionToolbar({
       cancelAnimationFrame(second);
     };
   }, [surface, view?.paintEpoch]);
+  const entries = view ? toolbarItems(config) : [];
+  const order =
+    surface === "menu" && view?.mode === "more"
+      ? entries.map((i) => i.key).join(",")
+      : "";
+  useLayoutEffect(() => {
+    const grip = document.activeElement;
+    if (order && grip?.matches(".toolbar-grip:focus-visible"))
+      grip.closest(".toolbar-row")?.scrollIntoView({ block: "nearest" });
+  }, [order]);
   if (!view) return null;
-  const items = toolbarItems(config).map((i) => ({
+  const items = entries.map((i) => ({
     ...i,
     name: i.action ? actionLabel(i.action) : t(i.name),
   }));
@@ -267,7 +279,7 @@ export function SelectionToolbar({
           data-above={view.popup.y < view.bar.y}
         >
           <div className="toolbar-scroll">
-            {items.map((item, index) => (
+            {items.map((item) => (
               <div
                 className="toolbar-row"
                 data-toolbar-key={item.key}
@@ -278,21 +290,24 @@ export function SelectionToolbar({
                   className="toolbar-grip"
                   aria-label={t("调整顺序 ") + item.name}
                   title={t("拖动排序，也可使用上下方向键")}
+                  aria-keyshortcuts="ArrowUp ArrowDown"
                   onKeyDown={(e) => {
-                    const to =
-                      e.key === "ArrowUp"
-                        ? index - 1
-                        : e.key === "ArrowDown"
-                          ? index + 1
-                          : -1;
-                    if (items[to]) {
-                      e.preventDefault();
+                    if (
+                      (e.key !== "ArrowUp" && e.key !== "ArrowDown") ||
+                      isComposing(e.nativeEvent) ||
+                      e.altKey ||
+                      e.ctrlKey ||
+                      e.metaKey ||
+                      e.shiftKey
+                    )
+                      return;
+                    e.preventDefault();
+                    if (!cancelDrag.current)
                       send({
-                        type: "move",
+                        type: "step",
                         key: item.key,
-                        over: items[to].key,
+                        direction: e.key === "ArrowUp" ? "up" : "down",
                       });
-                    }
                   }}
                   onPointerDown={(e) => {
                     if (e.button !== 0 || !e.isPrimary || cancelDrag.current)

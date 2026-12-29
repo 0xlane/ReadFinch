@@ -71,9 +71,9 @@ import {
   matchingBuiltinOutput,
 } from "../shared/action-language";
 import { resultLanguageName } from "../shared/languages";
+import { createToolbarEditor } from "../core/toolbar-edits";
 import {
   appExclusion,
-  editToolbar,
   toolbarEnabled,
   toolbarItems,
   type ToolbarMenu,
@@ -149,6 +149,7 @@ const publicModelDirectory = new PublicModelDirectory(dataDir, (url, init) =>
 const store = new ConfigStore(dataDir, canonicalizeBuiltinConfig, () =>
   app.getPreferredSystemLanguages(),
 );
+const saveToolbarEdit = createToolbarEditor(store, configChanged);
 const localNotes = new LocalNotes(path.join(dataDir, "local-notes.sqlite"));
 const secrets = new Secrets(dataDir);
 const diagnostics = new Diagnostics(path.join(dataDir, "logs"));
@@ -2094,7 +2095,6 @@ async function handle(
         arg?.token !== selection.token
       )
         return;
-      const config = store.config;
       switch (arg.type) {
         case "menu": {
           const mode = z.enum(["none", "more", "disable"]).parse(arg.mode);
@@ -2123,26 +2123,30 @@ async function handle(
           );
           return;
         case "pin":
+        case "step":
         case "move": {
           const key = z.string().max(110).parse(arg.key);
-          const command =
-            arg.type === "pin"
-              ? {
-                  type: "pin" as const,
-                  key,
-                  pinned: z.boolean().parse(arg.pinned),
-                }
-              : {
-                  type: "move" as const,
-                  key,
-                  over: z.string().max(110).parse(arg.over),
-                };
-          await store.save(
-            editToolbar(config, { ...command, token: selection.token }),
-            store.revision,
-          );
-          await configChanged();
-          return;
+          const token = selection.token;
+          if (arg.type === "step")
+            return saveToolbarEdit({
+              type: "step",
+              key,
+              token,
+              direction: z.enum(["up", "down"]).parse(arg.direction),
+            });
+          if (arg.type === "pin")
+            return saveToolbarEdit({
+              type: "pin",
+              key,
+              token,
+              pinned: z.boolean().parse(arg.pinned),
+            });
+          return saveToolbarEdit({
+            type: "move",
+            key,
+            token,
+            over: z.string().max(110).parse(arg.over),
+          });
         }
         case "disable": {
           const scope = z.enum(["hour", "app", "global"]).parse(arg.scope);
@@ -2150,6 +2154,7 @@ async function handle(
             await saveToolbarPause(Date.now() + 3600000);
             return;
           }
+          const config = store.config;
           if (scope === "global") config.selection.automatic = false;
           else {
             const name = selection.app.trim();

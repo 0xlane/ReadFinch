@@ -23,9 +23,14 @@ export type ToolbarCommand = { token: string } & (
   | { type: "speech-state"; active: boolean }
   | { type: "pin"; key: string; pinned: boolean }
   | { type: "move"; key: string; over: string }
+  | { type: "step"; key: string; direction: "up" | "down" }
   | { type: "disable"; scope: "hour" | "app" | "global" }
   | { type: "new-action" | "settings" }
 );
+export type ToolbarEdit = Extract<
+  ToolbarCommand,
+  { type: "pin" | "move" | "step" }
+>;
 export type ToolbarItem = {
   key: string;
   name: string;
@@ -49,10 +54,7 @@ export function toolbarItems(config: Config): ToolbarItem[] {
   });
   return items;
 }
-export function editToolbar(
-  config: Config,
-  command: Extract<ToolbarCommand, { type: "pin" | "move" }>,
-): Config {
+export function editToolbar(config: Config, command: ToolbarEdit): Config {
   const items = toolbarItems(config);
   const index = items.findIndex((item) => item.key === command.key);
   if (index < 0) throw Error("此工具栏项目已停用或删除");
@@ -70,8 +72,11 @@ export function editToolbar(
       ),
     };
   }
-  const to = items.findIndex((item) => item.key === command.over);
-  if (to < 0 || to === index) return config;
+  const to =
+    command.type === "step"
+      ? index + (command.direction === "up" ? -1 : 1)
+      : items.findIndex((item) => item.key === command.over);
+  if (!items[to] || to === index) return config;
   items.splice(to, 0, ...items.splice(index, 1));
   const ordered = items.flatMap((item) => (item.action ? [item.action] : []));
   let i = 0;
