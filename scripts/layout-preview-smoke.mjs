@@ -262,8 +262,34 @@ async function checkCompactDictionary() {
   await menu.selectOption("dictionary");
   await btn(confirm, "取消").click();
   assert.equal(await inStudio.locator("b").innerText(), "blossom");
+  const code = studio.getByRole("textbox", { name: "HTML + Liquid" });
+  const undo = () => main.keyboard.press("ControlOrMeta+z");
+  const redo = () =>
+    main.keyboard.press(
+      process.platform === "darwin" ? "Meta+Shift+z" : "Control+y",
+    );
+  await code.press("ControlOrMeta+a");
+  await main.keyboard.insertText("Keep ");
+  await studio
+    .getByRole("combobox", { name: "插入字段" })
+    .selectOption({ label: "词条" });
+  await main.keyboard.insertText("!");
+  const inserted = 'Keep {{ ["词条"] }}';
+  assert.equal(await code.innerText(), inserted + "!");
+  await undo();
+  assert.equal(await code.innerText(), inserted);
+  await undo();
+  assert.equal(await code.innerText(), "Keep ");
+  await redo();
+  assert.equal(await code.innerText(), inserted);
+  await main.keyboard.insertText("?");
+  await menu.focus();
   await menu.selectOption("dictionary");
   await btn(confirm, "替换").click();
+  assert.ok(await code.evaluate((el) => document.activeElement === el));
+  await undo();
+  assert.equal(await code.innerText(), inserted + "?");
+  await redo();
   const card = inStudio.locator(".dictionary-v2");
   assert.equal(await card.locator("blockquote mark").innerText(), "blossoms");
   assert.equal(await card.locator(".memory-tips").count(), 0);

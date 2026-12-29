@@ -999,6 +999,7 @@
   "查看版式中未显示的结果": "View results hidden by this layout",
   "没有可显示的输出字段。": "No output fields have a value.",
   "替换当前版式？": "Replace this layout?",
+  "关闭编辑器前，可以撤销这次替换。": "You can undo this change while the editor is open.",
   "替换": "Replace",
   "版式输出过长": "Layout output is too long.",
   "「{0}」与版式中的局部变量同名。请换一个字段名或先修改版式。": "“{0}” conflicts with a local variable in the layout. Choose another field name or edit the layout first.",

@@ -6,6 +6,7 @@ import {
   type Ref,
 } from "react";
 import { basicSetup } from "codemirror";
+import { isolateHistory } from "@codemirror/commands";
 import { EditorState } from "@codemirror/state";
 import {
   Decoration,
@@ -21,7 +22,10 @@ import {
 } from "../shared/action-output";
 import { t } from "../shared/i18n";
 
-export type LiquidHandle = { insert: (snippet: string) => void };
+export type LiquidHandle = {
+  insert: (snippet: string) => void;
+  focus: () => void;
+};
 export default function LiquidEditor({
   value,
   fields,
@@ -46,8 +50,15 @@ export default function LiquidEditor({
       insert(snippet) {
         const editor = view.current;
         if (!editor || locked) return;
-        editor.dispatch(editor.state.replaceSelection(snippet));
+        // A menu insertion must not undo typing on either side of it.
+        editor.dispatch({
+          ...editor.state.replaceSelection(snippet),
+          annotations: isolateHistory.of("full"),
+        });
         editor.focus();
+      },
+      focus() {
+        view.current?.focus();
       },
     }),
     [locked],
@@ -141,6 +152,8 @@ export default function LiquidEditor({
     )
       end++;
     editor.dispatch({
+      // In particular, keep a confirmed preset reset in its own undo step.
+      annotations: isolateHistory.of("full"),
       changes: {
         from,
         to: old.length - end,

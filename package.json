@@ -55,6 +55,7 @@
     "@ai-sdk/open-responses": "2.0.63",
     "@ai-sdk/provider": "4.0.26",
     "@codemirror/autocomplete": "^6.20.4",
+    "@codemirror/commands": "^6.11.1",
     "@codemirror/lang-json": "^6.0.2",
     "@codemirror/lang-liquid": "^6.3.3",
     "@codemirror/language": "^6.13.1",

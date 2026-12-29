@@ -3,6 +3,7 @@ import {
   Suspense,
   useDeferredValue,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -292,6 +293,14 @@ export function ActionLayoutEditor({
     [reset, setReset] = useState<TemplateId | null>(null),
     [help, setHelp] = useState(false);
   const area = useRef<LiquidHandle>(null);
+  const focusAfterReset = useRef(false);
+  useLayoutEffect(() => {
+    // A nested confirmation makes the editor inert until it closes.
+    if (!reset && focusAfterReset.current) {
+      focusAfterReset.current = false;
+      area.current?.focus();
+    }
+  }, [reset]);
   const appearance = usePreviewAppearance();
   const value = action.layout ?? defaultLayout,
     fields = action.outputSchema!,
@@ -491,6 +500,7 @@ export function ActionLayoutEditor({
               title={t("替换当前版式？")}
               close={() => setReset(null)}
             >
+              <p className="hint">{t("关闭编辑器前，可以撤销这次替换。")}</p>
               <footer>
                 <button className="secondary" onClick={() => setReset(null)}>
                   {t("取消")}
@@ -498,7 +508,11 @@ export function ActionLayoutEditor({
                 <button
                   className="primary"
                   onClick={() => {
-                    update({ layout: presetLayout(reset, fields) });
+                    const layout = presetLayout(reset, fields);
+                    if (layout && layout !== value) {
+                      focusAfterReset.current = true;
+                      update({ layout });
+                    }
                     setReset(null);
                   }}
                 >
