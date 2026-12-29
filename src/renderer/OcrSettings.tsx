@@ -86,6 +86,7 @@ export function OcrSettings({
             <summary>{t("识别指令")}</summary>
             <Field label={t("识别指令")}>
               <textarea
+                key={selected.id}
                 rows={4}
                 value={selected.instruction}
                 onChange={(e) =>

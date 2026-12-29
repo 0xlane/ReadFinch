@@ -170,6 +170,34 @@ try {
   console.log(
     "Partial output, errors and progress belong to the tested provider.",
   );
+  await main.locator(".ocr-providers summary").press("Enter");
+  const instruction = main.locator(".ocr-providers textarea");
+  const original = await instruction.inputValue();
+  const undo = process.platform === "darwin" ? "Meta+z" : "Control+z";
+  const corrected = "Read the first column only.";
+  await instruction.fill(corrected);
+  await method.selectOption("image-b");
+  await instruction.press(undo);
+  assert.equal(await instruction.inputValue(), original);
+  await instruction.press("End");
+  await instruction.press("x");
+  await instruction.press(undo);
+  assert.equal(await instruction.inputValue(), original);
+  await instruction.fill("Second column.");
+  await method.selectOption(config.providers[0].id);
+  await instruction.press(undo);
+  assert.equal(await instruction.inputValue(), corrected);
+  await main.waitForFunction(async (expected) => {
+    const { config } = await window.readfinch.call("snapshot");
+    return (
+      config.providers[0].instruction === expected &&
+      config.providers.find((item) => item.id === "image-b").instruction ===
+        "Second column."
+    );
+  }, corrected);
+  console.log(
+    "Undo never mixes instructions or autosaves edits across OCR providers.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error(requests, errors);
