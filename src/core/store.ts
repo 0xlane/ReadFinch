@@ -10,6 +10,7 @@ import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { initialTargetLanguage } from "../shared/languages";
 import { parseJsonFile } from "../shared/json-file";
+import type { ConfigRecovery } from "../shared/api";
 import {
   defaultConfig,
   parseConfig,
@@ -56,7 +57,7 @@ export async function readJson<T>(file: string, fallback: T): Promise<T> {
 export class ConfigStore {
   private value: Config = defaultConfig();
   private queue: Promise<unknown> = Promise.resolve();
-  recovery?: string;
+  recovery?: ConfigRecovery;
   credentialMoves: CredentialMove[] = [];
   parse(input: unknown) {
     // An imported old "follow" value has no target of its own. Do not re-detect on this device.
@@ -85,6 +86,7 @@ export class ConfigStore {
     return digest(this.value);
   }
   async init() {
+    this.recovery = undefined;
     await mkdir(this.dir, { recursive: true });
     let raw: string;
     try {
@@ -98,14 +100,18 @@ export class ConfigStore {
       }
       const broken = path.join(this.dir, `config-invalid-${Date.now()}.json`);
       await copyFile(this.file, broken);
+      const originalFile = path.basename(broken);
       try {
         this.value = this.readConfig(
           await readFile(this.file + ".bak", "utf8"),
         );
-        this.recovery = "配置损坏，已恢复上次有效备份；原文件已保留。";
+        this.recovery = { source: "backup", originalFile };
       } catch {
         this.value = this.normalize(defaultConfig(this.preferredLanguages()));
-        this.recovery = "配置损坏，已启动默认设置；原文件已保留在数据目录。";
+        // The user's exclusions are unavailable. Leave automatic reads off
+        // until they can review the list or restore a working configuration.
+        this.value.selection.automatic = false;
+        this.recovery = { source: "defaults", originalFile };
       }
       await atomicWrite(this.file, JSON.stringify(this.value, null, 2));
       return;

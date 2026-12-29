@@ -26,6 +26,7 @@ import { InteractionPanel } from "./InteractionPanel";
 import { BrandMark } from "./ui";
 import { useDesktop } from "./useDesktop";
 import { PermissionNotice } from "./PermissionNotice";
+import { ConfigRecoveryNotice } from "./ConfigRecoveryNotice";
 import { dismissPanelSelect, panelSelectEvents } from "./panel-select";
 
 const navigation = [
@@ -225,6 +226,9 @@ function SettingsApp({
         </div>
       </aside>
       <main className="settings-content" ref={content}>
+        {snapshot.recovery && (
+          <ConfigRecoveryNotice recovery={snapshot.recovery} />
+        )}
         <PermissionNotice snapshot={snapshot} tab={tab} />
         <Settings
           snapshot={snapshot}

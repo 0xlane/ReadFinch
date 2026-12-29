@@ -30,6 +30,10 @@ export type JobEvent = {
   confidence?: number;
 };
 export type ShortcutError = { id: string; key: string; message: string };
+export type ConfigRecovery = {
+  source: "backup" | "defaults";
+  originalFile: string;
+};
 export type Snapshot = {
   permissions: MacPermissions | null;
   interfaceLocale: "zh-CN" | "en";
@@ -54,7 +58,7 @@ export type Snapshot = {
     lastSync?: string;
     hasPassword: boolean;
   };
-  recovery?: string;
+  recovery?: ConfigRecovery;
 };
 export type MacPermissions = {
   accessibility: boolean;
@@ -291,7 +295,7 @@ export type CallMap = {
       | { command: "returnToPanel"; sessionId: string };
     result: void;
   };
-  openData: { arg: void; result: void };
+  openData: { arg: void | { recovery: true }; result: void };
   openPermissionSettings: {
     arg: { permission: "accessibility" | "screen" };
     result: void;

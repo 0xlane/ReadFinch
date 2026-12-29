@@ -1,0 +1,161 @@
+// Run with node --import tsx scripts/config-recovery-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig, parseConfig } from "../src/shared/config.ts";
+const dir = path.resolve(".local/config-flow-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const make = (label, locale = "zh-CN") => {
+  const config = defaultConfig();
+  config.appearance.language = locale;
+  config.selection.automatic = false;
+  config.cache.enabled = false;
+  config.noteSuggestion.enabled = false;
+  for (const key in config.shortcuts) config.shortcuts[key] = "";
+  for (const action of config.actions) action.shortcut = "";
+  Object.assign(config.providers[0], {
+    name: label,
+    endpoint: "http://127.0.0.1:1/v1",
+    model: "config-test",
+    requiresKey: false,
+  });
+  return parseConfig(config);
+};
+const errors = [];
+
+async function run(name, primary, backup, args, test) {
+  const data = path.join(dir, name);
+  await mkdir(data, { recursive: true });
+  const file = path.join(data, "config.json");
+  if (primary !== null) await writeFile(file, primary);
+  if (backup !== null) await writeFile(file + ".bak", backup);
+  const app = await electron.launch({
+    args: [".", "--data-dir=" + data, ...args],
+    env,
+  });
+  try {
+    const main = await app.firstWindow();
+    main.setDefaultTimeout(6500);
+    main.on("pageerror", (e) => errors.push(e.message));
+    const call = (method, arg) =>
+      main.evaluate(
+        ([method, arg]) => window.readfinch.call(method, arg),
+        [method, arg],
+      );
+    await main.locator(".settings-content").waitFor();
+    const native = await app.browserWindow(main);
+    await test({ call, main, native, app, data, file });
+    assert.deepEqual(errors, []);
+  } finally {
+    await app.close();
+  }
+}
+const raw = JSON.stringify(make("Current"));
+const backup = JSON.stringify(make("Backup"));
+const broken = '{"unclosed":';
+
+await run(
+  "current",
+  "\uFEFF" + raw,
+  backup,
+  ["--settings"],
+  async ({ call, main, app, data, file }) => {
+    const state = await call("snapshot");
+    assert.equal(state.config.providers[0].name, "Current");
+    assert.equal(state.recovery, undefined);
+    assert.equal(await readFile(file, "utf8"), "\uFEFF" + raw);
+    assert.equal(await main.locator(".config-recovery").count(), 0);
+    const importFile = path.join(data, "import.json");
+    await writeFile(importFile, "\uFEFF" + JSON.stringify(make("Imported")));
+    await app.evaluate(({ dialog }, file) => {
+      const pick = async () => ({ canceled: false, filePaths: [file] });
+      dialog.showOpenDialog = pick;
+      if (dialog.showOpenDialog !== pick)
+        throw Error("Cannot isolate file picker");
+    }, importFile);
+    const preview = await call("previewImport");
+    assert.equal(preview.config.providers[0].name, "Imported");
+    assert.equal((await call("snapshot")).config.providers[0].name, "Current");
+    console.log(
+      "An intact configuration and import preview preserve the current file.",
+    );
+  },
+);
+
+for (const locale of ["zh-CN", "en"]) {
+  const login = locale === "en";
+  const restored = JSON.stringify(make("Backup", locale));
+  await run(
+    locale,
+    broken,
+    "\uFEFF" + restored,
+    login ? ["--autostart"] : [],
+    async ({ call, main, native, app, data, file }) => {
+      const state = await call("snapshot");
+      assert.equal(state.config.providers[0].name, "Backup");
+      assert.equal(state.recovery?.source, "backup");
+      const name = state.recovery.originalFile;
+      assert.match(name, /^config-invalid-\d+\.json$/);
+      const original = path.join(data, name);
+      assert.equal(await readFile(original, "utf8"), broken);
+      assert.equal(
+        parseConfig(await readFile(file, "utf8")).providers[0].name,
+        "Backup",
+      );
+      assert.equal(
+        (await readdir(data)).filter((f) => f.startsWith("config-invalid"))
+          .length,
+        1,
+      );
+      const notice = main.locator(".config-recovery");
+      await notice.waitFor({ state: "attached" });
+      if (login) {
+        assert.equal(await native.evaluate((w) => w.isVisible()), false);
+        await call("settingsOpen", { tab: "general" });
+      }
+      await notice.waitFor();
+      assert.ok(await native.evaluate((w) => w.isVisible()));
+      assert.match(
+        await notice.innerText(),
+        login ? /Settings restored from backup/ : /已从备份恢复配置/,
+      );
+      await app.evaluate(({ shell }) => {
+        const reveal = (file) => {
+          globalThis.revealed = file;
+        };
+        shell.showItemInFolder = reveal;
+        if (shell.showItemInFolder !== reveal)
+          throw Error("Cannot isolate file manager");
+      });
+      const reveal = notice.getByRole("button", {
+        name: login ? "Show original file" : "定位原文件",
+      });
+      await reveal.click();
+      assert.equal(await app.evaluate(() => globalThis.revealed), original);
+      await rename(original, path.join(data, "moved.json"));
+      await reveal.click();
+      await notice.getByRole("status").waitFor();
+      await notice
+        .getByRole("button", {
+          name: login ? "Dismiss notification" : "关闭通知",
+        })
+        .click();
+      await notice.waitFor({ state: "hidden" });
+      await call("settingsOpen", { tab: "config" });
+      await main
+        .getByRole("heading", {
+          name: login ? "Local storage and recovery" : "本机存储与恢复",
+        })
+        .waitFor();
+      assert.equal(await notice.count(), 0);
+      console.log(
+        locale,
+        "Recovery identifies the preserved file and respects startup visibility and dismissal.",
+      );
+    },
+  );
+}

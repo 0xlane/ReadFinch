@@ -48,6 +48,26 @@ test("portable round-trip preserves references and stable IDs without duplicatio
   assert.deepEqual(mergeConfig(local, imported), local);
   assert.equal(digest(local), digest(imported));
 });
+test("automatic selection stays off after losing the exclusions in both settings files", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "readfinch-recovery-"));
+  const store = new ConfigStore(dir);
+  await store.init();
+  assert.equal(store.config.selection.automatic, true);
+  assert.equal(store.recovery, undefined);
+  await writeFile(store.file, "{broken");
+  await writeFile(store.file + ".bak", "{also-broken");
+  const recovered = new ConfigStore(dir);
+  await recovered.init();
+  assert.equal(recovered.recovery?.source, "defaults");
+  assert.equal(recovered.config.selection.automatic, false);
+  const original = path.join(dir, recovered.recovery!.originalFile);
+  assert.equal(await readFile(original, "utf8"), "{broken");
+  assert.equal(await readFile(store.file + ".bak", "utf8"), "{also-broken");
+  const restarted = new ConfigStore(dir);
+  await restarted.init();
+  assert.equal(restarted.config.selection.automatic, false);
+  assert.equal(restarted.recovery, undefined);
+});
 test("schema rejects secrets, invalid references, duplicate IDs, invalid versions and retired provider fields", () => {
   for (const mutate of [
     (c: any) => (c.apiKey = "secret"),
@@ -123,7 +143,8 @@ test("store persists actions, protects last valid state and detects concurrent w
   const recovery = new ConfigStore(dir);
   await recovery.init();
   assert.equal(recovery.config.actions[0].name, "A changed action");
-  assert.ok(recovery.recovery);
+  assert.equal(recovery.recovery?.source, "backup");
+  assert.equal(recovery.config.selection.automatic, true);
   assert.ok((await readdir(dir)).some((f) => f.startsWith("config-invalid")));
 });
 

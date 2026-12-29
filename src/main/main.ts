@@ -2914,6 +2914,12 @@ async function handle(
       return;
     }
     case "openData":
+      if (arg?.recovery && win === main && store.recovery) {
+        const file = path.join(dataDir, store.recovery.originalFile);
+        if (!existsSync(file)) throw Error(t("原配置文件已移动或删除。"));
+        shell.showItemInFolder(file);
+        return;
+      }
       await shell.openPath(dataDir);
       return;
     default:
@@ -3019,6 +3025,7 @@ async function boot() {
     if (
       !atLogin &&
       (firstLaunch ||
+        store.recovery ||
         process.argv.includes("--settings") ||
         !tray ||
         needsPermissions)
