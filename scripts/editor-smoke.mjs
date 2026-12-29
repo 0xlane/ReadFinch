@@ -289,15 +289,41 @@ try {
   await button("展开原文").click();
   const from = panel.getByLabel("源语言", { exact: true });
   const to = panel.getByLabel("目标语言", { exact: true });
-  await from.selectOption("Deutsch");
+  const provider = panel.getByLabel("文字提供商", { exact: true });
+  const highlighted = () =>
+    panel.evaluate(
+      () => document.querySelector("select:open option:focus")?.value,
+    );
+  await to.press("ArrowDown");
+  await panel.keyboard.press("ArrowDown");
+  assert.equal(await highlighted(), "English");
+  await panel.keyboard.press("Escape");
+  assert.equal(await to.inputValue(), "简体中文");
+  await provider.click();
+  await panel.keyboard.press("ArrowDown");
+  assert.equal(await highlighted(), "second-editor");
+  await panel.keyboard.press("Escape");
+  assert.equal(await provider.inputValue(), config.providers[0].id);
+  await provider.press("s");
+  assert.equal(await highlighted(), "second-editor");
+  await panel.keyboard.press("Tab");
+  assert.equal(await provider.inputValue(), config.providers[0].id);
+  await reply(6, "translate");
+  await from.press("d");
+  assert.equal(await highlighted(), "Deutsch");
+  assert.equal(await from.inputValue(), "English");
+  await panel.keyboard.press("Enter");
   await reply(7, "translate");
   assert.match(requests.at(-1)[1].content, /Deutsch/);
+  assert.equal(models.at(-1), "editor");
+  console.log(
+    "Browsing languages or providers never sends text until confirmation",
+  );
   await context.fill("Unsubmitted instructions");
   await from.selectOption("English");
   await to.selectOption("日本語");
-  await panel
-    .getByLabel("文字提供商", { exact: true })
-    .selectOption("second-editor");
+  await provider.press("End");
+  await panel.keyboard.press("Enter");
   await waitForConfig(panel, (config) => {
     return (
       config.defaults.sourceLanguage === "English" &&

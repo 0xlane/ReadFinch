@@ -46,6 +46,11 @@ import {
 import type { Interaction, Snapshot, Capture } from "../shared/api";
 import type { Action } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
+import {
+  dismissPanelSelect,
+  panelSelectKey,
+  SelectCaption,
+} from "./panel-select";
 import { CommandChooser, CommandSwitch } from "./CommandChooser";
 import { actionModel, providerCanServe, type ModelRef } from "../shared/models";
 import { ocrProfiles } from "../shared/config";
@@ -246,6 +251,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
     function receive(value: Interaction | null) {
       if (!value || sessionId.current === value.id) return;
+      dismissPanelSelect();
       clipboardOpening = 0;
       stop();
       sessionId.current = value.id;
@@ -297,6 +303,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         shortcutAction.current(actionId),
       ),
       window.readfinch.on("hidden", () => {
+        dismissPanelSelect();
         clipboardOpening = 0;
         setPrevious(null);
         stop();
@@ -355,11 +362,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       }
     };
     addEventListener("keydown", key);
+    addEventListener("blur", dismissPanelSelect);
     const edits = ["input", "compositionstart", "paste", "drop"];
     for (const event of edits) addEventListener(event, keepDraft, true);
     return () => {
       offs.forEach((off) => off());
       removeEventListener("keydown", key);
+      removeEventListener("blur", dismissPanelSelect);
       for (const event of edits) removeEventListener(event, keepDraft, true);
     };
   }, []);
@@ -1076,6 +1085,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         "interaction-shell rf-popover" + (choosing ? " command-launcher" : "")
       }
       data-image-drop={imageInput.dragging}
+      onKeyDownCapture={panelSelectKey}
       onPointerDownCapture={(event) => {
         clickedText.current = readingBlock(event.nativeEvent.composedPath()[0]);
       }}
@@ -1820,6 +1830,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               }
             }}
           >
+            <SelectCaption />
             {availableOcr.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.kind === "offline" ? t(item.name) : item.name}

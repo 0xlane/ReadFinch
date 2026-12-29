@@ -5,6 +5,7 @@ import type { Config } from "../shared/config";
 import { providerCanServe } from "../shared/models";
 import { isTranslationOnly } from "../shared/provider-presets";
 import { ProviderIcon } from "./provider-ui";
+import { SelectCaption } from "./panel-select";
 
 export function ProviderSelect({
   config,
@@ -50,6 +51,7 @@ export function ProviderSelect({
         title={selected ? optionLabel(selected) : emptyLabel}
         onChange={(e) => onChange(e.target.value || null)}
       >
+        <SelectCaption />
         {(emptyLabel || !selected) && (
           <option value="" disabled={!emptyLabel}>
             {emptyLabel ?? t("选择提供商")}

@@ -56,7 +56,7 @@ export function ResultFind({
       event.defaultPrevented ||
       event.altKey ||
       isComposing(event) ||
-      document.querySelector("dialog[open]")
+      document.querySelector("dialog[open], select:open")
     )
       return;
     if (find) {

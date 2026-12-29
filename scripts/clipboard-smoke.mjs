@@ -392,7 +392,20 @@ try {
   assert.equal(requests.length, 1);
   assert.equal(requests[0].model, "alternate");
   assert.match(JSON.stringify(requests[0]), /data:image\/png;base64,/);
-  await method.selectOption("ocr-fixture");
+  await method.click();
+  await panel.keyboard.press("ArrowUp");
+  assert.equal(
+    await panel.evaluate(
+      () => document.querySelector("select:open option:focus")?.value,
+    ),
+    "ocr-fixture",
+  );
+  await panel.keyboard.press("Escape");
+  assert.equal(await method.inputValue(), "alternate");
+  assert.equal(requests.length, 1);
+  await method.press("Enter");
+  await panel.keyboard.press("ArrowUp");
+  await panel.keyboard.press("Enter");
   await panel.getByText("使用「OCR fixture」识别原图").waitFor();
   await again.waitFor();
   assert.deepEqual(

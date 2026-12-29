@@ -1,0 +1,66 @@
+import { createElement, type KeyboardEvent } from "react";
+import { isComposing } from "./keyboard";
+import "./panel-select.css";
+
+// The inert button lets long labels ellipsize independently of the menu.
+// selectedcontent mirrors the current option without a second source of truth.
+export function SelectCaption() {
+  return (
+    <button type="button" aria-hidden="true">
+      {createElement("selectedcontent")}
+    </button>
+  );
+}
+
+export function panelSelectKey(event: KeyboardEvent) {
+  const target = event.target;
+  if (target instanceof HTMLOptionElement) {
+    if (event.key === "Escape") event.stopPropagation();
+    if (
+      (event.key === "Enter" || event.key === " ") &&
+      (event.repeat || isComposing(event.nativeEvent))
+    )
+      event.preventDefault();
+    return;
+  }
+  if (
+    !(target instanceof HTMLSelectElement) ||
+    target.disabled ||
+    event.defaultPrevented ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.altKey ||
+    isComposing(event.nativeEvent)
+  )
+    return;
+
+  // base-select already opens on arrows. Let native typeahead run on the
+  // open list too, so typing a letter cannot submit a new destination.
+  const type = event.key.length === 1 && event.key !== " ";
+  const edge = event.key === "Home" || event.key === "End";
+  if (!type && !edge && event.key !== "PageUp" && event.key !== "PageDown")
+    return;
+  if (!event.nativeEvent.isTrusted || !navigator.userActivation.isActive) {
+    event.preventDefault();
+    return;
+  }
+  target.showPicker();
+  if (edge) {
+    event.preventDefault();
+    const choices =
+      target.querySelectorAll<HTMLOptionElement>("option:enabled");
+    choices[event.key === "Home" ? 0 : choices.length - 1]?.focus();
+  }
+}
+
+export function dismissPanelSelect() {
+  const select = document.querySelector<HTMLSelectElement>(
+    ":is(.rf-popover, .note-detail) select:open",
+  );
+  if (!select) return;
+  // A base-select picker survives window blur, and has no hidePicker API.
+  // Leaving base-select dismisses it without committing the focused option.
+  select.style.appearance = "none";
+  void getComputedStyle(select).appearance;
+  select.style.removeProperty("appearance");
+}

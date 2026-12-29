@@ -1,6 +1,7 @@
 import { iconPosition, type legacyIcons } from "../shared/icons";
 import { t } from "../shared/i18n";
 import targetLanguages from "../shared/target-languages.json";
+import { SelectCaption } from "./panel-select";
 import {
   Languages,
   BookOpen,
@@ -204,6 +205,7 @@ export function LanguageSelect({
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >
+      <SelectCaption />
       {auto && <option value="auto">{t("自动检测")}</option>}
       {!languages.includes(value) && value !== "auto" && value !== "system" && (
         <option>{value}</option>
