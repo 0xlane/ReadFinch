@@ -1321,19 +1321,21 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       <ReferenceIcon name="tabler-copy" />
                     )}
                   </button>
-                  <Speak
-                    language={
-                      activeAction.id === "translate"
-                        ? noteDraft.current?.targetLanguage
-                        : undefined
-                    }
-                    text={copyableResult(
-                      result,
-                      activeAction.format,
-                      snapshotOutput(activeAction),
-                      resultSource,
-                    )}
-                  />
+                  {!hasEdits && (
+                    <Speak
+                      language={
+                        activeAction.id === "translate"
+                          ? noteDraft.current?.targetLanguage
+                          : undefined
+                      }
+                      text={copyableResult(
+                        result,
+                        activeAction.format,
+                        snapshotOutput(activeAction),
+                        resultSource,
+                      )}
+                    />
+                  )}
                   {phase === "done" && noteDraft.current && (
                     <button
                       className={

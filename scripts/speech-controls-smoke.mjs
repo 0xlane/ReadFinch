@@ -1,0 +1,158 @@
+// Run with node --import tsx scripts/speech-controls-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+const dir = path.resolve(".local/speech-controls-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const phrase = "ReadFinch";
+const speech = [];
+const errors = [];
+const server = createServer(async (req, res) => {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  if (req.url === "/v1/audio/speech") {
+    // Keep each request pending until the reader cancels it. No sound is played.
+    const { input, voice } = JSON.parse(raw);
+    const entry = { input, voice, cancelled: false };
+    speech.push(entry);
+    res.on("close", () => {
+      entry.cancelled = !res.writableEnded;
+    });
+    return;
+  }
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  res.end(
+    `data: ${JSON.stringify({ choices: [{ delta: { content: phrase } }] })}\n\ndata: [DONE]\n\n`,
+  );
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+config.defaults.sourceLanguage = "English";
+config.defaults.targetLanguage = "简体中文";
+config.noteSuggestion.enabled = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+Object.assign(config.providers[0], {
+  model: "test-translate",
+  endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  requiresKey: false,
+});
+config.providers.push({
+  ...config.providers[0],
+  id: "speech-fixture",
+  model: "tts-fixture",
+  modelKind: "speech",
+  name: "Reading fixture",
+});
+config.tts.onlineProviderId = "speech-fixture";
+config.tts.languageVoices = { en: "api:alloy", zh: "api:nova" };
+config.tts.volume = -100;
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+let app, panel;
+const until = async (condition, message) => {
+  for (let i = 0; i < 150; i++) {
+    if (condition()) return;
+    await delay(30);
+  }
+  assert.fail(message);
+};
+try {
+  app = await electron.launch({
+    args: [".", "--settings", "--data-dir=" + dir],
+    env,
+  });
+  app.on("window", (page) =>
+    page.on("pageerror", (error) => errors.push(error.message)),
+  );
+  const main = await app.firstWindow();
+  await main.locator(".settings-content").waitFor();
+  await main.evaluate(() =>
+    window.readfinch.call("panelOpen", {
+      source: "empty",
+      actionId: "translate",
+    }),
+  );
+  panel =
+    app.windows().find((win) => win.url().includes("mode=panel")) ??
+    (await app.waitForEvent("window", (win) =>
+      win.url().includes("mode=panel"),
+    ));
+  panel.setDefaultTimeout(5000);
+  const button = (area, name) =>
+    area.getByRole("button", { name, exact: true });
+  const source = panel.locator(".rf-source");
+  const result = panel.locator(".rf-result");
+  const editor = panel.getByLabel("原文", { exact: true });
+  await editor.fill(phrase);
+  await editor.press("Enter");
+  await button(panel, "重新生成").waitFor();
+  await button(panel, "展开原文").click();
+  await button(source, "朗读").click();
+  await until(() => speech.length === 1, "source speech request");
+  assert.equal(speech[0].voice, "alloy");
+  assert.equal(speech[0].input, phrase);
+  assert.equal(
+    await button(source, "停止朗读").getAttribute("aria-busy"),
+    "true",
+  );
+  await panel.screenshot({ path: path.join(dir, "loading.png") });
+  assert.equal(
+    await button(panel, "停止朗读").count(),
+    1,
+    "Only the selected control should be active for identical text",
+  );
+  await button(result, "朗读").click();
+  await until(
+    () => speech.length === 2 && speech[0].cancelled,
+    "switch to the target voice",
+  );
+  assert.equal(speech[1].voice, "nova");
+  assert.equal(speech[1].input, phrase);
+  await button(result, "停止朗读").click();
+  await until(() => speech[1].cancelled, "stop target speech");
+  console.log(
+    "Identical source and result keep independent controls and language-specific voices",
+  );
+  await button(source, "朗读").click();
+  await until(() => speech.length === 3, "reading before editing");
+  await button(source, "编辑原文").click();
+  await editor.fill("");
+  await button(source, "停止朗读").click();
+  await until(
+    () => speech[2].cancelled,
+    "stop reading after clearing the source",
+  );
+  assert.ok(await button(source, "朗读").isDisabled());
+  console.log(
+    "An empty draft still lets the reader stop the previous narration",
+  );
+  await editor.fill(phrase);
+  await button(result, "朗读").click();
+  await until(() => speech.length === 4, "reading before result becomes stale");
+  await editor.fill("A different phrase");
+  await until(
+    () => speech[3].cancelled,
+    "hidden controls cannot orphan a pending request",
+  );
+  assert.deepEqual(errors, []);
+  console.log("Hiding a stale result cancels its unfinished speech request");
+} catch (error) {
+  await panel
+    ?.screenshot({ path: path.join(dir, "failure.png") })
+    .catch(() => {});
+  throw error;
+} finally {
+  await app?.close();
+  server.closeAllConnections();
+  server.close();
+}

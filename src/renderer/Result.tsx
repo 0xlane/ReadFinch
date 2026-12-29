@@ -1,9 +1,10 @@
 import { t } from "../shared/i18n";
-import { speakText, useSpeechStatus } from "./speech";
+import { speakText, stopSpeaking, useSpeechStatus } from "./speech";
+import { useEffect, useId } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { WritingResult } from "./WritingResult";
-import { Volume2 } from "lucide-react";
+import { LoaderCircle, Square, Volume2 } from "lucide-react";
 import type { Action } from "../shared/config";
 import {
   displayFields,
@@ -67,20 +68,41 @@ export function copyableResult(
 }
 export function Speak({ text, language }: { text: string; language?: string }) {
   const speech = useSpeechStatus();
-  const playing =
-    speech.key === text &&
-    (speech.status === "playing" || speech.status === "loading");
+  // The same text can be read in different languages by different controls.
+  // Keep the stop button attached to its reader even while the draft changes.
+  const key = useId();
+  useEffect(() => () => stopSpeaking(key), [key]);
+  const selected = speech.key === key;
+  const loading = selected && speech.status === "loading";
+  const playing = loading || (selected && speech.status === "playing");
+  function read(tag?: string) {
+    stopSpeaking(key);
+    void speakText(text, tag, { key });
+  }
   const label = playing ? t("停止朗读") : t("朗读");
   return (
     <button
       className="icon-button"
       aria-label={label}
-      title={speech.key === text && speech.error ? speech.error : label}
+      title={
+        loading
+          ? t("正在准备音频，点击停止")
+          : selected && speech.error
+            ? speech.error
+            : label
+      }
+      aria-busy={loading}
       aria-pressed={playing}
-      disabled={!text.trim()}
-      onClick={() => void speakText(text, language)}
+      disabled={!playing && !text.trim()}
+      onClick={() => (playing ? stopSpeaking(key) : read(language))}
     >
-      {playing ? <span aria-hidden="true">■</span> : <Volume2 size={17} />}
+      {loading ? (
+        <LoaderCircle size={15} className="spin" />
+      ) : playing ? (
+        <Square size={12} fill="currentColor" />
+      ) : (
+        <Volume2 size={17} />
+      )}
     </button>
   );
 }
