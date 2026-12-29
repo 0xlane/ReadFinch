@@ -44,6 +44,67 @@ export function cardReaders(
   return readers;
 }
 
+// A drag to select a word still dispatches click, and a double-click starts
+// with one ordinary click. Never send either selection to the speech service.
+function selecting(el: HTMLElement) {
+  // The document sees both ends inside a shadow card as the host boundary
+  // and reports isCollapsed even while text is visibly selected.
+  const root = el.getRootNode();
+  return document
+    .getSelection()
+    ?.getComposedRanges({
+      shadowRoots: root instanceof ShadowRoot ? [root] : [],
+    })
+    .some(
+      (range) =>
+        !range.collapsed &&
+        (el.contains(range.startContainer) || el.contains(range.endContainer)),
+    );
+}
+
+export function bindCardSpeech(
+  wrap: HTMLElement,
+  readers: Map<HTMLElement, CardReader>,
+  play: (el: HTMLElement) => void,
+) {
+  if (!readers.size) return;
+  let pending: AbortController | undefined;
+  const cancel = () => pending?.abort();
+  const click = (event: MouseEvent) => {
+    const el =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>("[data-speak]")
+        : null;
+    if (!el || event.defaultPrevented) return;
+    const reader = readers.get(el);
+    if (!reader?.words) return;
+    cancel();
+    if (!event.detail || el instanceof HTMLButtonElement || reader.icon) {
+      play(el);
+      return;
+    }
+    if (event.detail > 1 || selecting(el)) return;
+    // Only defer pointer activation of selectable text. A second press,
+    // navigation or switching windows must not start a delayed reading.
+    pending = new AbortController();
+    const { signal } = pending;
+    window.addEventListener("pointerdown", cancel, { capture: true, signal });
+    window.addEventListener("keydown", cancel, { capture: true, signal });
+    window.addEventListener("blur", cancel, { signal });
+    document.addEventListener("visibilitychange", cancel, { signal });
+    const timer = window.setTimeout(() => {
+      cancel();
+      if (el.isConnected && !document.hidden && !selecting(el)) play(el);
+    }, 300);
+    signal.addEventListener("abort", () => clearTimeout(timer));
+  };
+  wrap.addEventListener("click", click);
+  return () => {
+    cancel();
+    wrap.removeEventListener("click", click);
+  };
+}
+
 export function reflectCardSpeech(
   readers: Map<HTMLElement, CardReader>,
   speech: ReturnType<typeof useSpeechStatus>,

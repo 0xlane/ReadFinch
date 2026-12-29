@@ -8,7 +8,12 @@ import {
 } from "../shared/action-output";
 import { WritingResult } from "./WritingResult";
 import { speakText, stopSpeaking, useSpeechStatus } from "./speech";
-import { cardReaders, reflectCardSpeech, type CardReader } from "./card-speech";
+import {
+  bindCardSpeech,
+  cardReaders,
+  reflectCardSpeech,
+  type CardReader,
+} from "./card-speech";
 import { SentenceResult } from "./SentenceResult";
 import { annotationSegments, locateAnnotations } from "../shared/annotations";
 import cardStyles from "./action-card.css?inline";
@@ -164,14 +169,8 @@ export function SchemaResult({
         void speakText(reader.words, reader.language, { key: reader.key });
       }
     };
-    const click = (e: Event) => {
-      const target =
-        e.target instanceof Element
-          ? e.target.closest<HTMLElement>("[data-speak]")
-          : null;
-      if (target && state === "done") voice(target);
-    };
-    root.addEventListener("click", click);
+    const unbind =
+      state === "done" ? bindCardSpeech(wrap, controls, voice) : undefined;
     if (state === "streaming") played.current = false;
     if (autoplay && !played.current && state === "done") {
       const first = wrap.querySelector<HTMLElement>("[data-speak-autoplay]");
@@ -180,7 +179,7 @@ export function SchemaResult({
         voice(first);
       }
     }
-    return () => root.removeEventListener("click", click);
+    return unbind;
   }, [
     fields,
     layout,

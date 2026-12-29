@@ -378,7 +378,26 @@ try {
   assert.equal(await english.getAttribute("title"), "Listen in English");
   assert.equal(await chinese.getAttribute("aria-pressed"), "true");
   assert.equal(await button(card, "朗读").isDisabled(), true);
-  await card.getByText("bloom", { exact: true }).click();
+  const highlight = card.getByText("bloom", { exact: true });
+  await highlight.scrollIntoViewIfNeeded();
+  const box = await highlight.boundingBox();
+  const y = box.y + box.height / 2;
+  await main.mouse.move(box.x + 1, y);
+  await main.mouse.down();
+  await main.mouse.move(box.x + box.width - 1, y, { steps: 8 });
+  await main.mouse.up();
+  const selection = () =>
+    main.evaluate(() => document.getSelection()?.toString().trim());
+  assert.match(await selection(), /loo/);
+  await delay(420);
+  assert.equal(speech.length, 11, "dragging text must not start reading");
+  await highlight.dblclick();
+  assert.equal(await selection(), "bloom");
+  await delay(420);
+  assert.equal(speech.length, 11, "selecting a word must not start reading");
+  assert.equal(await chinese.getAttribute("aria-pressed"), "true");
+  await main.evaluate(() => document.getSelection()?.removeAllRanges());
+  await highlight.click();
   await until(
     () => speech.length === 12 && speech[10].cancelled,
     "read a marked phrase from its highlight",
