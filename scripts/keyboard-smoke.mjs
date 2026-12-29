@@ -1,0 +1,114 @@
+// Run with node --import tsx scripts/keyboard-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+const dir = path.resolve(".local/keyboard-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+config.providers.push({
+  ...config.providers[0],
+  id: "voice-fixture",
+  model: "tts-fixture",
+  modelKind: "speech",
+  name: "语音测试服务",
+});
+config.tts.onlineProviderId = "voice-fixture";
+config.tts.customVoices = ["茉莉", "春风"];
+config.tts.defaultVoice = "api:茉莉";
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await electron.launch({
+  args: [".", "--data-dir=" + dir, "--settings"],
+  env,
+});
+const main = await app.firstWindow();
+main.setDefaultTimeout(5000);
+const errors = [];
+main.on("pageerror", (error) => errors.push(error.message));
+const button = (name) => main.getByRole("button", { name, exact: true });
+const combo = (name) => main.getByRole("combobox", { name, exact: true });
+const ime = (field, key, legacy = false) =>
+  field.dispatchEvent("keydown", {
+    key,
+    isComposing: !legacy,
+    keyCode: legacy ? 229 : 0,
+  });
+async function checkPicker(field, query) {
+  await field.click();
+  await field.fill(query);
+  await main.locator("[role=option][data-active=true]").first().waitFor();
+  const before = await field.getAttribute("aria-activedescendant");
+  for (const key of ["ArrowDown", "Enter", "Escape"]) {
+    await ime(field, key, key === "Enter");
+    assert.equal(await field.getAttribute("aria-expanded"), "true", key);
+    assert.equal(
+      await field.getAttribute("aria-activedescendant"),
+      before,
+      key,
+    );
+    assert.equal(await field.inputValue(), query);
+  }
+  await field.press("Escape");
+  assert.equal(await field.getAttribute("aria-expanded"), "false");
+}
+
+try {
+  await button("API 提供商").click();
+  const model = combo("模型");
+  await checkPicker(model, "gpt");
+  assert.equal(await model.inputValue(), config.providers[0].model);
+  await button("文本转语音").click();
+  const voice = combo("兜底音色");
+  await checkPicker(voice, "春");
+  assert.equal(await voice.inputValue(), "茉莉");
+  await button("自定义 AI 指令").click();
+  await button("添加 AI 指令").click();
+  await button("空白").click();
+  await button("选择指令图标").click();
+  const icon = main.getByLabel("搜索图标", { exact: true });
+  await icon.fill("书");
+  await ime(icon, "Escape");
+  assert.ok(await icon.isVisible());
+  await icon.press("Escape");
+  assert.equal(await icon.isVisible(), false);
+  console.log("Model, voice and icon pickers leave candidate keys to the IME");
+
+  await main.evaluate(() =>
+    window.readfinch.call("panelOpen", { source: "empty" }),
+  );
+  const panel =
+    app.windows().find((w) => w.url().includes("mode=panel")) ??
+    (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
+  panel.setDefaultTimeout(5000);
+  panel.on("pageerror", (error) => errors.push(error.message));
+  const source = panel.getByLabel("原文", { exact: true });
+  await source.fill("还在输入");
+  const win = await app.browserWindow(panel);
+  for (const legacy of [false, true]) {
+    await ime(source, "Escape", legacy);
+    // A round trip after keydown lets any dismiss IPC run first.
+    await panel.evaluate(() => window.readfinch.call("interactionGet"));
+    assert.ok(await win.evaluate((window) => window.isVisible()));
+    assert.equal(await source.inputValue(), "还在输入");
+  }
+  await source.press("Escape");
+  await panel.evaluate(() => window.readfinch.call("interactionGet"));
+  assert.equal(await win.evaluate((window) => window.isVisible()), false);
+  console.log("Only an unhandled Escape dismisses the input panel");
+  assert.deepEqual(errors, []);
+} catch (error) {
+  await main.screenshot({ path: path.join(dir, "failure.png") });
+  throw error;
+} finally {
+  await app.close();
+}

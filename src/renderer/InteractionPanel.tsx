@@ -2,6 +2,7 @@ import { isTranslationOnly } from "../shared/provider-presets";
 import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
 import { stopSpeaking, useSpeechStatus } from "./speech";
+import { isComposing } from "./keyboard";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -226,7 +227,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     ];
     void window.readfinch.call("interactionGet").then(receive);
     const key = (event: KeyboardEvent) => {
-      if (event.key === "Escape")
+      if (
+        event.key === "Escape" &&
+        !event.defaultPrevented &&
+        !isComposing(event)
+      )
         void window.readfinch.call("window", { command: "dismiss" });
     };
     addEventListener("keydown", key);
@@ -813,8 +818,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       event.altKey ||
                       event.ctrlKey ||
                       event.metaKey ||
-                      event.nativeEvent.isComposing ||
-                      event.keyCode === 229
+                      isComposing(event.nativeEvent)
                     )
                       return;
                     event.preventDefault();

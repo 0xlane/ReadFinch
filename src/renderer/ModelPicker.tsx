@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import { isComposing } from "./keyboard";
 import { useEffect, useId, useRef, useState, Fragment } from "react";
 import { Check, ChevronDown, RefreshCw } from "lucide-react";
 import type { Config, TextProfile } from "../shared/config";
@@ -255,6 +256,7 @@ export function ModelPicker({
               );
           }}
           onKeyDown={(e) => {
+            if (isComposing(e.nativeEvent)) return;
             if (e.key === "Escape") {
               e.preventDefault();
               close();

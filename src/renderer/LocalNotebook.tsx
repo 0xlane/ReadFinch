@@ -14,6 +14,7 @@ import { t } from "../shared/i18n";
 import { NOTE_PAGE_SIZE, type LocalNote, type NotePage } from "../shared/notes";
 import type { LocalNotebase } from "../shared/notebases";
 import { currentShortcutPlatform, formatShortcut } from "../shared/shortcuts";
+import { isComposing } from "./keyboard";
 import { Result, copyableResult } from "./Result";
 
 const mac = currentShortcutPlatform() === "darwin";
@@ -60,7 +61,7 @@ export function LocalNotebook({
     function find(event: KeyboardEvent) {
       if (
         event.defaultPrevented ||
-        event.isComposing ||
+        isComposing(event) ||
         event.altKey ||
         event.shiftKey ||
         !(mac
@@ -225,8 +226,7 @@ export function LocalNotebook({
             value={search}
             onBlur={() => setOpenMatch(false)}
             onKeyDown={(event) => {
-              if (event.nativeEvent.isComposing || event.keyCode === 229)
-                return;
+              if (isComposing(event.nativeEvent)) return;
               if (event.key === "Enter" && search.trim()) {
                 event.preventDefault();
                 setOpenMatch(true);

@@ -1,5 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
+import { isComposing } from "./keyboard";
 import {
   catalogIcons,
   defaultIconId,
@@ -117,7 +118,7 @@ export function CommandIconPicker({
       className="field command-icon-field"
       ref={root}
       onKeyDown={(e) => {
-        if (e.key === "Escape") {
+        if (e.key === "Escape" && !isComposing(e.nativeEvent)) {
           e.preventDefault();
           setOpen(false);
           setDraft(current);

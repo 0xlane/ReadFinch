@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown, Play, Square, RotateCcw, Plus, X } from "lucide-react";
 import type { Config } from "../shared/config";
 import { t } from "../shared/i18n";
+import { isComposing } from "./keyboard";
 import {
   OnlineVoiceIdSchema,
   onlineVoices,
@@ -101,6 +102,7 @@ function VoicePicker({
             setIndex(0);
           }}
           onKeyDown={(e) => {
+            if (isComposing(e.nativeEvent)) return;
             if (e.key === "Escape") {
               e.preventDefault();
               setOpen(false);
@@ -205,7 +207,8 @@ function Dial({
           onChange={(e) => setNumber(e.target.value)}
           onBlur={commit}
           onKeyDown={(e) => {
-            if (e.key === "Enter") e.currentTarget.blur();
+            if (e.key === "Enter" && !isComposing(e.nativeEvent))
+              e.currentTarget.blur();
           }}
         />
       </div>
