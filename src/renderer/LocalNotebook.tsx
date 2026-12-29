@@ -199,6 +199,8 @@ export function LocalNotebook({
       clearTimeout(timer);
     };
   }, [book, offset, search, revision, focusId, books]);
+  // Saved notes are immutable. The list clears a deleted selection, but
+  // unrelated saves must not remount the result and discard text selections.
   useEffect(() => {
     let current = true;
     setNote(null);
@@ -214,7 +216,7 @@ export function LocalNotebook({
     return () => {
       current = false;
     };
-  }, [selected, revision]);
+  }, [selected]);
   const destinations = [
     ...books,
     ...(data?.destinations ?? []).filter(

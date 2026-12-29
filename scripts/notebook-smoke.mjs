@@ -187,6 +187,23 @@ try {
   assert.ok(await search.evaluate((input) => input === document.activeElement));
   assert.equal(await search.inputValue(), "été");
   console.log("Only an explicit confirmation deletes the named note");
+
+  await open(ids[1]);
+  const selectedSource = main.locator(".note-detail .note-source");
+  await selectedSource.filter({ hasText: /^Passage 1$/ }).waitFor();
+  await selectedSource.evaluate((el) => getSelection().selectAllChildren(el));
+  await main.evaluate(
+    (id) => window.readfinch.call("noteDelete", { id }),
+    ids[2],
+  );
+  await main
+    .getByText("共 " + (count - 4) + " 条笔记", { exact: true })
+    .waitFor();
+  assert.equal(
+    await main.evaluate(() => getSelection().toString()),
+    "Passage 1",
+  );
+  console.log("An unrelated notebook update keeps the reader’s selected text");
   assert.deepEqual(errors, []);
 } catch (error) {
   await main.screenshot({ path: path.join(dir, "failure.png") });
