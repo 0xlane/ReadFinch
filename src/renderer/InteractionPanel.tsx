@@ -717,6 +717,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           ? t("请为「{0}」填写 API Key。", provider.name)
           : t("请为「{0}」选择文字模型。", provider.name)
       : "";
+  function regenerate() {
+    // A failed refresh can leave an older complete answer in the cache.
+    if (ocrInput) void recognize(true);
+    else if (activeAction) void run(activeAction, undefined, undefined, true);
+  }
   const resultNotice = working && phase !== "setup";
   const jobNotice = (
     <>
@@ -753,14 +758,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             </button>
           ) : (
             phase === "error" && (
-              <button
-                className="text-button"
-                onClick={() =>
-                  kind === "ocr"
-                    ? void recognize()
-                    : activeAction && void run(activeAction)
-                }
-              >
+              <button className="text-button" onClick={regenerate}>
                 <RotateCcw size={14} />
                 {t("重试")}
               </button>
@@ -1595,12 +1593,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               aria-label={ocrInput ? t("重新识别") : t("重新生成")}
               title={ocrInput ? t("重新识别") : t("重新生成")}
               disabled={!ocrInput && (!text || !activeAction)}
-              onClick={() =>
-                ocrInput
-                  ? void recognize(true)
-                  : activeAction &&
-                    void run(activeAction, undefined, undefined, true)
-              }
+              onClick={regenerate}
             >
               <ReferenceIcon name="tabler-refresh" />
             </button>

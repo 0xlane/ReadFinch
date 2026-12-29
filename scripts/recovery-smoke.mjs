@@ -33,7 +33,7 @@ config.defaults.sourceLanguage = "English";
 config.defaults.targetLanguage = "简体中文";
 if ("secondaryLanguage" in config.defaults)
   config.defaults.secondaryLanguage = "English";
-config.cache.enabled = false;
+config.cache.enabled = true;
 config.noteSuggestion.enabled = false;
 for (const key in config.shortcuts) config.shortcuts[key] = "";
 for (const action of config.actions) {
@@ -128,6 +128,27 @@ try {
   assert.equal(requests.length, 3);
   console.log(
     "Interrupted or stopped output stays visibly marked and only unchanged input offers a retry",
+  );
+  next = "interrupt";
+  await button("重新生成").click();
+  await failure.waitFor();
+  next = "success";
+  await button("重试").click();
+  await failure.waitFor({ state: "hidden" });
+  await button("重新生成").waitFor();
+  assert.equal(
+    requests.length,
+    5,
+    "Retry must reach the service even with a cached answer",
+  );
+  assert.equal(await result.textContent(), "Complete 5");
+  await open("empty", "translate");
+  await source.fill("Long article");
+  await source.press("Enter");
+  await panel.getByText("Complete 5", { exact: true }).waitFor();
+  assert.equal(requests.length, 5, "New lookups may reuse the latest success");
+  console.log(
+    "Retrying a failed regeneration bypasses the last cached translation",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

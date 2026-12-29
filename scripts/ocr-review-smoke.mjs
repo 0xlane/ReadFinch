@@ -30,7 +30,7 @@ await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const config = defaultConfig();
 config.appearance.language = "zh-CN";
 config.selection.automatic = false;
-config.cache.enabled = false;
+config.cache.enabled = true;
 for (const key in config.shortcuts) config.shortcuts[key] = "";
 for (const action of config.actions) action.shortcut = "";
 config.noteSuggestion.enabled = false;
@@ -133,6 +133,7 @@ try {
   assert.equal(await source.inputValue(), "New complete text");
   assert.ok(await button("翻译").isEnabled());
   mode = "stream";
+  await main.evaluate(() => window.readfinch.call("clearCache"));
   await acquire();
   await button("识别文字").waitFor();
   assert.equal(await source.inputValue(), "");
@@ -174,6 +175,34 @@ try {
   console.log(
     "Line joining skips lists and code, supports native undo/redo and one-click restore",
   );
+  mode = "success";
+  await button("重新识别").click();
+  await panel.waitForFunction(
+    () =>
+      document.querySelector(".source-editor")?.value === "New complete text",
+  );
+  mode = "fail";
+  await button("重新识别").click();
+  await button("重试").waitFor();
+  await source.fill("Manual correction after failure");
+  mode = "success";
+  await button("重试").click();
+  await button("重试").waitFor({ state: "detached" });
+  await button("重新识别").waitFor();
+  assert.equal(
+    requests.length,
+    7,
+    "Retry must contact the provider even if the old recognition is cached",
+  );
+  assert.equal(await source.inputValue(), "New complete text");
+  await acquire();
+  await button("识别文字").click();
+  await panel.waitForFunction(
+    () =>
+      document.querySelector(".source-editor")?.value === "New complete text",
+  );
+  assert.equal(requests.length, 7, "A new lookup can reuse the refreshed OCR");
+  console.log("OCR retry bypasses an earlier cached recognition");
   assert.deepEqual(errors, []);
   console.log(
     "Empty local recognition keeps the prior text. A fresh image streams independently",
