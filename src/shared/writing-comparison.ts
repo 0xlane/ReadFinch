@@ -46,9 +46,41 @@ function compareWords(source: string, revision: string) {
   );
 }
 
+type WritingPart = ChangeObject<string> & { formatting?: boolean };
+
+function printed(value: string) {
+  return value
+    .normalize("NFC")
+    .replace(/[\u00ad\u200b\u2060\ufeff]/gu, "")
+    .replace(/\u00a0/g, " ")
+    .replace(/\r\n/g, "\n");
+}
+
+// Keep both exact versions for copying. When the model merely normalizes
+// text from a PDF, avoid striking out a word and inserting its visual twin.
+function describe(parts: WritingPart[], byLine: boolean) {
+  let onlyFormatting = true;
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i];
+    if (!part.added && !part.removed) continue;
+    const next = parts[i + 1];
+    if (
+      part.removed &&
+      next?.added &&
+      printed(part.value) === printed(next.value)
+    ) {
+      part.formatting = next.formatting = true;
+      i++;
+    } else if (printed(part.value) === "") {
+      part.formatting = true;
+    } else onlyFormatting = false;
+  }
+  return { parts, byLine, onlyFormatting };
+}
+
 export function writingComparison(source: string, revision: string) {
   const parts = compareWords(source, revision);
-  if (parts) return { parts, byLine: false };
+  if (parts) return describe(parts, false);
   // A large rewrite can exceed the word budget. Only show a coarser
   // comparison when the two versions share some meaningful context.
   if (!source.includes("\n") && !revision.includes("\n")) return;
@@ -57,5 +89,5 @@ export function writingComparison(source: string, revision: string) {
     maxEditLength: 500,
   });
   if (lines?.some((part) => !part.added && !part.removed && part.value.trim()))
-    return { parts: lines, byLine: true };
+    return describe(lines, true);
 }

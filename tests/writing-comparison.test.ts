@@ -47,3 +47,48 @@ test("a change requiring new segmentation preserves spacing and both complete ve
     );
   }
 });
+
+test("typographic equivalents stay distinct from punctuation, spaces and spelling edits", () => {
+  for (const [original, revision] of [
+    ["cafe\u0301", "café"],
+    ["co\u00adpy", "copy"],
+    ["one\u00a0two", "one two"],
+    ["one\r\ntwo", "one\ntwo"],
+  ]) {
+    const result = writingComparison(original, revision);
+    assert.equal(result?.onlyFormatting, true);
+    assert.equal(
+      result.parts
+        .filter((p) => !p.removed)
+        .map((p) => p.value)
+        .join(""),
+      revision,
+    );
+    assert.equal(
+      result.parts
+        .filter((p) => !p.added)
+        .map((p) => p.value)
+        .join(""),
+      original,
+    );
+  }
+  for (const [original, revision] of [
+    ["café", "cafe"],
+    ["one  two", "one two"],
+    ["one two", "one\ntwo"],
+    ["It's", "It’s"],
+    ["3–5", "3–6"],
+    ["👨‍👩", "👨👩"],
+  ])
+    assert.equal(writingComparison(original, revision)?.onlyFormatting, false);
+  const mixed = writingComparison(
+    "The co\u00adpy reads well.",
+    "The copy reads better.",
+  );
+  assert.ok(mixed);
+  assert.equal(mixed.onlyFormatting, false);
+  assert.deepEqual(
+    mixed.parts.filter((p) => p.added && !p.formatting).map((p) => p.value),
+    ["better"],
+  );
+});

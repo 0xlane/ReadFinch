@@ -144,6 +144,36 @@ try {
   console.log(
     "A writing correction never splits the visible parts of a joined emoji.",
   );
+  const printed = "A copy of the café menu.";
+  const typeset = "A co\u00adpy of the cafe\u0301 menu.";
+  await page.evaluate(
+    (args) => window.showResult(...args),
+    [typeset, printed, true],
+  );
+  assert.equal(
+    await page.locator(".writing-show").innerText(),
+    "仅调整了字符格式",
+  );
+  assert.equal(await page.locator(".diff, .revision").count(), 0);
+  await page.locator(".writing-revision button").click();
+  assert.equal(await page.evaluate(() => window.copiedText), printed);
+  const correction = printed.replace("menu", "receipt");
+  await page.evaluate(
+    (args) => window.showResult(...args),
+    [typeset, correction, true],
+  );
+  assert.deepEqual(await page.locator(".revision mark").allTextContents(), [
+    "receipt",
+  ]);
+  assert.equal(await page.locator(".revision").textContent(), correction);
+  await comparison.click();
+  await page.locator(".diff ins").waitFor();
+  assert.equal(await page.locator(".diff del").textContent(), "menu");
+  assert.equal(await page.locator(".diff ins").textContent(), "receipt");
+  await comparison.click();
+  console.log(
+    "Character formatting stays out of word corrections and preserves the exact copy.",
+  );
   const oldParagraph = "The first draft uses this expression. ".repeat(180);
   const newParagraph = "A clearer version describes the idea directly. ".repeat(
     180,

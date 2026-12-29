@@ -29,6 +29,7 @@ export function WritingResult({
     if (pending || !revision || source === revision) return;
     return writingComparison(source, revision);
   }, [source, revision, pending]);
+  const sameContent = unchanged || !!comparison?.onlyFormatting;
   const revisedParts = comparison?.byLine ? undefined : comparison?.parts;
   const summary = string(data.explanation || data.summary);
   const ranges = useMemo(
@@ -38,7 +39,8 @@ export function WritingResult({
       ),
     [source, data.annotations],
   );
-  const canPractice = !unchanged || ranges.some((mark) => mark.tier !== "good");
+  const canPractice =
+    !sameContent || ranges.some((mark) => mark.tier !== "good");
   const hideFixes = canPractice && studyMode;
   const waiting = (
     <div className="writing-pending" role="status" aria-label={t("正在生成")} />
@@ -85,9 +87,9 @@ export function WritingResult({
           {revision ? (
             <section className="writing-revision">
               <header>
-                {unchanged ? (
+                {sameContent ? (
                   <span className="writing-show">
-                    {t("改后版本与原文相同")}
+                    {t(unchanged ? "改后版本与原文相同" : "仅调整了字符格式")}
                   </span>
                 ) : (
                   <button
@@ -106,10 +108,10 @@ export function WritingResult({
                   {copied ? <Check size={14} /> : <Copy size={14} />}
                 </button>
               </header>
-              {showImproved && !unchanged && (
+              {showImproved && !sameContent && (
                 <p className="revision">
                   {revisedParts?.map((part, index) =>
-                    part.removed ? null : part.added ? (
+                    part.removed ? null : part.added && !part.formatting ? (
                       <mark key={index}>{part.value}</mark>
                     ) : (
                       <span key={index}>{part.value}</span>
@@ -149,7 +151,7 @@ export function WritingResult({
               </ol>
             </details>
           )}
-          {comparison ? (
+          {comparison && !sameContent ? (
             <details
               open={showDiff}
               onToggle={(e) => setShowDiff(e.currentTarget.open)}
@@ -160,7 +162,13 @@ export function WritingResult({
               <div className="diff" data-lines={comparison.byLine}>
                 {showDiff &&
                   comparison.parts.map((part, index) =>
-                    part.added ? (
+                    part.formatting ? (
+                      part.removed ? null : (
+                        <span key={index} title={t("仅调整了字符格式")}>
+                          {part.value}
+                        </span>
+                      )
+                    ) : part.added ? (
                       <ins key={index}>{part.value}</ins>
                     ) : part.removed ? (
                       <del key={index}>{part.value}</del>
@@ -170,7 +178,7 @@ export function WritingResult({
                   )}
               </div>
             </details>
-          ) : !pending && revision && !unchanged ? (
+          ) : !pending && revision && !sameContent ? (
             <small className="writing-summary">
               {t("改动较多，无法逐词对比。")}
             </small>
