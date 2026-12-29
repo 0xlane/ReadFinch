@@ -347,14 +347,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         if (event.id !== currentJob.current) return;
         if (event.kind === "text" && event.thinking)
           setThinking(event.thinking);
-        const replacement = replacementOcr.current;
-        if (event.kind === "ocr" && replacement) {
-          if (event.text !== undefined) replacement.text = event.text;
-          if (event.confidence !== undefined)
-            replacement.confidence = event.confidence;
-        } else if (event.kind === "ocr") {
-          if (event.text !== undefined) setText(event.text);
-          if (event.confidence !== undefined) setConfidence(event.confidence);
+        if (event.kind === "ocr") {
+          // Match textarea.value before comparing, counting or joining lines.
+          const recognized = event.text?.replace(/\r\n?/g, "\n");
+          const replacement = replacementOcr.current;
+          if (replacement) {
+            if (recognized !== undefined) replacement.text = recognized;
+            if (event.confidence !== undefined)
+              replacement.confidence = event.confidence;
+          } else {
+            if (recognized !== undefined) setText(recognized);
+            if (event.confidence !== undefined) setConfidence(event.confidence);
+          }
         } else if (event.text !== undefined) setResult(event.text);
         if (event.progress !== undefined) setProgress(event.progress);
         if (

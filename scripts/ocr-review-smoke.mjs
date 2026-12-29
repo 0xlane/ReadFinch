@@ -12,6 +12,7 @@ await mkdir(dir, { recursive: true });
 console.log(dir);
 let mode = "stream";
 const longReading = "OCR line.\n".repeat(10000) + "🐦 END";
+const wrappedReading = "等待\r\n春天。\r\n\r\nSmall things\rmatter.";
 const requests = [];
 const server = createServer(async (req, res) => {
   let body = "";
@@ -22,12 +23,12 @@ const server = createServer(async (req, res) => {
     return;
   }
   res.writeHead(200, { "content-type": "text/event-stream" });
-  const content =
-    mode === "large"
-      ? longReading
-      : mode === "stream"
-        ? "Partial result"
-        : "New complete text";
+  const content = {
+    large: longReading,
+    wrapped: wrappedReading,
+    stream: "Partial result",
+    success: "New complete text",
+  }[mode];
   res.write(
     `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
   );
@@ -219,6 +220,26 @@ try {
   );
   assert.equal(requests.length, 7, "A new lookup can reuse the refreshed OCR");
   console.log("OCR retry bypasses an earlier cached recognition");
+  mode = "wrapped";
+  for (const cached of [false, true]) {
+    if (cached) await acquire();
+    await button(cached ? "识别文字" : "重新识别").click();
+    await button("合并断行").waitFor();
+    const normalized = "等待\n春天。\n\nSmall things\nmatter.";
+    assert.equal(await source.inputValue(), normalized);
+    await button("合并断行").click();
+    assert.equal(
+      await source.inputValue(),
+      "等待春天。\n\nSmall things matter.",
+    );
+    if (cached) await source.press(modifier + "+z");
+    else await button("撤销合并").click();
+    assert.equal(await source.inputValue(), normalized);
+  }
+  assert.equal(requests.length, 8);
+  console.log(
+    "Mixed line endings join and undo on refresh and cached recognition.",
+  );
   mode = "large";
   await button("重新识别").click();
   await panel.waitForFunction(() =>
