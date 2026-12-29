@@ -2,12 +2,12 @@ import { isTranslationOnly } from "../shared/provider-presets";
 import { missingProviderKey } from "../shared/headers";
 import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
-import { stopSpeaking, useSpeechStatus } from "./speech";
+import { clearSpeechError, stopSpeaking, useSpeechStatus } from "./speech";
 import { isComposing } from "./keyboard";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
 import { OcrLineJoin } from "./OcrLineJoin";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import {
   Pin,
@@ -49,6 +49,28 @@ import { snapshotOutput, streamingValues } from "../shared/action-output";
 import { connectedBook } from "../shared/notebases";
 import { Thinking } from "./Thinking";
 import type { ThinkingSnapshot } from "../shared/completion";
+
+function PanelNotice({
+  children,
+  onDismiss,
+}: {
+  children: ReactNode;
+  onDismiss: () => void;
+}) {
+  return (
+    <div className="alert error" role="alert">
+      <div>{children}</div>
+      <button
+        className="icon-button"
+        aria-label={t("关闭通知")}
+        title={t("关闭通知")}
+        onClick={onDismiss}
+      >
+        <X size={15} />
+      </button>
+    </div>
+  );
+}
 
 export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [session, setSession] = useState<Interaction | null>(null);
@@ -128,6 +150,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const shortcutAction = useRef<(id: string) => void>(() => {});
   const sessionId = useRef("");
   const content = useRef<HTMLDivElement>(null);
+  const notices = useRef<HTMLDivElement>(null);
   const defaults = useRef(snapshot.config.defaults);
   defaults.current = snapshot.config.defaults;
   const running = phase === "running";
@@ -371,7 +394,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       frame = requestAnimationFrame(() => {
         const height = Math.max(
           180,
-          Math.ceil(content.current!.getBoundingClientRect().height + 92),
+          Math.ceil(
+            content.current!.getBoundingClientRect().height +
+              (notices.current?.offsetHeight ?? 0) +
+              92,
+          ),
         );
         void window.readfinch.call("panelResize", {
           height: Math.min(3000, height),
@@ -379,6 +406,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       });
     });
     observer.observe(content.current);
+    if (notices.current) observer.observe(notices.current);
     return () => {
       observer.disconnect();
       cancelAnimationFrame(frame);
@@ -1429,22 +1457,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 </section>
               )}
               {noteError && <span role="alert">{noteError}</span>}
-              {narration.error && (
-                <p className="alert error" role="alert">
-                  {narration.error}{" "}
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      void window.readfinch.call("settingsOpen", {
-                        tab: "tts",
-                        speechLanguage: narration.language,
-                      })
-                    }
-                  >
-                    {t("文本转语音")}
-                  </button>
-                </p>
-              )}
             </section>
           )}
           {phase === "done" &&
@@ -1454,13 +1466,31 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             suggestions && (
               <NoteSuggestionCard key={suggestions.id} data={suggestions} />
             )}
-          {copyError && (
-            <p className="panel-error" role="alert">
-              {t("复制失败，请重试")}
-            </p>
-          )}
           {!ocrInput && jobNotice}
         </div>
+      </div>
+      <div className="rf-notices" ref={notices}>
+        {copyError && (
+          <PanelNotice onDismiss={resetCopy}>
+            {t("复制失败，请重试")}
+          </PanelNotice>
+        )}
+        {narration.error && (
+          <PanelNotice onDismiss={() => clearSpeechError(narration.key)}>
+            {narration.error}{" "}
+            <button
+              className="text-button"
+              onClick={() =>
+                void window.readfinch.call("settingsOpen", {
+                  tab: "tts",
+                  speechLanguage: narration.language,
+                })
+              }
+            >
+              {t("文本转语音")}
+            </button>
+          </PanelNotice>
+        )}
       </div>
       <footer className="rf-footer">
         {missingSelection ? (

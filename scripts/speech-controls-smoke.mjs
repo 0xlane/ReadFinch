@@ -11,6 +11,7 @@ const dir = path.resolve(".local/speech-controls-" + Date.now());
 await mkdir(dir, { recursive: true });
 console.log(dir);
 const phrase = "ReadFinch";
+let translation = phrase;
 const speech = [];
 const errors = [];
 let translations = 0;
@@ -35,7 +36,7 @@ const server = createServer(async (req, res) => {
   translations++;
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end(
-    `data: ${JSON.stringify({ choices: [{ delta: { content: phrase } }] })}\n\ndata: [DONE]\n\n`,
+    `data: ${JSON.stringify({ choices: [{ delta: { content: translation } }] })}\n\ndata: [DONE]\n\n`,
   );
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -193,7 +194,7 @@ try {
     );
   const original = await session();
   await button(result, "朗读").click();
-  await button(result, "文本转语音").click();
+  await button(panel, "文本转语音").click();
   await back.waitFor();
   assert.equal(await win.evaluate((w) => w.isVisible()), false);
   const language = main.getByRole("combobox", {
@@ -234,9 +235,63 @@ try {
   assert.equal(saved.config.tts.languageVoices.zh, "api:echo");
   await button(result, "停止朗读").click();
   await until(() => speech[4].cancelled, "stop the retry");
-  assert.deepEqual(errors, []);
   console.log(
     "Speech settings save and return to the original panel without retranslating or replaying",
+  );
+  translation = "这是一份很长的译文。".repeat(400);
+  rejectSpeech = true;
+  await button(panel, "重新生成").click();
+  await result.getByText(translation.slice(0, 30)).waitFor();
+  await button(panel, "重新生成").waitFor();
+  await button(source, "展开原文").click();
+  await button(source, "朗读").click();
+  await failure.waitFor();
+  const visibleNotice = () =>
+    panel.waitForFunction(() => {
+      const notice = document
+        .querySelector(".rf-notices .alert")
+        ?.getBoundingClientRect();
+      const footer = document
+        .querySelector(".rf-footer")
+        .getBoundingClientRect();
+      const scroll = document
+        .querySelector(".panel-scroll")
+        .getBoundingClientRect();
+      const reader = document
+        .querySelector(".rf-source .rf-inline-tools")
+        .getBoundingClientRect();
+      return (
+        notice &&
+        reader.top > 0 &&
+        notice.bottom <= footer.top &&
+        notice.top >= scroll.bottom &&
+        notice.top > reader.bottom
+      );
+    });
+  await visibleNotice();
+  await panel.screenshot({ path: path.join(dir, "long-error.png") });
+  await button(panel, "关闭通知").click();
+  await failure.waitFor({ state: "detached" });
+  await app.evaluate(({ clipboard }) => {
+    const busy = async () => {
+      throw Error("Synthetic busy clipboard");
+    };
+    clipboard.writeText = busy;
+    if (clipboard.writeText !== busy) throw Error("Cannot isolate clipboard");
+  });
+  await button(source, "复制原文").click();
+  const copyFailure = panel.getByText("复制失败，请重试");
+  await copyFailure.waitFor();
+  await visibleNotice();
+  await button(panel, "关闭通知").click();
+  await copyFailure.waitFor({ state: "detached" });
+  assert.equal(
+    await result.locator(".rf-translation").innerText(),
+    translation,
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Speech and copy errors stay visible without covering a long translation or moving away from the source",
   );
 } catch (error) {
   await panel

@@ -1661,6 +1661,24 @@ details {
 .rf-body {
   padding: 16px;
 }
+.rf-notices {
+  flex: none;
+  max-height: min(35vh, 160px);
+  overflow: auto;
+}
+.rf-notices .alert {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  margin: 8px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.rf-notices .text-button {
+  padding: 0;
+}
 .rf-source {
   margin-bottom: 12px;
   padding-bottom: 12px;
