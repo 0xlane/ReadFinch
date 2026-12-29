@@ -127,6 +127,14 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const resultRun = useRef("");
   const [noteError, setNoteError] = useState("");
   const noteDraft = useRef<Omit<NoteInput, "result"> | null>(null);
+  const [previous, setPrevious] = useState<{
+    action: Action;
+    result: string;
+    thinking: ThinkingSnapshot | null;
+    note: Omit<NoteInput, "result">;
+    suggestions: SuggestionCardData | null;
+    savedNote: string;
+  } | null>(null);
   const [showImage, setShowImage] = useState(true);
   const [providerId, setProviderId] = useState(
     snapshot.config.defaults.textProfileId,
@@ -212,6 +220,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       clipboardOpening = 0;
       stop();
       sessionId.current = value.id;
+      setPrevious(null);
       setSession(value);
       setText(value.text);
       setImage(value.capture ?? null);
@@ -256,6 +265,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       ),
       window.readfinch.on("hidden", () => {
         clipboardOpening = 0;
+        setPrevious(null);
         stop();
         stopSpeaking();
       }),
@@ -280,6 +290,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         ) {
           setPhase(event.status);
           const completed = event.status === "done";
+          if (completed) setPrevious(null);
           if (event.kind === "ocr") finishOcr(completed);
           setThinking((value) =>
             value && (completed || value.text)
@@ -437,7 +448,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setConfirmBook(false);
     setSavingNote(false);
     setNoteError("");
-    noteDraft.current = null;
     setError("");
     setKind("text");
     setKeptOcrText(false);
@@ -471,6 +481,28 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         : undefined;
     const selectedId = binding.providerId;
     const selected = cfg.providers.find((item) => item.id === selectedId);
+    // Keep one completed card for an explicit refresh of this same request.
+    // A failed retry must not replace it with the partial stream.
+    if (
+      !refresh ||
+      hasEdits ||
+      activeAction?.id !== action.id ||
+      submitted?.targetLanguage !== (targetOverride ?? target) ||
+      submitted.providerId !== selectedId ||
+      noteDraft.current?.model !== binding.model
+    ) {
+      setPrevious(null);
+    } else if (phase === "done" && result) {
+      setPrevious({
+        action: activeAction,
+        result,
+        thinking,
+        note: noteDraft.current,
+        suggestions,
+        savedNote,
+      });
+    }
+    noteDraft.current = null;
     setProviderId(selectedId);
     setSubmitted({
       text,
@@ -702,6 +734,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   }
   function editRecognizedText() {
     stop();
+    setPrevious(null);
     setActiveAction(null);
     setResult("");
     setError("");
@@ -722,6 +755,28 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     if (ocrInput) void recognize(true);
     else if (activeAction) void run(activeAction, undefined, undefined, true);
   }
+  function restoreResult() {
+    if (!previous || !session || hasEdits || session.id !== sessionId.current)
+      return;
+    stop();
+    setActiveAction(previous.action);
+    setResult(previous.result);
+    setThinking(previous.thinking);
+    setThinkingRun(session.id);
+    setSuggestions(previous.suggestions);
+    noteDraft.current = previous.note;
+    setSavedNote(previous.savedNote);
+    setPrevious(null);
+    setError("");
+    setNoteError("");
+    setPhase("done");
+  }
+  const restoreButton = previous &&
+    (phase === "error" || phase === "cancelled") && (
+      <button className="text-button" onClick={restoreResult}>
+        {t("恢复上次结果")}
+      </button>
+    );
   const resultNotice = working && phase !== "setup";
   const jobNotice = (
     <>
@@ -764,6 +819,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               </button>
             )
           )}
+          {restoreButton}
           {kind === "ocr" && (
             <button
               className="text-button"
@@ -787,6 +843,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             : result
               ? t("，已生成的内容仍可复制。")
               : ""}
+          {restoreButton}
         </p>
       )}
     </>
@@ -1326,7 +1383,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                           ? "done"
                           : "error"
                     }
-                    autoplay
+                    autoplay={thinkingRun !== session?.id}
                     source={resultSource}
                     finished={!running}
                   />

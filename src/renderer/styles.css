@@ -1688,6 +1688,9 @@ details {
   border-top: 1px solid var(--line);
   font-size: 12px;
 }
+.rf-notices .panel-note .text-button {
+  margin-inline-start: 12px;
+}
 .rf-source {
   margin-bottom: 12px;
   padding-bottom: 12px;

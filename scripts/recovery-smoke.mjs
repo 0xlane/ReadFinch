@@ -85,15 +85,18 @@ try {
           .top,
       };
     });
+    // Adjacent edges can differ by a fraction of a pixel at 125% display scale.
     assert.ok(
-      bounds.top >= 0 && bounds.bottom <= bounds.footer,
+      bounds.top >= 0 && bounds.bottom <= bounds.footer + 0.01,
       JSON.stringify(bounds),
     );
   };
   await source.fill("Long article");
   await source.press("Enter");
   const failure = panel.locator(".panel-error");
+  const restore = button("恢复上次结果");
   await failure.filter({ hasText: "连接中断" }).waitFor();
+  assert.equal(await restore.count(), 0);
   assert.equal((await result.textContent()).trim(), longAnswer.trim());
   assert.equal(await button("保存到本地笔记库").count(), 0);
   await assertInView(failure);
@@ -149,6 +152,76 @@ try {
   assert.equal(requests.length, 5, "New lookups may reuse the latest success");
   console.log(
     "Retrying a failed regeneration bypasses the last cached translation",
+  );
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.cache.enabled = false;
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  next = "interrupt";
+  await button("重新生成").click();
+  await failure.waitFor();
+  await assertInView(restore);
+  await button("重试").click();
+  await failure.waitFor();
+  await restore.click();
+  await panel.getByText("Complete 5", { exact: true }).waitFor();
+  assert.equal(
+    requests.length,
+    7,
+    "Restoring the result must not contact the provider",
+  );
+  assert.equal(await failure.count(), 0);
+  await button("保存到本地笔记库").waitFor();
+  next = "hold";
+  await button("重新生成").click();
+  await result.filter({ hasText: "一行未完成" }).waitFor();
+  await button("停止").click();
+  await assertInView(restore);
+  await panel.screenshot({ path: path.join(dir, "restore.png") });
+  await button("展开原文").click();
+  await context.fill("Different instructions");
+  await button("更新结果").waitFor();
+  assert.equal(await restore.count(), 0);
+  await context.fill("");
+  await restore.click();
+  await panel.getByText("Complete 5", { exact: true }).waitFor();
+  assert.equal(requests.length, 8);
+  next = "success";
+  await button("重新生成").click();
+  await panel.getByText("Complete 9", { exact: true }).waitFor();
+  next = "interrupt";
+  await button("重新生成").click();
+  await failure.waitFor();
+  await restore.click();
+  await panel.getByText("Complete 9", { exact: true }).waitFor();
+  assert.equal(requests.length, 10);
+  await button("保存到本地笔记库").click();
+  await button("创建并保存").click();
+  await button("在笔记库中查看").waitFor();
+  const saved = await main.evaluate(async () => {
+    const list = await window.readfinch.call("notesList", {
+      search: "",
+      notebook: "",
+      offset: 0,
+    });
+    return window.readfinch.call("noteGet", { id: list.notes[0].id });
+  });
+  assert.equal(saved.source, "Long article");
+  assert.equal(saved.result, "Complete 9");
+  assert.equal(saved.model, "recovery");
+  assert.equal(saved.targetLanguage, "简体中文");
+  await context.fill("New request");
+  await button("更新结果").click();
+  await failure.waitFor();
+  assert.equal(await restore.count(), 0);
+  await open("empty", "translate");
+  await source.fill("Long article");
+  await source.press("Enter");
+  await failure.waitFor();
+  assert.equal(await restore.count(), 0);
+  console.log(
+    "A failed or stopped refresh can restore the latest complete result only for the same request and panel",
   );
   assert.deepEqual(errors, []);
 } catch (error) {
