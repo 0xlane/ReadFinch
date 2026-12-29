@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import { selectedReadingRange } from "./keyboard";
 import type { useSpeechStatus } from "./speech";
 
 export type CardReader = {
@@ -47,19 +48,11 @@ export function cardReaders(
 // A drag to select a word still dispatches click, and a double-click starts
 // with one ordinary click. Never send either selection to the speech service.
 function selecting(el: HTMLElement) {
-  // The document sees both ends inside a shadow card as the host boundary
-  // and reports isCollapsed even while text is visibly selected.
-  const root = el.getRootNode();
-  return document
-    .getSelection()
-    ?.getComposedRanges({
-      shadowRoots: root instanceof ShadowRoot ? [root] : [],
-    })
-    .some(
-      (range) =>
-        !range.collapsed &&
-        (el.contains(range.startContainer) || el.contains(range.endContainer)),
-    );
+  const range = selectedReadingRange();
+  return (
+    range &&
+    (el.contains(range.startContainer) || el.contains(range.endContainer))
+  );
 }
 
 export function bindCardSpeech(

@@ -4,18 +4,22 @@ export function isComposing(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
-function selectedNode() {
-  const selection = document.getSelection();
-  if (!selection || selection.isCollapsed) return null;
-  const node = selection.anchorNode;
-  // A removed shadow card can still own a non-collapsed document selection.
-  // Its range has no visible text and must not claim Select All or Copy.
-  if (!node?.isConnected || !selection.focusNode?.isConnected) return null;
-  // Chromium retains the range when the reader folds selected reasoning.
-  const hidden = (node instanceof Element ? node : node.parentElement)?.closest(
-    "[hidden], [inert]",
+export function selectedReadingRange(selection = document.getSelection()) {
+  if (!selection?.rangeCount) return null;
+  // A real mouse selection in a card looks collapsed at the host boundary.
+  // Conversely a removed card can leave a non-collapsed document selection.
+  const shadowRoots = [...document.querySelectorAll(".schema-result")].flatMap(
+    (host) => (host.shadowRoot ? [host.shadowRoot] : []),
   );
-  return hidden?.contains(selection.focusNode) ? null : node;
+  const [range] = selection.getComposedRanges({ shadowRoots });
+  if (!range || range.collapsed) return null;
+  const { startContainer: start, endContainer: end } = range;
+  if (!start.isConnected || !end.isConnected) return null;
+  // Chromium retains the range when the reader folds selected reasoning.
+  const hidden = (
+    start instanceof Element ? start : start.parentElement
+  )?.closest("[hidden], [inert]");
+  return hidden?.contains(end) ? null : range;
 }
 
 export function readingShortcut(event: KeyboardEvent, mac: boolean) {
@@ -41,7 +45,7 @@ export function readingShortcut(event: KeyboardEvent, mac: boolean) {
   )
     return;
   if (key === "a") return "select";
-  if (!event.repeat && !selectedNode()) return "copy";
+  if (!event.repeat && !selectedReadingRange()) return "copy";
 }
 
 const answers =
@@ -70,10 +74,15 @@ export function selectReadingBlock(
 ) {
   const selection = document.getSelection();
   if (!selection) return false;
+  const range = selectedReadingRange(selection);
+  const anchor =
+    selection.direction === "backward"
+      ? range?.endContainer
+      : range?.startContainer;
   // Enter can leave a collapsed caret in the original even after the
   // editor disappears. Only an actual selection overrides a deliberate click.
   const block =
-    readingBlock(selectedNode()) ??
+    readingBlock(anchor ?? null) ??
     (clicked?.isConnected && !clicked.closest("[hidden], [inert]")
       ? clicked
       : null) ??

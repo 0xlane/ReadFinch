@@ -314,25 +314,55 @@ try {
     clipboard.writeText = write;
     if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
   });
+  // Dispatch a synthetic shortcut so a regression cannot touch the OS clipboard.
+  const handlesCopy = () =>
+    panel.evaluate(
+      (mac) =>
+        !document.activeElement.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "c",
+            ctrlKey: !mac,
+            metaKey: mac,
+            cancelable: true,
+            bubbles: true,
+          }),
+        ),
+      mac,
+    );
+  const definition = panel.locator(".definition");
+  await definition.scrollIntoViewIfNeeded();
+  const term = await definition.evaluate((el) => {
+    const r = new Range();
+    const start = el.textContent.indexOf("美好事物");
+    r.setStart(el.firstChild, start);
+    r.setEnd(el.firstChild, start + 4);
+    const { left, right, top, height } = r.getBoundingClientRect();
+    return { left: left + 2, right: right - 2, y: top + height / 2 };
+  });
+  for (const reverse of [false, true]) {
+    await panel.evaluate(() => getSelection().removeAllRanges());
+    await panel.mouse.move(reverse ? term.right : term.left, term.y);
+    await panel.mouse.down();
+    await panel.mouse.move(reverse ? term.left : term.right, term.y, {
+      steps: 8,
+    });
+    await panel.mouse.up();
+    assert.equal(
+      await panel.evaluate(() => getSelection().toString()),
+      "美好事物",
+    );
+    assert.equal(await handlesCopy(), false, "Preserve native card selection");
+  }
+  assert.equal(await app.evaluate(() => globalThis.copied), undefined);
   assert.match(await selectAll(), /意外发现美好事物的机缘/);
+  assert.equal(await handlesCopy(), false);
   await button("重新生成").click();
   await panel.getByText("重新生成的释义。", { exact: true }).waitFor();
   await button("重新生成").waitFor();
-  // Dispatch a synthetic shortcut so a regression cannot touch the OS clipboard.
-  const handled = await panel.evaluate(
-    (mac) =>
-      !document.activeElement.dispatchEvent(
-        new KeyboardEvent("keydown", {
-          key: "c",
-          ctrlKey: !mac,
-          metaKey: mac,
-          cancelable: true,
-          bubbles: true,
-        }),
-      ),
-    mac,
+  assert.ok(
+    await handlesCopy(),
+    "Discarded cards must not block copying a new result",
   );
-  assert.ok(handled, "Discarded cards must not block copying a new result");
   await panel.locator('.rf-result [title="已复制"]').waitFor();
   assert.match(await app.evaluate(() => globalThis.copied), /重新生成的释义/);
   assert.match(await selectAll(), /重新生成的释义/);
