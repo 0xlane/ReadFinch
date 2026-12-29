@@ -40,7 +40,7 @@ import type { Interaction, Snapshot, Capture } from "../shared/api";
 import type { Action } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
 import { CommandChooser, CommandSwitch } from "./CommandChooser";
-import { actionModel, type ModelRef } from "../shared/models";
+import { actionModel, providerCanServe, type ModelRef } from "../shared/models";
 import { ocrProfiles } from "../shared/config";
 import { ActionIcon, BrandMark, LanguageSelect, ReferenceIcon } from "./ui";
 import {
@@ -184,8 +184,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setSourceLanguage(cfg.defaults.sourceLanguage);
   }, [keepChoices, cfg.defaults.targetLanguage, cfg.defaults.sourceLanguage]);
   const enabled = cfg.actions.filter((action) => action.enabled);
+  const providerPurpose =
+    "action:" +
+    (activeAction?.id ?? (enabled.length === 1 ? enabled[0].id : ""));
+  const selectedProviderId = activeAction ? providerId : inputProvider;
   const provider = cfg.providers.find(
-    (item) => item.enabled && item.id === providerId,
+    (item) =>
+      item.enabled &&
+      item.id === selectedProviderId &&
+      providerCanServe(item, providerPurpose),
   );
   const availableOcr = ocrProfiles(cfg);
   const selectedOcr = availableOcr.find((item) => item.id === ocrProfile);
@@ -456,6 +463,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     // intact if the command was removed or disabled in another window.
     const current = enabled.find((item) => item.id === action.id);
     if (!current) return;
+    if (
+      unavailableProvider &&
+      !override &&
+      (!activeAction || activeAction.id === action.id)
+    )
+      return;
     action = current;
     if (!text.trim()) {
       if (!editing) setEditor({});
@@ -693,10 +706,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   }
   const working = !!activeAction && kind === "text";
   const inactive = working && !currentCommand?.enabled;
+  const unavailableProvider = !inactive && !!selectedProviderId && !provider;
+  const blocked = inactive || unavailableProvider;
   // Editing the draft leaves the current stream alone until an explicit
   // update. run() cancels the old job before submitting the revised draft.
   const canSubmitDraft =
-    !inactive && !!text.trim() && (!running || (working && draftChanged));
+    !blocked && !!text.trim() && (!running || (working && draftChanged));
   const waitingForContent =
     working &&
     running &&
@@ -874,12 +889,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     editSource();
   }
   const setupIssue =
-    phase === "setup" && !configured && !inactive
-      ? !provider
-        ? t("先配置此指令使用的文字模型，即可开始处理。")
-        : missingKey
-          ? t("请为「{0}」填写 API Key。", provider.name)
-          : t("请为「{0}」选择文字模型。", provider.name)
+    phase === "setup" && !configured && !inactive && provider
+      ? missingKey
+        ? t("请为「{0}」填写 API Key。", provider.name)
+        : t("请为「{0}」选择文字模型。", provider.name)
       : "";
   function regenerate() {
     // A failed refresh can leave an older complete answer in the cache.
@@ -946,7 +959,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       {(setupIssue || error) && (
         <div className="panel-error" role="alert">
           <p>{setupIssue || t(error)}</p>
-          {working && !inactive && !configured ? (
+          {working && !blocked && !configured ? (
             <button
               className="text-button"
               onClick={() =>
@@ -964,7 +977,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             </button>
           ) : (
             phase === "error" &&
-            !inactive && (
+            !blocked && (
               <button className="text-button" onClick={regenerate}>
                 <RotateCcw size={14} />
                 {t("重试")}
@@ -1464,13 +1477,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 config={cfg}
                 override={inputProvider}
                 showProviders={differentProviders || ocrInput}
-                disabled={!text.trim() || ocrBusy}
+                disabled={!canSubmitDraft}
                 onRun={(action) => void run(action)}
               />
               {testAction && (
                 <button
                   className="test-action secondary"
-                  disabled={!text.trim() || ocrBusy}
+                  disabled={!canSubmitDraft}
                   onClick={() => void run(testAction)}
                 >
                   {t("测试「{0}」", actionLabel(testAction))}
@@ -1681,6 +1694,20 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         </div>
       </div>
       <div className="rf-notices" ref={notices}>
+        {unavailableProvider && (
+          <p className="panel-note" role="status">
+            {t("所选提供商已不可用，请在下方重新选择。")}
+            {choosing && (
+              <button
+                className="text-button"
+                onClick={() => setInputProvider(null)}
+              >
+                {t("按指令设置")}
+              </button>
+            )}
+            {phase === "setup" && restoreButton}
+          </p>
+        )}
         {inactive && (
           <p className="panel-note" role="status">
             {t("此指令已停用或删除。点击左上角的指令名称可切换指令。")}
@@ -1749,14 +1776,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           <ProviderSelect
             config={cfg}
             value={working ? providerId : chooserProvider}
-            emptyLabel={differentProviders ? t("按指令设置") : undefined}
+            emptyLabel={
+              differentProviders && !unavailableProvider
+                ? t("按指令设置")
+                : undefined
+            }
             disabled={inactive}
             label={t("文字提供商")}
             showModel={false}
-            purpose={
-              "action:" +
-              (activeAction?.id ?? (enabled.length === 1 ? enabled[0].id : ""))
-            }
+            purpose={providerPurpose}
             onChange={(id) => {
               if (!working) {
                 setInputProvider(id);

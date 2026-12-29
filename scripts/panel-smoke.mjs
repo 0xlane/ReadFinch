@@ -361,6 +361,81 @@ try {
     "detached pinned window closes independently",
   );
   assert.equal(await visiblePanels(), 1);
+  const temporary = {
+    ...state.config.providers[0],
+    id: "temporary",
+    name: "Temporary",
+    model: "temp",
+  };
+  async function setTemporary(status) {
+    const current = await call(main, "snapshot");
+    current.config.providers = current.config.providers.filter(
+      (p) => p.id !== temporary.id,
+    );
+    if (status !== "removed")
+      current.config.providers.push({
+        ...temporary,
+        enabled: status === "enabled",
+      });
+    await call(main, "saveConfig", {
+      config: current.config,
+      revision: current.revision,
+    });
+  }
+  await setTemporary("enabled");
+  await call(main, "panelOpen", { source: "empty" });
+  const draft = field(second, "原文");
+  await draft.fill("Do not silently change my service");
+  await chooserProvider.selectOption(temporary.id);
+  const beforeRemoval = requests.length;
+  await setTemporary("disabled");
+  const unavailable = second.getByText(/所选提供商已不可用/);
+  await unavailable.waitFor();
+  await draft.press("Control+Enter");
+  assert.ok(await translate.isDisabled());
+  assert.equal(await draft.inputValue(), "Do not silently change my service");
+  assert.equal(requests.length, beforeRemoval);
+  await second.getByRole("button", { name: "按指令设置", exact: true }).click();
+  assert.match(await translate.innerText(), /Second provider · alternate/);
+  assert.ok(await translate.isEnabled());
+  await setTemporary("enabled");
+  await chooserProvider.selectOption(temporary.id);
+  await setTemporary("disabled");
+  await unavailable.waitFor();
+  await setTemporary("enabled");
+  await unavailable.waitFor({ state: "detached" });
+  assert.equal(await chooserProvider.inputValue(), temporary.id);
+  await draft.press("Enter");
+  const reply = second.getByText("第二个窗口独立完成", { exact: true });
+  await reply.waitFor();
+  assert.equal(models.at(-1), temporary.model);
+  await setTemporary("removed");
+  await unavailable.waitFor();
+  await reply.waitFor();
+  assert.ok(
+    await second
+      .getByRole("button", { name: "重新生成", exact: true })
+      .isDisabled(),
+  );
+  await second.waitForFunction(() => {
+    const rect = document
+      .querySelector(".rf-footer select")
+      .getBoundingClientRect();
+    return rect.top >= 0 && rect.bottom <= innerHeight;
+  });
+  await second.screenshot({ path: path.join(dir, "unavailable-provider.png") });
+  assert.equal(requests.length, beforeRemoval + 1);
+  await chooserProvider.selectOption("second-provider");
+  await until(
+    () => requests.length === beforeRemoval + 2,
+    "explicit change of provider",
+  );
+  await reply.waitFor();
+  assert.equal(models.at(-1), "alternate");
+  assert.equal(await unavailable.count(), 0);
+  checks.push(
+    "Losing a temporary provider keeps drafts and results intact until the reader chooses a replacement",
+  );
   // Importing an image from a pinned window must not refocus it and dismiss the new one.
   await call(main, "panelOpen", { source: "empty" });
   const importImage = second.getByRole("button", {
