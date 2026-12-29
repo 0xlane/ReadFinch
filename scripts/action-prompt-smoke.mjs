@@ -30,6 +30,13 @@ config.actions.push({
       source: "model",
       description: "Use context",
     },
+    {
+      id: "usage",
+      name: "用法",
+      type: "string",
+      source: "model",
+      description: "Usage",
+    },
   ],
 });
 const originalAction = config.actions.at(-1);
@@ -127,6 +134,18 @@ try {
     id,
   );
   await area.waitFor();
+  const name = main.getByLabel("指令名称", { exact: true });
+  const first = btn(main, "移动指令「指令 1」");
+  await first.dragTo(name);
+  assert.equal(await name.inputValue(), "提示词测试");
+  await first.dragTo(btn(main, "指令 2"));
+  await waitForConfig(
+    main,
+    (c) =>
+      c.actions.some(
+        (a, i) => a.id === "entry-2" && c.actions[i + 1]?.id === "entry-1",
+      ) && c.actions.find((a) => a.id === id)?.name === "提示词测试",
+  );
   const grip = btn(main, "移动指令「提示词测试」");
   await grip.focus();
   await grip.dispatchEvent("keydown", { key: "ArrowDown", isComposing: true });
@@ -233,7 +252,18 @@ try {
   console.log(
     "Prompt variables replace selections and survive undo, redo and save.",
   );
-  const name = main.getByLabel("指令名称", { exact: true });
+  const body = btn(main, "移动字段「释义」");
+  await area.evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await body.dragTo(area);
+  assert.equal(await area.inputValue(), prompt);
+  await body.dragTo(btn(main, "移动字段「用法」"));
+  await waitForConfig(main, (c) => {
+    const action = c.actions.find((a) => a.id === id);
+    return action?.prompt === prompt && action.outputSchema[1].id === "body";
+  });
+  console.log(
+    "Dragging a command or field over editor text never inserts internal IDs, and dropping on a row still reorders it.",
+  );
   const original = "A".repeat(74) + "🐦雀名测试";
   await name.fill(original);
   const copy = btn(main.locator(".command-footer"), "复制");

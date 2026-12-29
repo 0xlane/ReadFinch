@@ -178,7 +178,8 @@ export function Actions({
             title={t("拖动或使用上下方向键排序")}
             onDragStart={(e) => {
               dragging.current = a.id;
-              e.dataTransfer.setData("text/plain", a.id);
+              // A text payload would be inserted and autosaved on a missed drop.
+              e.dataTransfer.effectAllowed = "move";
             }}
             onDragEnd={() => (dragging.current = "")}
             onKeyDown={(e) => {

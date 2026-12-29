@@ -348,7 +348,6 @@ export function ActionFields({
                 aria-label={t("移动字段「{0}」", f.name)}
                 onDragStart={(e) => {
                   dragging.current = f.id;
-                  e.dataTransfer.setData("text/plain", f.id);
                   e.dataTransfer.effectAllowed = "move";
                 }}
                 onDragEnd={() => {
