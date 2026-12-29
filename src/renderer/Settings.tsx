@@ -957,6 +957,7 @@ export function Settings({
       )}
       {tab === "text" && (
         <Providers
+          providerTarget={navigation?.provider}
           config={draft}
           directory={directory}
           onChange={setDraft}

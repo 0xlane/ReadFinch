@@ -1,7 +1,15 @@
 import { t } from "../shared/i18n";
+import type { SettingsLocation } from "../shared/api";
 import { RequestHeaders } from "./RequestHeaders";
 import { ProviderProxySettings } from "./ProviderProxySettings";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Plus, ChevronRight } from "lucide-react";
 import {
   createProvider,
@@ -37,6 +45,7 @@ import { FeatureProviders } from "./FeatureProviders";
 import type { ModelCatalogAccess } from "./ModelPicker";
 
 type ProviderProps = ModelCatalogAccess & {
+  providerTarget?: SettingsLocation["provider"];
   config: Config;
   onChange: (config: Config) => void;
   savedEndpoints: Record<string, string>;
@@ -52,6 +61,7 @@ const lastProviderKey = "readfinch.settings.lastProvider";
 export function Providers(props: ProviderProps) {
   const { config, onChange } = props;
   const [selected, setSelected] = useState(() => {
+    if (props.providerTarget) return props.providerTarget.id;
     try {
       return (
         localStorage.getItem(lastProviderKey) ?? config.defaults.textProfileId
@@ -63,6 +73,28 @@ export function Providers(props: ProviderProps) {
   const [adding, setAdding] = useState(false);
   const [notice, setNotice] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
+  const form = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const target = props.providerTarget;
+    if (!target || !config.providers.some((item) => item.id === target.id))
+      return;
+    select(target.id);
+    setAdding(false);
+    const frame = requestAnimationFrame(() => {
+      const element = form.current;
+      if (!element || element.dataset.providerId !== target.id) return;
+      const input = target.field
+        ? element.querySelector<HTMLInputElement>(
+            target.field === "key"
+              ? "#provider-key"
+              : ".provider-model-control .model-anchor input",
+          )
+        : null;
+      input?.focus({ preventScroll: true });
+      (input ?? element).scrollIntoView({ block: input ? "center" : "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [props.providerTarget]);
   const provider =
     config.providers.find((p) => p.id === selected) ??
     config.providers.find((p) => p.id === config.defaults.textProfileId) ??
@@ -228,7 +260,11 @@ export function Providers(props: ProviderProps) {
               );
             })}
           </nav>
-          <div className="provider-form-column">
+          <div
+            className="provider-form-column"
+            ref={form}
+            data-provider-id={provider.id}
+          >
             {notice && (
               <p className="provider-notice" role="status">
                 {notice}

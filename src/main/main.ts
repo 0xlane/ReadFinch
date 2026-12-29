@@ -693,6 +693,7 @@ function openSettings(
   target?: SettingsLocation["target"],
   noteId?: string,
   actionId?: string,
+  provider?: SettingsLocation["provider"],
 ) {
   shortcutGeneration++;
   settingsLocation = {
@@ -700,6 +701,7 @@ function openSettings(
     target,
     noteId,
     actionId,
+    provider,
     request: settingsLocation.request + 1,
   };
   hideToolbar();
@@ -1856,6 +1858,15 @@ async function handle(
           : undefined,
         arg.tab === "actions"
           ? z.string().max(100).optional().parse(arg.actionId)
+          : undefined,
+        arg.tab === "text"
+          ? z
+              .strictObject({
+                id: z.string().min(1).max(100),
+                field: z.enum(["key", "model"]).optional(),
+              })
+              .optional()
+              .parse(arg.provider)
           : undefined,
       );
     case "saveNote": {

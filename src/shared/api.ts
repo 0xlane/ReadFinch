@@ -75,6 +75,7 @@ export type SettingsLocation = {
   request: number;
   actionId?: string;
   noteId?: string;
+  provider?: { id: string; field?: "key" | "model" };
   target?: "new-action" | "toolbar-settings";
 };
 export type Interaction = {
@@ -129,7 +130,7 @@ export type CallMap = {
   clearCache: { arg: void; result: void };
   setTheme: { arg: { theme: "light" | "dark" | "system" }; result: Snapshot };
   settingsOpen: {
-    arg: { tab: SettingsTab; noteId?: string; actionId?: string };
+    arg: Pick<SettingsLocation, "tab" | "noteId" | "actionId" | "provider">;
     result: void;
   };
   settingsTab: { arg: void; result: SettingsTab };

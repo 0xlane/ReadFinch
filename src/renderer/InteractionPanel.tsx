@@ -144,11 +144,14 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   );
   const availableOcr = ocrProfiles(cfg);
   const selectedOcr = availableOcr.find((item) => item.id === ocrProfile);
+  const missingKey =
+    !!provider &&
+    provider.requiresKey &&
+    !snapshot.credentialIds.includes("text:" + provider.id);
   const configured =
     !!provider &&
     (!!provider.model || isTranslationOnly(provider)) &&
-    (!provider.requiresKey ||
-      snapshot.credentialIds.includes("text:" + provider.id));
+    !missingKey;
 
   // A retry must not replace a reviewed draft with a partial or empty answer.
   function finishOcr(completed: boolean) {
@@ -450,13 +453,23 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       targetLanguage: targetOverride ?? target,
       providerId: selectedId,
     });
+    const needsKey =
+      selected &&
+      selected.requiresKey &&
+      !snapshot.credentialIds.includes("text:" + selected.id);
     if (
-      (!binding.model && !(selected && isTranslationOnly(selected))) ||
-      (selected?.requiresKey &&
-        !snapshot.credentialIds.includes("text:" + selected.id))
+      !selected ||
+      needsKey ||
+      (!binding.model && !isTranslationOnly(selected))
     ) {
       setPhase("error");
-      setError(t("先配置此指令使用的文字模型，即可开始处理。"));
+      setError(
+        !selected
+          ? t("先配置此指令使用的文字模型，即可开始处理。")
+          : needsKey
+            ? t("请为「{0}」填写 API Key。", selected.name)
+            : t("请为「{0}」选择文字模型。", selected.name),
+      );
       return;
     }
     noteDraft.current = {
@@ -687,7 +700,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             <button
               className="text-button"
               onClick={() =>
-                void window.readfinch.call("settingsOpen", { tab: "text" })
+                void window.readfinch.call("settingsOpen", {
+                  tab: "text",
+                  provider: provider && {
+                    id: provider.id,
+                    field: missingKey ? "key" : "model",
+                  },
+                })
               }
             >
               {t("配置文字模型")}

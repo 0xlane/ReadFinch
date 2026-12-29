@@ -104,6 +104,8 @@
   "基础检测离线运行。选择 LLM 可使用指定模型检测语言。": "Basic detection runs offline. Choose LLM to use a configured provider.",
   "请求失败": "Request failed",
   "先配置此指令使用的文字模型，即可开始处理。": "Configure the provider for this command to continue.",
+  "请为「{0}」填写 API Key。": "Enter an API key for {0}.",
+  "请为「{0}」选择文字模型。": "Choose a text model for {0}.",
   "图片取词": "Read from image",
   "屏幕取词": "Read from screen",
   "选取文字": "Selected text",
