@@ -19,6 +19,8 @@
 
 [指令编辑示例](assets/commands-zh-CN-light.png) · [阅读示例](assets/reading-zh-CN-light.png) · [本地笔记库](assets/notebook-zh-CN-light.png)
 
+在本地笔记库按 Ctrl+F（macOS 上按 ⌘F）可搜索原文、标题和结果。输入关键词后按 Enter 直接打开首条匹配，按 ↓ 则先浏览标题。用 ↑ 和 ↓ 可以跨页移动，Home 和 End 移到本页首尾，Enter 或空格展开或收起笔记。在第一页首行按 ↑ 可回到搜索框。
+
 ## 设置
 
 设置跟随系统深浅色，也可手动选择。界面语言默认跟随系统；翻译目标语言独立配置。所有普通设置自动保存，无效草稿保留并提示完善。

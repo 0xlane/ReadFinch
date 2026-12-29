@@ -124,6 +124,52 @@ try {
   await search.dispatchEvent("keydown", { key: "Enter", isComposing: true });
   await main.getByText("共 11 条笔记", { exact: true }).waitFor();
   assert.equal(await main.locator(".note-row[aria-expanded=true]").count(), 0);
+  const focusedRow = main.locator(".note-row:focus");
+  async function moveTo(key, index) {
+    await main.keyboard.press(key);
+    await focusedRow.getByText("Passage " + index, { exact: true }).waitFor();
+    await assertInView(focusedRow);
+  }
+  await search.dispatchEvent("keydown", { key: "ArrowDown", keyCode: 229 });
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  await moveTo("ArrowDown", 39);
+  await focusedRow.dispatchEvent("keydown", {
+    key: "ArrowDown",
+    isComposing: true,
+  });
+  assert.equal(await focusedRow.locator("strong").innerText(), "Passage 39");
+  await moveTo("ArrowDown", 38);
+  assert.equal(await main.locator(".note-detail").count(), 0);
+  await main.keyboard.down("Enter");
+  await main.locator(".note-detail").getByText("Passage 38").waitFor();
+  await main.keyboard.down("Enter");
+  await main.keyboard.up("Enter");
+  assert.equal(await focusedRow.getAttribute("aria-expanded"), "true");
+  await moveTo("End", 3);
+  await moveTo("Home", 39);
+  await main.keyboard.press("ArrowUp");
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  assert.equal(await search.inputValue(), "Translation 3");
+  await search.fill("Passage");
+  await moveTo("ArrowDown", count - 1);
+  await moveTo("End", NOTE_PAGE_SIZE + 1);
+  await moveTo("ArrowDown", NOTE_PAGE_SIZE);
+  await moveTo("ArrowUp", NOTE_PAGE_SIZE + 1);
+  for (const [key, index] of [
+    ["ArrowDown", NOTE_PAGE_SIZE],
+    ["ArrowUp", NOTE_PAGE_SIZE + 1],
+  ]) {
+    await main.keyboard.press(key);
+    await main.keyboard.press("Enter");
+    await main
+      .locator(".note-detail")
+      .getByText("Passage " + index, { exact: true })
+      .waitFor();
+    await assertInView(focusedRow);
+  }
+  console.log(
+    "Arrow navigation waits for search, crosses pages and opens only the requested note",
+  );
   const remove = main.getByRole("button", { name: "删除笔记", exact: true });
   const dialog = main.getByRole("dialog", { name: "删除笔记？" });
   const confirm = dialog.getByRole("button", { name: "确认删除" });

@@ -32,6 +32,11 @@ import { Result, copyableResult } from "./Result";
 
 const mac = currentShortcutPlatform() === "darwin";
 
+function focusControl(target?: HTMLElement | null) {
+  target?.focus({ preventScroll: true });
+  target?.scrollIntoView({ block: "nearest" });
+}
+
 function rememberReadingPosition(page: HTMLElement | null) {
   const article = page?.querySelector('article[data-open="true"]');
   const viewport = article?.closest(".settings-content");
@@ -57,9 +62,13 @@ export function LocalNotebook({
   >(null);
   const [search, setSearch] = useState("");
   const searchInput = useRef<HTMLInputElement>(null);
-  const [openMatch, setOpenMatch] = useState(false);
+  const [pendingAction, setPendingAction] = useState<"open" | "focus" | null>(
+    null,
+  );
   const [book, setBook] = useState("");
   const [offset, setOffset] = useState(0);
+  const pageReady =
+    data?.offset === offset && data.search === search && data.book === book;
   const [selected, setSelected] = useState(noteId ?? "");
   // Follow an expanded record across page boundaries on refresh. Opening a
   // row itself shouldn't start another list query.
@@ -72,16 +81,70 @@ export function LocalNotebook({
   const pageRef = useRef<HTMLDivElement>(null);
   const restoreReading = useRef<(() => void) | undefined>(undefined);
   const reveal = useRef<
-    "page" | "note" | "link" | { deleted: string; position: number } | null
+    | "page"
+    | "last"
+    | "note"
+    | "link"
+    | { deleted: string; position: number }
+    | null
   >(noteId ? "link" : null);
-  function changePage(next: number) {
-    reveal.current = "page";
+  function changePage(next: number, edge: "page" | "last" = "page") {
+    reveal.current = edge;
+    setPendingAction(null);
     setSelected("");
     setOffset(next);
   }
+  function navigateRow(
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    index: number,
+  ) {
+    const { key, nativeEvent } = event;
+    if (
+      (key === "Enter" || key === " ") &&
+      (event.repeat || isComposing(nativeEvent))
+    ) {
+      event.preventDefault();
+      return;
+    }
+    // The old row can still own focus when Enter immediately follows an
+    // arrow across a page boundary. Activate the destination row only.
+    if ((key === "Enter" || key === " ") && !pageReady) {
+      event.preventDefault();
+      setPendingAction("open");
+      return;
+    }
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      isComposing(nativeEvent) ||
+      !["ArrowDown", "ArrowUp", "Home", "End"].includes(key)
+    )
+      return;
+    event.preventDefault();
+    if (!pageReady) return;
+    reveal.current = null;
+    const next =
+      key === "Home"
+        ? 0
+        : key === "End"
+          ? data.notes.length - 1
+          : index + (key === "ArrowDown" ? 1 : -1);
+    if (next < 0) {
+      if (offset) changePage(offset - NOTE_PAGE_SIZE, "last");
+      else focusControl(searchInput.current);
+    } else if (next === data.notes.length) {
+      if (offset + next < data.total) changePage(offset + NOTE_PAGE_SIZE);
+    } else {
+      focusControl(
+        pageRef.current?.querySelectorAll<HTMLButtonElement>(".note-row")[next],
+      );
+    }
+  }
   function resetFilter() {
     reveal.current = null;
-    setOpenMatch(false);
+    setPendingAction(null);
     setSelected("");
     setOffset(0);
   }
@@ -101,6 +164,7 @@ export function LocalNotebook({
         return;
       event.preventDefault();
       reveal.current = null;
+      setPendingAction(null);
       searchInput.current?.focus();
       searchInput.current?.select();
     }
@@ -112,22 +176,22 @@ export function LocalNotebook({
   useLayoutEffect(() => {
     const page = pageRef.current;
     if (!page || !data) return;
-    if (!reveal.current && !openMatch) restoreReading.current?.();
+    if (!reveal.current && !pendingAction) restoreReading.current?.();
     restoreReading.current = undefined;
-    if (openMatch) {
-      // The first visible row can still belong to the previous search.
-      if (
-        data.search !== search ||
-        data.book !== book ||
-        data.offset !== offset
-      )
+    if (pendingAction) {
+      if (!pageReady) return;
+      setPendingAction(null);
+      const match =
+        reveal.current === "last" ? data.notes.at(-1) : data.notes[0];
+      if (!match) return;
+      if (pendingAction === "focus") {
+        reveal.current = null;
+        focusControl(page.querySelector<HTMLButtonElement>(".note-row"));
         return;
-      setOpenMatch(false);
-      const first = data.notes[0];
-      if (!first) return;
+      }
       reveal.current = "link";
-      if (first.id !== selected) {
-        setSelected(first.id);
+      if (match.id !== selected) {
+        setSelected(match.id);
         return;
       }
     }
@@ -141,16 +205,17 @@ export function LocalNotebook({
       if (document.activeElement === document.body) {
         const rows = page.querySelectorAll<HTMLButtonElement>(".note-row");
         const index = Math.min(position - data.offset, rows.length - 1);
-        const target = rows[index] ?? searchInput.current;
-        target?.focus({ preventScroll: true });
-        target?.scrollIntoView({ block: "nearest" });
+        focusControl(rows[index] ?? searchInput.current);
       }
-    } else if (reveal.current === "page") {
+    } else if (reveal.current === "page" || reveal.current === "last") {
       if (data.offset !== offset) return;
-      page.scrollIntoView({ block: "start" });
-      page.querySelector<HTMLButtonElement>(".note-row")?.focus({
-        preventScroll: true,
-      });
+      const last = reveal.current === "last";
+      if (!last) page.scrollIntoView({ block: "start" });
+      focusControl(
+        page.querySelector<HTMLButtonElement>(
+          last ? "article:last-child .note-row" : ".note-row",
+        ),
+      );
     } else {
       if (note?.id !== selected) return;
       const row = page.querySelector<HTMLButtonElement>(
@@ -170,7 +235,7 @@ export function LocalNotebook({
       });
     }
     reveal.current = null;
-  }, [data, offset, note, selected, openMatch, search, book]);
+  }, [data, offset, note, selected, pendingAction, pageReady]);
   useEffect(
     () => window.readfinch.on("notesChanged", () => setRevision((n) => n + 1)),
     [],
@@ -213,7 +278,7 @@ export function LocalNotebook({
           .catch((e) => {
             if (current) setError(e.message);
           }),
-      100,
+      reveal.current === "page" || reveal.current === "last" ? 0 : 100,
     );
     return () => {
       current = false;
@@ -266,12 +331,21 @@ export function LocalNotebook({
             spellCheck={false}
             maxLength={200}
             value={search}
-            onBlur={() => setOpenMatch(false)}
+            onBlur={() => setPendingAction(null)}
             onKeyDown={(event) => {
               if (isComposing(event.nativeEvent)) return;
               if (event.key === "Enter" && search.trim()) {
                 event.preventDefault();
-                setOpenMatch(true);
+                setPendingAction("open");
+              } else if (
+                event.key === "ArrowDown" &&
+                !event.ctrlKey &&
+                !event.altKey &&
+                !event.metaKey &&
+                !event.shiftKey
+              ) {
+                event.preventDefault();
+                setPendingAction("focus");
               }
             }}
             onChange={(e) => {
@@ -307,13 +381,15 @@ export function LocalNotebook({
             <div className="notes-count" role="status">
               {t("共 {0} 条笔记", data.total)}
             </div>
-            <div className="note-list">
-              {data.notes.map((n) => (
+            <div className="note-list" aria-busy={!pageReady}>
+              {data.notes.map((n, index) => (
                 <article key={n.id} data-open={selected === n.id}>
                   <button
                     className="note-row"
                     aria-expanded={selected === n.id}
+                    onKeyDown={(event) => navigateRow(event, index)}
                     onClick={() => {
+                      if (!pageReady) return;
                       reveal.current = selected === n.id ? null : "note";
                       setSelected(selected === n.id ? "" : n.id);
                     }}
