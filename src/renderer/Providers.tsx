@@ -1,5 +1,6 @@
 import { getLocale, t } from "../shared/i18n";
 import { providerDescription, providerName } from "../shared/provider-labels";
+import { modelFields } from "../shared/provider-model";
 import { missingProviderKey } from "../shared/headers";
 import type { SettingsLocation } from "../shared/api";
 import { RequestHeaders } from "./RequestHeaders";
@@ -20,6 +21,7 @@ import {
   type TextProfile,
 } from "../shared/config";
 import {
+  lostModelAssignments,
   modelPurposes,
   providerCanServe,
   updateProviderModel,
@@ -44,10 +46,11 @@ import { ProviderIcon, ProviderSwitch } from "./provider-ui";
 import { ProviderModels } from "./ProviderModels";
 import { ProviderCatalog } from "./ProviderCatalog";
 import { FeatureProviders } from "./FeatureProviders";
-import { DeleteProviderDialog, type Replacement } from "./DeleteProviderDialog";
+import { ProviderChangeDialog, type Replacement } from "./ProviderChangeDialog";
 import type { ModelCatalogAccess } from "./ModelPicker";
 
 type ProviderProps = ModelCatalogAccess & {
+  onDraftChange: (pending: boolean) => void;
   providerTarget?: SettingsLocation["provider"];
   config: Config;
   onChange: (config: Config) => void;
@@ -351,6 +354,7 @@ export function Providers(props: ProviderProps) {
 function ProviderEditor({
   config,
   onChange,
+  onDraftChange,
   provider,
   credential,
   test,
@@ -375,6 +379,14 @@ function ProviderEditor({
   const hasDraft = invalidOptions || invalidHeaders;
   const [showHelp, setShowHelp] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [proposed, setProposed] = useState<TextProfile>();
+  const [modelDraft, setModelDraft] = useState(false);
+  useLayoutEffect(() => {
+    if (!modelDraft && !hasDraft) return;
+    onDraftChange(true);
+    return () => onDraftChange(false);
+  }, [hasDraft, modelDraft, onDraftChange]);
+  const affected = proposed ? lostModelAssignments(config, proposed) : [];
   const [headerVersion, setHeaderVersion] = useState(0);
   const temperatureId = useId();
   const model = provider.model;
@@ -388,6 +400,10 @@ function ProviderEditor({
       ),
     });
   }
+  function changeModel(updated: TextProfile) {
+    if (lostModelAssignments(config, updated).length) setProposed(updated);
+    else onChange(updateProviderModel(config, updated));
+  }
   const testButton = (
     <ConnectionTestButton
       identity={JSON.stringify([
@@ -396,9 +412,13 @@ function ProviderEditor({
         headerVersion,
         invalidOptions,
         invalidHeaders,
+        modelDraft,
       ])}
       hasDraft={hasDraft}
-      disabled={busy || (!model && !translationOnly) || !provider.enabled}
+      modelDraft={modelDraft}
+      disabled={
+        busy || modelDraft || (!model && !translationOnly) || !provider.enabled
+      }
       run={() => test(provider.id)}
     />
   );
@@ -459,6 +479,8 @@ function ProviderEditor({
         />
       </Field>
       <ProviderModels
+        onModelChange={changeModel}
+        onModelDraft={setModelDraft}
         config={config}
         provider={provider}
         purposes={purposes}
@@ -529,7 +551,7 @@ function ProviderEditor({
               <ModelOverride
                 provider={provider}
                 directory={catalog.directory}
-                onChange={(p) => onChange(updateProviderModel(config, p))}
+                onChange={changeModel}
               />
             )}
             <ProviderProxySettings
@@ -553,7 +575,7 @@ function ProviderEditor({
       <footer>
         <button
           className="provider-small-button"
-          disabled={busy}
+          disabled={busy || modelDraft}
           onClick={copy}
           title={t("复制连接和模型设置")}
         >
@@ -574,13 +596,38 @@ function ProviderEditor({
         </button>
       </footer>
       {confirmDelete && replacements.length > 0 && (
-        <DeleteProviderDialog
+        <ProviderChangeDialog
           provider={provider}
           replacements={replacements}
           purposes={purposes}
           busy={busy}
           close={() => setConfirmDelete(false)}
-          remove={remove}
+          confirm={(id) => {
+            if (id) remove(id);
+          }}
+        />
+      )}
+      {proposed && (
+        <ProviderChangeDialog
+          provider={provider}
+          updated={proposed}
+          replacements={replacements}
+          purposes={[
+            ...affected,
+            ...purposes.filter((purpose) => !purpose.providerId),
+          ]}
+          busy={busy}
+          close={() => setProposed(undefined)}
+          confirm={(id) => {
+            onChange(
+              updateProviderModel(
+                config,
+                { ...provider, ...modelFields(proposed) },
+                id,
+              ),
+            );
+            setProposed(undefined);
+          }}
         />
       )}
     </section>

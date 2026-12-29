@@ -352,6 +352,11 @@ try {
   const field = main.locator('.provider-model-control [role="combobox"]');
   await field.fill("gpt-4.1-mini");
   await field.press("Enter");
+  const change = main.getByRole("dialog", { name: "更改模型用途？" });
+  await change.waitFor();
+  assert.match(await change.innerText(), /在线朗读/);
+  assert.match(await change.innerText(), /不使用在线服务/);
+  await change.getByRole("button", { name: "确认更改" }).click();
   await back.click();
   await run.waitFor();
   assert.equal(await visible(), true);

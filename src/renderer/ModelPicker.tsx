@@ -1,12 +1,24 @@
 import { t } from "../shared/i18n";
 import { isComposing } from "./keyboard";
-import { useEffect, useId, useRef, useState, Fragment } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  Fragment,
+} from "react";
 import { Check, ChevronDown, RefreshCw } from "lucide-react";
 import type { Config, TextProfile } from "../shared/config";
 import { canDiscoverModels } from "../shared/provider-presets";
-import { catalogKey, modelOptions } from "../shared/models";
+import {
+  catalogKey,
+  lostModelAssignments,
+  modelOptions,
+} from "../shared/models";
 import {
   chooseProviderModel,
+  modelFields,
   toggleCustomModel,
 } from "../shared/provider-model";
 import { ModelBadge, ModelSummary, modelKindLabel } from "./ModelCapability";
@@ -27,6 +39,7 @@ export function ModelPicker({
   config,
   provider,
   onChange,
+  onDraft,
   label,
   placeholder,
   catalogs,
@@ -37,6 +50,7 @@ export function ModelPicker({
   config: Config;
   provider: TextProfile;
   onChange: (provider: TextProfile) => void;
+  onDraft: (pending: boolean) => void;
   label: string;
   placeholder: string;
 }) {
@@ -56,6 +70,28 @@ export function ModelPicker({
   const currentKey = useRef(key);
   currentKey.current = key;
   const custom = provider.customModel;
+  const editStart = useRef<ReturnType<typeof modelFields>>(undefined);
+  const [draft, setDraft] = useState<string>();
+  const preview =
+    draft !== undefined && custom
+      ? chooseProviderModel(provider, draft, true, directory)
+      : undefined;
+  const lost = preview ? lostModelAssignments(config, preview) : [];
+  const pending = !!preview;
+  useLayoutEffect(() => {
+    if (!pending) return;
+    onDraft(true);
+    return () => onDraft(false);
+  }, [pending, onDraft]);
+  useEffect(() => {
+    if (!pending || open) return;
+    const timer = setTimeout(() => {
+      const field = root.current;
+      if (field?.contains(document.activeElement))
+        field.scrollIntoView({ block: "nearest" });
+    }, 160);
+    return () => clearTimeout(timer);
+  }, [pending, open, draft, lost.length]);
   const ids = catalogs[key];
   const ready = ids !== undefined;
   const emptyMessage = t("接口未返回模型，可直接输入自定义 ID。");
@@ -127,14 +163,40 @@ export function ModelPicker({
     field.focus({ preventScroll: true });
   }
   function choose(model: string, manualChoice = false) {
+    setDraft(undefined);
+    editStart.current = undefined;
     onChange(chooseProviderModel(provider, model, manualChoice, directory));
     close();
     setError("");
     setEmpty(false);
     input.current?.focus({ preventScroll: true });
   }
+  function editCustom(value: string) {
+    // A prefix can be a real model of another kind (e.g. tts-1-private).
+    // Keep the account's bindings and pre-edit ID while it is unconfirmed.
+    const original = {
+      ...provider,
+      ...(editStart.current ??= modelFields(provider)),
+    };
+    const next = chooseProviderModel(original, value, true, directory);
+    if (lostModelAssignments(config, next).length) {
+      setDraft(value);
+      if (provider.model !== original.model) onChange(original);
+    } else {
+      setDraft(undefined);
+      onChange(next);
+    }
+  }
+  function cancelDraft() {
+    setDraft(undefined);
+    editStart.current = undefined;
+    close();
+    input.current?.focus({ preventScroll: true });
+  }
   useEffect(() => {
     currentKey.current = key;
+    setDraft(undefined);
+    editStart.current = undefined;
     close();
     setError("");
     setEmpty(false);
@@ -235,7 +297,11 @@ export function ModelPicker({
             custom ? t("输入自定义模型 ID") : open ? t("搜索模型") : placeholder
           }
           value={
-            custom ? provider.model : open && editing ? query : provider.model
+            custom
+              ? (draft ?? provider.model)
+              : open && editing
+                ? query
+                : provider.model
           }
           onFocus={(e) => {
             if (!custom) {
@@ -247,10 +313,7 @@ export function ModelPicker({
             if (!custom) show();
           }}
           onChange={(e) => {
-            if (custom)
-              onChange(
-                chooseProviderModel(provider, e.target.value, true, directory),
-              );
+            if (custom) editCustom(e.target.value);
             else show();
             setQuery(e.target.value);
             setEditing(true);
@@ -258,20 +321,20 @@ export function ModelPicker({
           }}
           onBlur={(e) => {
             if (custom && e.target.value !== e.target.value.trim())
-              onChange(
-                chooseProviderModel(
-                  provider,
-                  e.target.value.trim(),
-                  true,
-                  directory,
-                ),
-              );
+              editCustom(e.target.value.trim());
+            editStart.current = undefined;
           }}
           onKeyDown={(e) => {
             if (isComposing(e.nativeEvent)) return;
             if (e.key === "Escape") {
               e.preventDefault();
-              close();
+              if (!open && preview) cancelDraft();
+              else close();
+              return;
+            }
+            if (e.key === "Enter" && !open && preview) {
+              e.preventDefault();
+              if (!e.repeat) choose(preview.model.trim(), true);
               return;
             }
             if (e.key === "Enter" && open && active >= 0) {
@@ -373,6 +436,8 @@ export function ModelPicker({
             checked={custom}
             onChange={(e) => {
               close();
+              setDraft(undefined);
+              editStart.current = undefined;
               setError("");
               setEmpty(false);
               onChange(
@@ -382,8 +447,34 @@ export function ModelPicker({
           />
           {t("输入自定义模型 ID")}
         </label>
-        <ModelSummary provider={provider} directory={directory} />
+        <ModelSummary provider={preview ?? provider} directory={directory} />
       </div>
+      {preview && (
+        <div className="model-draft-note">
+          <span role="status">
+            {lost.length === 1
+              ? t("新模型无法用于「{0}」。确认前仍使用原模型。", lost[0].name)
+              : lost.length
+                ? t("新模型不支持部分已分配的功能。确认前仍使用原模型。")
+                : t("模型更改尚未应用。")}
+          </span>
+          <button
+            type="button"
+            className="provider-help-link"
+            onClick={cancelDraft}
+          >
+            {t("保留原模型")}
+          </button>
+          <button
+            type="button"
+            className="provider-small-button"
+            aria-haspopup={lost.length ? "dialog" : undefined}
+            onClick={() => choose(preview.model.trim(), true)}
+          >
+            {t(lost.length ? "查看更改" : "应用更改")}
+          </button>
+        </div>
+      )}
       {empty && !open && (
         <p className="model-fetch-note" role="status">
           {emptyMessage}

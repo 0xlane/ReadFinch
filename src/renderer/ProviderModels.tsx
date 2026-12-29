@@ -26,12 +26,16 @@ export function ProviderModels({
   provider,
   purposes,
   onChange,
+  onModelChange,
+  onModelDraft,
   ...catalog
 }: ModelCatalogAccess & {
   config: Config;
   provider: TextProfile;
   purposes: ModelPurpose[];
   onChange: (config: Config) => void;
+  onModelChange: (provider: TextProfile) => void;
+  onModelDraft: (pending: boolean) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const model = provider.model;
@@ -51,9 +55,8 @@ export function ProviderModels({
             label={t("模型")}
             placeholder={t("选择或输入模型 ID")}
             provider={provider}
-            onChange={(updated) =>
-              onChange(updateProviderModel(config, updated))
-            }
+            onChange={onModelChange}
+            onDraft={onModelDraft}
             {...catalog}
           />
           {speech && (

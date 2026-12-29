@@ -2,6 +2,26 @@ import type { TextProfile } from "./config";
 import { defaultProviderModel } from "./model-catalog";
 import { withCatalogMatch, bundledDirectory } from "./model-capabilities";
 
+// A model choice must never overwrite concurrent edits to the account or URL.
+export function modelFields(p: TextProfile) {
+  const {
+    model,
+    modelKind,
+    catalogMatch,
+    customModel,
+    builtinModel,
+    speechProtocol,
+  } = p;
+  return {
+    model,
+    modelKind,
+    catalogMatch,
+    customModel,
+    builtinModel,
+    speechProtocol,
+  };
+}
+
 // The active model remains a single ID. Remember the list choice while editing a custom ID.
 export function chooseProviderModel(
   provider: TextProfile,

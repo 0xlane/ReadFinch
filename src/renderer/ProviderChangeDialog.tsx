@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { getLocale, t } from "../shared/i18n";
 import { providerName } from "../shared/provider-labels";
+import { modelKind } from "../shared/model-capabilities";
+import { modelKindLabel } from "./ModelCapability";
 import type { TextProfile } from "../shared/config";
 import type { ModelPurpose } from "../shared/models";
 import { ActionDialog } from "./ActionFields";
@@ -16,25 +18,28 @@ function providerLabel(provider: TextProfile) {
   );
 }
 
-export function DeleteProviderDialog({
+export function ProviderChangeDialog({
   provider,
+  updated,
   replacements,
   purposes,
   busy,
   close,
-  remove,
+  confirm,
 }: {
   provider: TextProfile;
+  updated?: TextProfile;
   replacements: Replacement[];
   purposes: ModelPurpose[];
   busy: boolean;
   close: () => void;
-  remove: (id: string) => void;
+  confirm: (id?: string) => void;
 }) {
-  const [selected, setSelected] = useState(replacements[0].provider.id);
-  const { provider: replacement, missingKey } =
+  const [selected, setSelected] = useState(replacements[0]?.provider.id);
+  const choice =
     replacements.find((item) => item.provider.id === selected) ??
     replacements[0];
+  const replacement = choice?.provider;
   const changes: [string, string, string][] = [];
   const text: string[] = [];
   const removingDefault = purposes.some(
@@ -57,19 +62,32 @@ export function DeleteProviderDialog({
     changes.unshift([
       "text",
       text.join(getLocale() === "zh-CN" ? "、" : ", "),
-      providerLabel(replacement),
+      replacement ? providerLabel(replacement) : t("暂不可用"),
     ]);
   return (
-    <ActionDialog title={t("删除此提供商？")} close={close}>
+    <ActionDialog
+      title={t(updated ? "更改模型用途？" : "删除此提供商？")}
+      close={close}
+    >
       <div className="provider-removal">
         <strong>
           <ProviderIcon preset={provider.preset} />
           <span>
             {providerName(provider) || t("未命名提供商")}
-            {provider.model && <small>{provider.model}</small>}
+            {updated ? (
+              <small>
+                {provider.model || t("未选择文字模型")} ·{" "}
+                {modelKindLabel(modelKind(provider))}
+                {" → "}
+                {updated.model || t("未选择文字模型")} ·{" "}
+                {modelKindLabel(modelKind(updated))}
+              </small>
+            ) : (
+              provider.model && <small>{provider.model}</small>
+            )}
           </span>
         </strong>
-        {removingDefault && replacements.length > 1 && (
+        {removingDefault && replacement && replacements.length > 1 && (
           <label className="field">
             {t("新的默认提供商")}
             <select
@@ -84,14 +102,21 @@ export function DeleteProviderDialog({
             </select>
           </label>
         )}
-        {text.length > 0 && missingKey && (
+        {text.length > 0 && !replacement && (
+          <p role="status">
+            {t(
+              "没有其他可用的文字提供商。更改后需配置文字模型才能继续使用这些功能。",
+            )}
+          </p>
+        )}
+        {text.length > 0 && choice?.missingKey && replacement && (
           <p role="status">
             {t("请为「{0}」填写 API Key。", providerName(replacement))}
           </p>
         )}
         {changes.length > 0 && (
           <>
-            <h3>{t("删除后的设置")}</h3>
+            <h3>{t(updated ? "更改后的设置" : "删除后的设置")}</h3>
             <dl>
               {changes.map(([id, label, value]) => (
                 <div key={id}>
@@ -102,20 +127,20 @@ export function DeleteProviderDialog({
             </dl>
           </>
         )}
-        <p>{t("已保存在本机的 API Key 和请求头会保留。")}</p>
+        {!updated && <p>{t("已保存在本机的 API Key 和请求头会保留。")}</p>}
       </div>
       <footer>
         <button className="secondary" onClick={close}>
           {t("取消")}
         </button>
         <button
-          className="secondary danger"
+          className={updated ? "primary" : "secondary danger"}
           disabled={busy}
           onClick={(event) => {
-            if (event.detail <= 1) remove(replacement.id);
+            if (event.detail <= 1) confirm(replacement?.id);
           }}
         >
-          {t("确认删除")}
+          {t(updated ? "确认更改" : "确认删除")}
         </button>
       </footer>
     </ActionDialog>

@@ -276,6 +276,7 @@ export function Settings({
   latest.current = { draft, snapshot, keys, sync };
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [autoState, setAutoState] = useState("已保存");
+  const [providerDraft, setProviderDraft] = useState(false);
   const [autoError, setAutoError] = useState("");
   const [retriedShortcuts, setRetriedShortcuts] = useState(false);
   const [rejectedShortcut, setRejectedShortcut] = useState<{
@@ -428,6 +429,21 @@ export function Settings({
       if (value) await credential(id);
   }
   useImperativeHandle(flushSetup, () => async () => {
+    if (tab === "text" && providerDraft) {
+      const review = document.querySelector<HTMLButtonElement>(
+        ".model-draft-note .provider-small-button",
+      );
+      if (review) review.focus();
+      else {
+        const field = document.querySelector<HTMLElement>(
+          '.provider-json-field[data-invalid="true"]',
+        );
+        const details = field?.closest("details");
+        if (details) details.open = true;
+        field?.scrollIntoView({ block: "center" });
+      }
+      return false;
+    }
     try {
       await save();
       await flushCredentials();
@@ -580,6 +596,8 @@ export function Settings({
     setDraft(update);
   }
   const unavailable = autoState === "已保存" && shortcutErrors.length > 0;
+  const unsavedProvider =
+    tab === "text" && providerDraft && autoState === "已保存";
   const invalidExclusions =
     tab === "general" && !!exclusionEdit?.issue && autoState === "已保存";
   const unchanged =
@@ -639,23 +657,26 @@ export function Settings({
         <span
           className="autosave-state"
           role="status"
-          data-warning={unavailable || invalidExclusions}
+          data-warning={unavailable || invalidExclusions || unsavedProvider}
         >
           {autoState.includes("中") ? (
             <LoaderCircle size={13} className="spin" />
           ) : autoState === "已保存" &&
             !unavailable &&
+            !unsavedProvider &&
             !unchanged &&
             !invalidExclusions ? (
             <Check size={13} />
           ) : null}
-          {invalidExclusions
-            ? t("排除名单未保存")
-            : unavailable
-              ? t("已保存 · {0} 个快捷键未生效", shortcutErrors.length)
-              : unchanged
-                ? t("快捷键未更改")
-                : t(autoState)}
+          {unsavedProvider
+            ? t("提供商草稿未保存")
+            : invalidExclusions
+              ? t("排除名单未保存")
+              : unavailable
+                ? t("已保存 · {0} 个快捷键未生效", shortcutErrors.length)
+                : unchanged
+                  ? t("快捷键未更改")
+                  : t(autoState)}
         </span>
       </header>
       <div aria-live="polite">
@@ -1138,6 +1159,7 @@ export function Settings({
       )}
       {tab === "text" && (
         <Providers
+          onDraftChange={setProviderDraft}
           providerTarget={navigation?.provider}
           credentialIds={snapshot.credentialIds}
           config={draft}

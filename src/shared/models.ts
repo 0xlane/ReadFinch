@@ -179,25 +179,36 @@ export function providerCanServe(provider: TextProfile, purpose: string) {
   return true;
 }
 
+export function lostModelAssignments(config: Config, updated: TextProfile) {
+  const current = config.providers.find((p) => p.id === updated.id);
+  if (!current) return [];
+  return modelPurposes(config).filter(
+    (purpose) =>
+      purpose.providerId === updated.id &&
+      providerCanServe(current, purpose.id) &&
+      !providerCanServe(updated, purpose.id),
+  );
+}
+
 export function updateProviderModel(
   config: Config,
   updated: TextProfile,
+  replacementId?: string,
 ): Config {
   let next = {
     ...config,
     providers: config.providers.map((p) => (p.id === updated.id ? updated : p)),
   };
-  for (const purpose of modelPurposes(config)) {
-    if (
-      purpose.providerId !== updated.id ||
-      providerCanServe(updated, purpose.id)
-    )
-      continue;
+  for (const purpose of lostModelAssignments(config, updated)) {
     if (purpose.id === "default") {
-      const fallback = next.providers.find(
+      const eligible = next.providers.filter(
         (p) =>
           p.id !== updated.id && p.enabled && providerCanServe(p, "default"),
       );
+      const fallback =
+        eligible.find((p) => p.id === replacementId) ??
+        eligible.find((p) => p.model.trim()) ??
+        eligible[0];
       if (fallback) next = assignProvider(next, purpose.id, fallback.id);
     } else next = assignProvider(next, purpose.id, null);
   }

@@ -233,11 +233,11 @@ try {
   await probeButton("成功").waitFor();
   assert.equal(await failure.count(), 0);
   await page.locator(".provider-advanced summary").click();
-  await page.getByText("草稿未保存").waitFor();
+  await page.getByText("草稿未保存", { exact: true }).waitFor();
   await page.locator(".provider-advanced summary").click();
   assert.equal(await providerOptions.innerText(), '{"seed":');
   await probeButton("恢复上次有效值 · 提供商选项").click();
-  await page.getByText("草稿未保存").waitFor({ state: "detached" });
+  await page.getByText("草稿未保存", { exact: true }).waitFor({ state: "detached" });
   assert.deepEqual(JSON.parse(await providerOptions.innerText()), {
     reasoningEffort: "low",
     seed: 42,

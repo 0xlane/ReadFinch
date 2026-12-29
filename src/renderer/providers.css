@@ -546,6 +546,26 @@
 .provider-removal p {
   margin: 14px 0 0;
 }
+.model-input-field:has(.model-draft-note) {
+  scroll-margin-block: 12px;
+}
+.model-draft-note {
+  margin-top: 10px;
+  padding: 9px 11px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  background: var(--api-hover);
+  border-radius: 8px;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.model-draft-note [role="status"] {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}
 .provider-model-control > .provider-field-heading {
   min-height: 20px;
   margin-bottom: 7px;

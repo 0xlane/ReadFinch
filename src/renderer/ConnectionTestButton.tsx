@@ -7,11 +7,13 @@ type Feedback = "success" | "slow";
 export function ConnectionTestButton({
   identity,
   hasDraft,
+  modelDraft,
   disabled,
   run,
 }: {
   identity: string;
   hasDraft: boolean;
+  modelDraft: boolean;
   disabled: boolean;
   run: () => Promise<{ durationMs: number }>;
 }) {
@@ -72,9 +74,9 @@ export function ConnectionTestButton({
   const Icon = feedback === "slow" ? Hourglass : Check;
   return (
     <>
-      {hasDraft && (
+      {(hasDraft || modelDraft) && (
         <small id={hintId} className="provider-draft">
-          {t("测试将沿用上次有效值")}
+          {t(modelDraft ? "请先确认模型更改" : "测试将沿用上次有效值")}
         </small>
       )}
       <button
@@ -83,7 +85,7 @@ export function ConnectionTestButton({
         data-feedback={feedback ?? undefined}
         disabled={disabled || pending}
         aria-label={label}
-        aria-describedby={hasDraft ? hintId : undefined}
+        aria-describedby={hasDraft || modelDraft ? hintId : undefined}
         aria-busy={pending}
         ref={trigger}
         onClick={() => void test()}
