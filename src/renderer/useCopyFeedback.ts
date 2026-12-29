@@ -3,7 +3,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 type CopyTarget = "source" | "result" | "shortcut";
 
 export function useCopyFeedback(scope?: string) {
-  const [feedback, setFeedback] = useState<CopyTarget | "failed" | null>(null);
+  const [feedback, setFeedback] = useState<
+    { target: CopyTarget; text: string } | "failed" | null
+  >(null);
   const generation = useRef(0);
   const timer = useRef<number | undefined>(undefined);
   const invalidate = useCallback(() => {
@@ -26,7 +28,7 @@ export function useCopyFeedback(scope?: string) {
       await window.readfinch.call("clipboardWrite", { text });
       // A late clipboard completion must not mark another result as copied.
       if (generation.current !== current) return;
-      setFeedback(target);
+      setFeedback({ target, text });
       timer.current = window.setTimeout(() => setFeedback(null), 1500);
     } catch {
       if (generation.current === current) setFeedback("failed");

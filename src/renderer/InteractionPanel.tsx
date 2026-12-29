@@ -107,7 +107,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [editor, setEditor] = useState<{ original?: string } | null>(null);
   const editing = editor !== null;
   const editButton = useRef<HTMLButtonElement>(null);
-  const { copied, copyError, copy, resetCopy } = useCopyFeedback();
+  const {
+    copied: confirmation,
+    copyError,
+    copy,
+    resetCopy,
+  } = useCopyFeedback();
   const [expanded, setExpanded] = useState(false);
   const [sourceOverflows, setSourceOverflows] = useState(false);
   const sourceText = useRef<HTMLParagraphElement>(null);
@@ -773,6 +778,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         ? "Meta+C"
         : "Control+C"
       : undefined;
+  // The answer can keep growing after a successful (or still pending) copy.
+  const copied =
+    confirmation &&
+    confirmation.text === (confirmation.target === "source" ? text : output)
+      ? confirmation.target
+      : null;
   const copiedResult = copied === "result" || copied === "shortcut";
   const readingKey = useEffectEvent((event: KeyboardEvent) => {
     if (session?.id !== sessionId.current) return;

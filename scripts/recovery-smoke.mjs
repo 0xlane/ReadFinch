@@ -15,6 +15,7 @@ const requests = [],
   errors = [];
 let next = "interrupt";
 let legacyReply;
+let append;
 let hints = 0;
 const server = createServer(async (req, res) => {
   let raw = "";
@@ -34,9 +35,11 @@ const server = createServer(async (req, res) => {
   const content =
     legacyReply ??
     (next === "success" ? "Complete " + requests.length : longAnswer);
-  res.write(
-    `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
-  );
+  append = (part) =>
+    res.write(
+      `data: ${JSON.stringify({ choices: [{ delta: { content: part } }] })}\n\n`,
+    );
+  append(content);
   if (next !== "hold") res.end(next === "interrupt" ? "" : "data: [DONE]\n\n");
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -491,22 +494,32 @@ try {
     await button("测试「词典」").click();
   };
   const entry = panel.locator(".definition").filter({ hasText: "a fruit" });
-  const copyEntry = async () => {
+  const copyEntry = async (example = "Fresh") => {
     await entry.waitFor();
     await button("复制结果").click();
     await panel.locator('.rf-inline-tools [title="已复制"]').waitFor();
     assert.equal(
       await app.evaluate(() => globalThis.copies.at(-1)),
-      "orange\n\na fruit\n\nFresh",
+      "orange\n\na fruit\n\n" + example,
     );
   };
   legacyReply = '{"term":"orange","definition":"a fruit","example":"Fresh';
   next = "hold";
   await lookup("orange");
   await copyEntry();
+  append(" oranges");
+  await panel
+    .locator(".example")
+    .filter({ hasText: "Fresh oranges" })
+    .waitFor();
+  assert.notEqual(await button("复制结果").getAttribute("title"), "已复制");
+  assert.equal(
+    await app.evaluate(() => globalThis.copies.at(-1)),
+    "orange\n\na fruit\n\nFresh",
+  );
   await button("停止").click();
   await stopped.waitFor();
-  await copyEntry();
+  await copyEntry("Fresh oranges");
   assert.equal(await button("保存到本地笔记库").count(), 0);
   next = "interrupt";
   await button("重新生成").click();
