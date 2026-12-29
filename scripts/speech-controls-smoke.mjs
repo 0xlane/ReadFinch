@@ -62,6 +62,7 @@ config.providers.push({
   name: "Reading fixture",
 });
 config.tts.onlineProviderId = "speech-fixture";
+config.tts.defaultVoice = "api:alloy";
 config.tts.languageVoices = { en: "api:alloy", zh: "api:nova" };
 config.tts.volume = -100;
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
@@ -289,6 +290,33 @@ try {
   assert.equal(
     await result.locator(".rf-translation").innerText(),
     translation,
+  );
+  await panel.evaluate(() =>
+    window.readfinch.call("window", { command: "dismiss" }),
+  );
+  rejectSpeech = false;
+  const preview = (actionId) =>
+    main.evaluate(
+      (actionId) =>
+        window.readfinch.call("settingsOpen", { tab: "actions", actionId }),
+      actionId,
+    );
+  await preview("sentence");
+  const card = main.locator(".layout-preview");
+  const sentence = button(card, "朗读原句");
+  const stop = button(card, "停止朗读");
+  await sentence.click();
+  await until(() => speech.length === 6, "sentence request");
+  assert.equal(await stop.getAttribute("aria-busy"), "true");
+  assert.equal(await stop.getAttribute("aria-pressed"), "true");
+  await stop.press("Space");
+  await until(() => speech[5].cancelled, "stop while preparing sentence");
+  await sentence.press("Enter");
+  await until(() => speech.length === 7, "second sentence request");
+  await preview("dictionary");
+  await until(() => speech[6].cancelled, "leaving the sentence stops reading");
+  console.log(
+    "Sentence narration can be stopped while loading and ends on card change",
   );
   assert.deepEqual(errors, []);
   console.log(

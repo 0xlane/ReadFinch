@@ -294,6 +294,23 @@ summary {
 .sentence-nav button:enabled:hover {
   background: var(--subtle);
 }
+.sentence-nav button[aria-pressed="true"] {
+  color: var(--accent);
+}
+.sentence-nav .icon-button {
+  width: 23px;
+  height: 23px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sentence-nav .spin {
+    animation: speech-loading 1s linear infinite;
+  }
+}
+@keyframes speech-loading {
+  to {
+    transform: rotate(360deg);
+  }
+}
 .sentence-nav small {
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

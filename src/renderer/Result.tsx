@@ -1,63 +1,17 @@
 import { t } from "../shared/i18n";
-import {
-  clearSpeechError,
-  speakText,
-  stopSpeaking,
-  useSpeechStatus,
-} from "./speech";
-import { useEffect, useId } from "react";
+import { SpeechButton as Speak } from "./SpeechButton";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { WritingResult } from "./WritingResult";
-import { LoaderCircle, Square, Volume2 } from "lucide-react";
 import type { Action } from "../shared/config";
 import type { OutputView } from "../shared/action-output";
 import { structuredResult } from "../shared/result-text";
 import { SchemaResult } from "./SchemaResult";
+export { Speak };
 export { copyableResult } from "../shared/result-text";
 
 const string = (v: unknown) => (typeof v === "string" ? v : "");
-export function Speak({ text, language }: { text: string; language?: string }) {
-  const speech = useSpeechStatus();
-  // The same text can be read in different languages by different controls.
-  // Keep the stop button attached to its reader even while the draft changes.
-  const key = useId();
-  useEffect(() => () => stopSpeaking(key), [key]);
-  useEffect(() => clearSpeechError(key), [key, text, language]);
-  const selected = speech.key === key;
-  const loading = selected && speech.status === "loading";
-  const playing = loading || (selected && speech.status === "playing");
-  function read(tag?: string) {
-    stopSpeaking(key);
-    void speakText(text, tag, { key });
-  }
-  const label = playing ? t("停止朗读") : t("朗读");
-  return (
-    <button
-      className="icon-button"
-      aria-label={label}
-      title={
-        loading
-          ? t("正在准备音频，点击停止")
-          : selected && speech.error
-            ? speech.error
-            : label
-      }
-      aria-busy={loading}
-      aria-pressed={playing}
-      disabled={!playing && !text.trim()}
-      onClick={() => (playing ? stopSpeaking(key) : read(language))}
-    >
-      {loading ? (
-        <LoaderCircle size={15} className="spin" />
-      ) : playing ? (
-        <Square size={12} fill="currentColor" />
-      ) : (
-        <Volume2 size={17} />
-      )}
-    </button>
-  );
-}
+
 export function Result({
   text,
   format,

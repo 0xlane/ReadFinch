@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { annotationSegments, locateAnnotations } from "../shared/annotations";
-import { speakText } from "./speech";
+import { SpeechButton } from "./SpeechButton";
 import { t } from "../shared/i18n";
 import { sentenceRole } from "../shared/result-text";
 
@@ -125,14 +125,7 @@ export function SentenceResult({
         <div className="sentence-inspector-heading">
           <strong>{sentenceRole(selected)}</strong>
           <div className="sentence-nav">
-            <button
-              type="button"
-              aria-label={t("朗读原句")}
-              title={t("朗读原句")}
-              onClick={() => void speakText(source)}
-            >
-              <Volume2 size={15} />
-            </button>
+            <SpeechButton text={source} label={t("朗读原句")} size={15} />
             <button
               type="button"
               aria-label={t("上一处标注")}
