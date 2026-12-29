@@ -3,6 +3,7 @@ import { defaultProxy, ProxySchema } from "./proxy";
 import { ProviderOptionsSchema } from "./provider-options";
 import { iconPosition, legacyIcons } from "./icons";
 import { parseJsonFile } from "./json-file";
+import { actionLabel } from "./i18n";
 import { z } from "zod";
 import { initialTargetLanguage } from "./languages";
 import { inferredModelKind } from "./model-capabilities";
@@ -43,6 +44,7 @@ export const MAX_EXCLUDED_APP_LENGTH = 200;
 import {
   DEFAULT_ACTION_SHORTCUTS,
   currentShortcutPlatform,
+  formatShortcut,
   normalizeShortcut,
   shortcutBindings,
   shortcutConflict,
@@ -1350,12 +1352,9 @@ export function promptVariables(
   );
 }
 export function shortcutPreview(config: Config, platform: string) {
-  return shortcutBindings(config).map(({ label: name, key }) => ({
-    name,
-    key: key.replace(
-      /CommandOrControl|CmdOrCtrl/g,
-      platform === "darwin" ? "Command" : "Control",
-    ),
+  return shortcutBindings(config).map(({ label, key, actionId }) => ({
+    name: actionId ? actionLabel({ id: actionId, name: label }) : label,
+    key: formatShortcut(key, platform),
   }));
 }
 export function cleanupLines(text: string) {

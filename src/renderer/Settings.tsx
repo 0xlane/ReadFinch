@@ -16,7 +16,7 @@ import {
 import { ModelDirectory } from "../shared/model-directory";
 import { bundledDirectory } from "../shared/model-capabilities";
 import { ProviderSelect } from "./ProviderSelect";
-import { providerName } from "../shared/provider-labels";
+import { ConfigImportPreview } from "./ConfigImportPreview";
 import { Providers } from "./Providers";
 import { ProviderKeyField } from "./ProviderKeyField";
 import { SpeechSettings } from "./SpeechSettings";
@@ -1482,81 +1482,42 @@ export function Settings({
             </div>
           )}
           {imported && imported.revision === snapshot.revision && (
-            <section className="settings-card">
-              <h3>
-                {t("导入预览 · schema v")}
-                {imported.config.schemaVersion}
-              </h3>
-              <p>
-                <bdi>{imported.fileName}</bdi> ·{" "}
-                {t(
-                  "{0} 个指令 · {1} 个服务商",
-                  imported.config.actions.length,
-                  imported.config.providers.length,
-                )}
-              </p>
-              {imported.shortcuts.map((s) => (
-                <div className="setting-row compact-row" key={s.name}>
-                  <span>{s.name}</span>
-                  <kbd>{s.key}</kbd>
-                </div>
-              ))}
-              <div className="alert">
-                {imported.config.providers
-                  .filter((p) => imported.missingProviderIds.includes(p.id))
-                  .map((p) => (
-                    <p key={p.id}>
-                      <bdi>{providerName(p)}</bdi>
-                      {t("：需要在本机配置 API Key")}
-                    </p>
-                  ))}
-                <p>
-                  {t("API Key 和 WebDAV 凭据不随配置迁移；离线 OCR 已内置")}
-                </p>
-              </div>
-              <p className="helper">
-                {t(
-                  "合并：相同 ID 使用导入值，保留其他项目。替换：完整采用导入内容，并创建恢复备份。系统快捷键占用情况将在应用后检测。",
-                )}
-              </p>
-              <div className="inline">
-                {(["merge", "replace"] as const).map((mode) => (
-                  <button
-                    className={mode === "merge" ? "primary" : "secondary"}
-                    key={mode}
-                    disabled={busy}
-                    onClick={() =>
-                      transfer(async () => {
-                        try {
-                          onSnapshot(
-                            await window.readfinch.call("applyImport", {
-                              token: imported.token,
-                              mode,
-                              revision: imported.revision,
-                            }),
-                          );
-                          return t("配置导入成功，旧配置已备份");
-                        } finally {
-                          setImported(null);
-                        }
-                      })
-                    }
-                  >
-                    {mode === "merge" ? t("合并配置") : t("备份并替换")}
-                  </button>
-                ))}
+            <ConfigImportPreview
+              key={imported.token}
+              preview={imported}
+              local={snapshot.config}
+              busy={busy}
+              cancel={() => {
+                setImported(null);
+                chooseFile.current?.focus();
+              }}
+            >
+              {(["merge", "replace"] as const).map((mode) => (
                 <button
-                  className="secondary"
+                  className={mode === "merge" ? "primary" : "secondary"}
+                  key={mode}
                   disabled={busy}
-                  onClick={() => {
-                    setImported(null);
-                    chooseFile.current?.focus();
-                  }}
+                  onClick={() =>
+                    transfer(async () => {
+                      try {
+                        onSnapshot(
+                          await window.readfinch.call("applyImport", {
+                            token: imported.token,
+                            mode,
+                            revision: imported.revision,
+                          }),
+                        );
+                        return t("配置导入成功，旧配置已备份");
+                      } finally {
+                        setImported(null);
+                      }
+                    })
+                  }
                 >
-                  {t("取消")}
+                  {mode === "merge" ? t("合并配置") : t("备份并替换")}
                 </button>
-              </div>
-            </section>
+              ))}
+            </ConfigImportPreview>
           )}
           <section className="settings-card">
             <div className="setting-row">

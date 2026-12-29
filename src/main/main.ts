@@ -2833,6 +2833,8 @@ async function handle(
       pendingImport = { token: randomUUID(), config, revision: store.revision };
       return {
         ...pendingImport,
+        // Compare against the same localized defaults shown in settings.
+        config: localizeBuiltinConfig(config, interfaceLocale()),
         fileName: path.basename(file.filePaths[0]),
         shortcuts: shortcutPreview(config, process.platform),
         missingProviderIds: config.providers

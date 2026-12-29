@@ -273,6 +273,56 @@ await run(
     await replace.waitFor({ state: "hidden" });
     assert.ok(await choose.evaluate((el) => document.activeElement === el));
 
+    const sample = make("Same name");
+    const p = sample.providers[0];
+    Object.assign(p, { requiresKey: true, model: "sample-large" });
+    sample.providers.push({ ...p, id: "second", model: "m".repeat(180) });
+    sample.actions[0].name = sample.actions[1].name = "Same command";
+    sample.actions[0].shortcut = "Alt+Shift+1";
+    sample.actions[1].shortcut = "Alt+Shift+2";
+    sample.actions.pop();
+    sample.selection.automatic = true;
+    const removed = sample.selection.excludedApps.pop();
+    sample.selection.excludedApps[0] =
+      sample.selection.excludedApps[0].toUpperCase();
+    sample.localNotebases.push({
+      id: "terms",
+      name: "Terms",
+      columns: [{ id: "word", name: "Word", type: "string" }],
+    });
+    const reviewFile = path.join(data, "preview.json");
+    await writeFile(reviewFile, JSON.stringify(parseConfig(sample)));
+    await pick(reviewFile);
+    const review = main.locator(".config-import");
+    await review.waitFor();
+    assert.ok(await review.evaluate((el) => document.activeElement === el));
+    await feedback("备份并替换");
+    assert.match(await review.innerText(), /2 个账号需要 API Key/);
+    assert.match(await review.innerText(), /合并会保留 1 个仅在本机的项目/);
+    assert.match(await review.innerText(), /将移除 1 条排除规则/);
+    assert.match(await review.innerText(), /将开启自动划词/);
+    await main.keyboard.press("Tab");
+    await main.keyboard.press("Enter");
+    await review.getByText(/sample-large/).waitFor();
+    const rows = review.locator("details").first().locator(".import-item");
+    assert.equal(await rows.count(), 2);
+    assert.match(await rows.first().innerText(), /Current.*→.*Same name/);
+    assert.ok(
+      await review.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+    );
+    for (const summary of (await review.locator("summary").all()).slice(1))
+      await summary.click();
+    assert.equal(await review.locator("kbd").count(), 2);
+    assert.match(await review.innerText(), /Terms/);
+    assert.ok((await review.innerText()).includes(removed));
+    await main.keyboard.press("Escape");
+    await review.waitFor({ state: "hidden" });
+    assert.ok(await choose.evaluate((el) => document.activeElement === el));
+    assert.equal((await call("snapshot")).config.selection.automatic, false);
+    console.log(
+      "Preview shows local changes, excluded rules and duplicate names before any settings are applied.",
+    );
+
     await pick(first);
     await replace.waitFor();
     const changed = await call("snapshot");

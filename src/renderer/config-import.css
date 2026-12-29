@@ -1,0 +1,41 @@
+.config-import {
+  scroll-margin-top: 12px;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.config-import details {
+  border-top: 1px solid var(--line);
+  margin: 0;
+  font-size: 12px;
+}
+.config-import summary {
+  color: var(--text);
+  padding: 8px 0;
+}
+.config-import summary span {
+  color: var(--muted);
+  margin-left: 12px;
+}
+.config-import summary span + strong {
+  margin-left: 12px;
+}
+.config-import strong {
+  color: var(--warning);
+  font-weight: 500;
+}
+.config-import .import-item {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 4px 0 6px 14px;
+}
+.config-import .import-item bdi {
+  white-space: pre-wrap;
+}
+.config-import details p {
+  margin: 0 0 8px 14px;
+  color: var(--muted);
+}
+.config-import .inline {
+  margin-top: 14px;
+}
