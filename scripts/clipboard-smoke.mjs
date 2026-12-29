@@ -207,9 +207,8 @@ try {
   assert.equal((await info()).source, "empty");
   console.log("A delayed clipboard read cannot overwrite another draft");
 
-  const typedId = (await info()).id;
-  for (const composing of [false, true]) {
-    await source.fill("");
+  async function pendingClipboard() {
+    await sample({ delayed: true });
     await panel.evaluate(() => {
       window.opening = false;
       const off = window.readfinch.on("inputReadStarted", () => {
@@ -223,6 +222,11 @@ try {
       });
     });
     await panel.waitForFunction(() => window.opening);
+  }
+  const typedId = (await info()).id;
+  for (const composing of [false, true]) {
+    await source.fill("");
+    await pendingClipboard();
     if (composing) await source.dispatchEvent("compositionstart");
     else await source.fill("Typing before the clipboard was ready");
     await app.evaluate(() => globalThis.pendingRead.resolve("Late clipboard"));
@@ -423,9 +427,21 @@ try {
   await panel.getByText("点击识别后，将原图发送到「Alternate OCR」").waitFor();
   assert.equal(requests.length, 0);
   assert.equal(await again.count(), 0);
+  const chosenImage = (await info()).id;
+  await pendingClipboard();
   await recognize.click();
   await panel.waitForFunction(
     () => document.querySelector(".source-editor")?.value === "OCR test result",
+  );
+  await app.evaluate(() =>
+    globalThis.pendingRead.resolve("Old clipboard text"),
+  );
+  await main.evaluate(() => window.pending);
+  assert.equal((await info()).id, chosenImage);
+  assert.equal(await source.inputValue(), "OCR test result");
+  await sample({ image: true });
+  console.log(
+    "Recognizing the current image supersedes a pending clipboard read",
   );
   assert.equal(requests.length, 1);
   assert.equal(requests[0].model, "alternate");

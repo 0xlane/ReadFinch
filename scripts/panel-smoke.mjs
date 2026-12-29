@@ -213,9 +213,30 @@ try {
     ),
   );
   assert.equal(requests.length, 0);
+  const submission = (await info(first)).id;
+  await app.evaluate(({ clipboard }) => {
+    const read = async () => {
+      globalThis.heldRead = Promise.withResolvers();
+      return globalThis.heldRead.promise;
+    };
+    clipboard.readText = read;
+    if (clipboard.readText !== read) throw Error("Cannot isolate clipboard");
+  });
+  await main.evaluate(() => {
+    window.pending = window.readfinch.call("panelOpen", {
+      source: "clipboard",
+    });
+  });
+  await until(() => app.evaluate(() => !!globalThis.heldRead), "pending read");
   await editor.press("Enter");
   await until(() => requests.length === 1, "first request");
+  await app.evaluate(() => globalThis.heldRead.resolve("Old clipboard text"));
+  await main.evaluate(() => window.pending);
   const translating = await info(first);
+  assert.equal(translating.id, submission);
+  checks.push(
+    "Enter submits the existing draft even while a clipboard read is pending",
+  );
   await app.evaluate(({ clipboard }) => {
     const busy = async () => {
       throw Error("fixture clipboard busy");

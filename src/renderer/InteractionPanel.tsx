@@ -209,7 +209,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setConfidence(replacement.confidence);
     } else setKeptOcrText(true);
   }
+  const pendingInputRead = useRef(0);
+  function cancelInputRead() {
+    if (!pendingInputRead.current) return;
+    void window.readfinch.call("cancelInputRead", {
+      generation: pendingInputRead.current,
+    });
+    pendingInputRead.current = 0;
+  }
   function stop() {
+    // Running or retrying the current text or image is a new decision even
+    // when pressing Enter or clicking a command produces no input event.
+    cancelInputRead();
     finishOcr(false);
     resetCopy();
     translationIntent.current++;
@@ -243,18 +254,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     else editSource(text);
   });
   useEffect(() => {
-    let pendingInputRead = 0;
-    function keepDraft() {
-      if (!pendingInputRead) return;
-      void window.readfinch.call("cancelInputRead", {
-        generation: pendingInputRead,
-      });
-      pendingInputRead = 0;
-    }
     function receive(value: Interaction | null) {
       if (!value || sessionId.current === value.id) return;
       dismissPanelSelect();
-      pendingInputRead = 0;
+      pendingInputRead.current = 0;
       setClipboardError(
         value.source === "empty" ? (value.clipboardNotice ?? "") : "",
       );
@@ -299,11 +302,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       window.readfinch.on("interaction", receive),
       window.readfinch.on("focusInputDraft", (id) => focusInputDraft(id)),
       window.readfinch.on("inputReadStarted", (generation) => {
-        pendingInputRead = generation;
+        pendingInputRead.current = generation;
         setClipboardError("");
       }),
       window.readfinch.on("clipboardError", (message) => {
-        pendingInputRead = 0;
+        pendingInputRead.current = 0;
         setClipboardError(message);
       }),
       window.readfinch.on("noteSuggestions", (value) => {
@@ -315,7 +318,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       ),
       window.readfinch.on("hidden", () => {
         dismissPanelSelect();
-        pendingInputRead = 0;
+        pendingInputRead.current = 0;
         setClipboardError("");
         setPrevious(null);
         stop();
@@ -377,12 +380,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     addEventListener("keydown", key);
     addEventListener("blur", dismissPanelSelect);
     const edits = ["input", "compositionstart", "paste", "drop"];
-    for (const event of edits) addEventListener(event, keepDraft, true);
+    for (const event of edits) addEventListener(event, cancelInputRead, true);
     return () => {
       offs.forEach((off) => off());
       removeEventListener("keydown", key);
       removeEventListener("blur", dismissPanelSelect);
-      for (const event of edits) removeEventListener(event, keepDraft, true);
+      for (const event of edits)
+        removeEventListener(event, cancelInputRead, true);
     };
   }, []);
   useEffect(() => {
