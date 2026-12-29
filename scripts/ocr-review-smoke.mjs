@@ -11,6 +11,7 @@ const dir = path.resolve(".local/ocr-review-" + Date.now());
 await mkdir(dir, { recursive: true });
 console.log(dir);
 let mode = "stream";
+const longReading = "OCR line.\n".repeat(10000) + "🐦 END";
 const requests = [];
 const server = createServer(async (req, res) => {
   let body = "";
@@ -21,7 +22,12 @@ const server = createServer(async (req, res) => {
     return;
   }
   res.writeHead(200, { "content-type": "text/event-stream" });
-  const content = mode === "stream" ? "Partial result" : "New complete text";
+  const content =
+    mode === "large"
+      ? longReading
+      : mode === "stream"
+        ? "Partial result"
+        : "New complete text";
   res.write(
     `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
   );
@@ -213,13 +219,47 @@ try {
   );
   assert.equal(requests.length, 7, "A new lookup can reuse the refreshed OCR");
   console.log("OCR retry bypasses an earlier cached recognition");
+  mode = "large";
+  await button("重新识别").click();
+  await panel.waitForFunction(() =>
+    document.querySelector(".source-editor")?.value.endsWith("🐦 END"),
+  );
+  const longJoined = longReading.replaceAll("\n", " ");
+  const checkReading = async (expected) => {
+    const value = await source.inputValue();
+    assert.equal(value.length, expected.length);
+    assert.ok(value === expected);
+    assert.equal(await source.evaluate((el) => el.maxLength), 100000);
+  };
+  await checkReading(longReading);
+  await button("合并断行").click();
+  await checkReading(longJoined);
+  await source.press(modifier + "+z");
+  await checkReading(longReading);
+  await source.press(modifier + "+Shift+z");
+  await checkReading(longJoined);
+  await button("撤销合并").click();
+  await checkReading(longReading);
+  await source.press(modifier + "+Shift+z");
+  await checkReading(longJoined);
+  await button("撤销合并").click();
+  await checkReading(longReading);
+  console.log(
+    "Long recognized passages retain every character through join, undo, redo and restore.",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Empty local recognition keeps the prior text. A fresh image streams independently",
   );
 } catch (error) {
   if (panel && !panel.isClosed()) {
-    console.error(await panel.locator("body").innerText(), requests);
+    console.error(
+      await panel
+        .locator("body")
+        .innerText({ timeout: 2000 })
+        .catch(() => "Panel unresponsive"),
+      requests,
+    );
     await panel
       .screenshot({ path: path.join(dir, "failure.png"), timeout: 2000 })
       .catch(() => {});
