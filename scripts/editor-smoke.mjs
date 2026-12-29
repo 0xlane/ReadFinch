@@ -16,6 +16,16 @@ const server = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   const { messages, model } = JSON.parse(raw);
+  if (messages[0].content.startsWith("Suggest vocabulary notes")) {
+    const content = JSON.stringify({
+      notes: [{ term: "flower", summary: "花", result: "花朵" }],
+    });
+    res.writeHead(200, { "content-type": "text/event-stream" });
+    res.end(
+      `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`,
+    );
+    return;
+  }
   requests.push(messages);
   models.push(model);
   const content = "Reply " + requests.length;
@@ -218,6 +228,27 @@ try {
   assert.equal(models.at(-1), "second");
   console.log(
     "Clean source-language changes retranslate, but preference changes never submit a draft",
+  );
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.noteSuggestion.enabled = true;
+    config.noteSuggestion.actionId = "revise";
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  await open("empty", "translate");
+  await source.fill("A flower opens.");
+  await source.press("Enter");
+  await reply(9, "translate");
+  const suggestions = panel.getByRole("region", { name: "猜你想存" });
+  await suggestions.getByRole("checkbox", { name: "flower" }).waitFor();
+  await button("展开原文").click();
+  await button("重新生成").click();
+  await reply(10, "translate");
+  await suggestions.getByRole("checkbox", { name: "flower" }).waitFor();
+  assert.equal(await panel.locator(".rf-result").count(), 1);
+  assert.equal(await panel.getByText("Reply 9", { exact: true }).count(), 0);
+  console.log(
+    "A note suggestion cannot leave an old translation or duplicate its controls",
   );
   assert.deepEqual(errors, []);
 } catch (error) {
