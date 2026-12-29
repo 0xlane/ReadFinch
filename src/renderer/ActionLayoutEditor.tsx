@@ -32,6 +32,7 @@ import {
 import { t } from "../shared/i18n";
 import { localizedSample } from "../shared/action-samples";
 import { SchemaResult } from "./SchemaResult";
+import { SpeechNotice } from "./ReadingNotice";
 import { ActionDialog } from "./ActionFields";
 import type { LiquidHandle } from "./LiquidEditor";
 import { unusedFields } from "./action-layout";
@@ -64,10 +65,12 @@ function Preview({
   action,
   update,
   locked,
+  inDialog,
 }: {
   action: Action;
   update: (s: OutputSample) => void;
   locked: boolean;
+  inDialog: boolean;
 }) {
   const [width, setWidth] = useState(500),
     [theme, setTheme] = useState<"light" | "dark" | null>(null),
@@ -163,6 +166,7 @@ function Preview({
           />
         </div>
       </div>
+      {inDialog && <SpeechNotice />}
       {edit && draft && (
         <ActionDialog title={t("示例数据")} close={() => setEdit(false)}>
           <p className="hint">
@@ -279,10 +283,11 @@ export function ActionLayoutEditor({
   const area = useRef<LiquidHandle>(null);
   const value = action.layout ?? defaultLayout,
     fields = action.outputSchema!,
-    preview = (
+    preview = (inDialog: boolean) => (
       <Preview
         action={action}
         locked={locked}
+        inDialog={inDialog}
         update={(sample) => update({ sample })}
       />
     );
@@ -321,7 +326,8 @@ export function ActionLayoutEditor({
           {t("使用 HTML + Liquid 排版，回答时字段会逐步填入。")}
         </p>
       )}
-      {preview}
+      {preview(false)}
+      {!open && <SpeechNotice windowFooter />}
       {locked && (
         <div className="layout-source">
           <button
@@ -465,7 +471,7 @@ export function ActionLayoutEditor({
                 </label>
               )}
             </div>
-            {preview}
+            {preview(true)}
           </div>
           {reset && (
             <ActionDialog

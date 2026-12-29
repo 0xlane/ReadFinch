@@ -35,6 +35,7 @@ import {
 import { ActionDialog } from "./ActionFields";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { Result, copyableResult } from "./Result";
+import { SpeechNotice } from "./ReadingNotice";
 
 const mac = currentShortcutPlatform() === "darwin";
 
@@ -476,6 +477,7 @@ export function LocalNotebook({
                           finished
                         />
                       )}
+                      <SpeechNotice windowFooter />
                       <div className="note-provenance">
                         {[
                           note.sourceApp,

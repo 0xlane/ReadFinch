@@ -7,6 +7,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { _electron as electron } from "playwright";
 import { capturePanel } from "./capture-panel.mjs";
 import { defaultConfig } from "../src/shared/config.ts";
+import { LocalNotes } from "../src/core/local-notes.ts";
 
 const dir = path.resolve(".local/speech-controls-" + Date.now());
 await mkdir(dir, { recursive: true });
@@ -79,6 +80,24 @@ config.tts.defaultVoice = "api:alloy";
 config.tts.languageVoices = { en: "api:alloy", zh: "api:nova" };
 config.tts.volume = -100;
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const notes = new LocalNotes(path.join(dir, "local-notes.sqlite"));
+const [noteId] = notes.saveMany([
+  {
+    notebook: "Reading",
+    actionId: "dictionary",
+    actionName: "词典",
+    source: phrase,
+    format: "dictionary",
+    result: JSON.stringify({
+      term: phrase,
+      definition: "a bird at dawn ".repeat(1000),
+    }),
+    sourceApp: "Reader",
+    model: "Fixture",
+    targetLanguage: "English",
+  },
+]);
+notes.close();
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 let app, panel;
@@ -431,6 +450,50 @@ try {
   await until(() => speech[13].cancelled, "stop the custom card");
   console.log(
     "Dictionary controls and bilingual readings switch independently",
+  );
+  rejectSpeech = true;
+  const issue = main
+    .getByRole("alert")
+    .filter({ hasText: "语音服务不支持当前请求" });
+  const visibleFooter = async () => {
+    await issue.waitFor();
+    assert.ok(
+      await issue.evaluate((el) => {
+        const { top, bottom } = el.getBoundingClientRect();
+        return (
+          top >=
+            document.querySelector(".settings-content").getBoundingClientRect()
+              .bottom && bottom <= innerHeight + 1
+        );
+      }),
+      "the speech error should fit below the scroll area",
+    );
+  };
+  await sentence.click();
+  await visibleFooter();
+  await button(issue, "关闭通知").click();
+  await issue.waitFor({ state: "detached" });
+  await preview("bilingual");
+  await button(main, "编辑版式").click();
+  const dialog = main.getByRole("dialog", { name: "编辑版式" });
+  await button(dialog, "中文").click();
+  await dialog.getByRole("alert").waitFor();
+  assert.equal(await main.locator(".reading-notice").count(), 1);
+  await button(issue, "文本转语音").click();
+  await language.waitFor();
+  assert.equal(await language.inputValue(), "zh");
+  await issue.waitFor({ state: "detached" });
+  await main.evaluate(
+    (noteId) => window.readfinch.call("settingsOpen", { tab: "notes", noteId }),
+    noteId,
+  );
+  await button(main.locator(".note-detail"), "朗读").click();
+  await visibleFooter();
+  await preview("dictionary");
+  await word.waitFor();
+  await issue.waitFor({ state: "detached" });
+  console.log(
+    "A single speech error stays visible in previews, the editor and saved notes",
   );
   assert.deepEqual(errors, []);
   console.log(

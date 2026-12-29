@@ -3,7 +3,8 @@ import { withProviderNames } from "../shared/provider-labels";
 import { missingProviderKey } from "../shared/headers";
 import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
-import { clearSpeechError, stopSpeaking, useSpeechStatus } from "./speech";
+import { stopSpeaking } from "./speech";
+import { ReadingNotice, SpeechNotice } from "./ReadingNotice";
 import {
   isComposing,
   readingBlock,
@@ -13,14 +14,7 @@ import {
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
 import { OcrLineJoin } from "./OcrLineJoin";
-import {
-  useEffect,
-  useEffectEvent,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
   Pin,
@@ -69,28 +63,6 @@ import { ResultFind } from "./ResultFind";
 import { snapshotOutput, streamingValues } from "../shared/action-output";
 import { connectedBook } from "../shared/notebases";
 import { Thinking, finishThinking, type ThinkingState } from "./Thinking";
-
-function PanelNotice({
-  children,
-  onDismiss,
-}: {
-  children: ReactNode;
-  onDismiss: () => void;
-}) {
-  return (
-    <div className="alert error" role="alert">
-      <div>{children}</div>
-      <button
-        className="icon-button"
-        aria-label={t("关闭通知")}
-        title={t("关闭通知")}
-        onClick={onDismiss}
-      >
-        <X size={15} />
-      </button>
-    </div>
-  );
-}
 
 export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [session, setSession] = useState<Interaction | null>(null);
@@ -141,7 +113,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const clickedText = useRef<Element | null>(null);
   const sourceEditor = useRef<HTMLTextAreaElement>(null);
   const [savedNote, setSavedNote] = useState("");
-  const narration = useSpeechStatus();
   const [confirmBook, setConfirmBook] = useState(false),
     [savingNote, setSavingNote] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionCardData | null>(
@@ -1786,26 +1757,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         )}
         {resultNotice && !hasEdits && jobNotice}
         {copyError && (
-          <PanelNotice onDismiss={resetCopy}>
+          <ReadingNotice onDismiss={resetCopy}>
             {t("复制失败，请重试")}
-          </PanelNotice>
+          </ReadingNotice>
         )}
-        {narration.error && (
-          <PanelNotice onDismiss={() => clearSpeechError(narration.key)}>
-            {narration.error}{" "}
-            <button
-              className="text-button"
-              onClick={() =>
-                void window.readfinch.call("settingsOpen", {
-                  tab: "tts",
-                  speechLanguage: narration.language,
-                })
-              }
-            >
-              {t("文本转语音")}
-            </button>
-          </PanelNotice>
-        )}
+        <SpeechNotice />
       </div>
       <footer className="rf-footer">
         {missingSelection ? (
