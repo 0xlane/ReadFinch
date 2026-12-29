@@ -21,7 +21,10 @@
 .glyph-popover {
   display: flex;
   flex-direction: column;
+  /* Keep the search field and pager still as results change above the trigger. */
+  height: 332px;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .glyph-popover[data-above="true"] {
   top: auto;
@@ -736,9 +739,11 @@
 .glyph-grid {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
+  align-content: start;
   gap: 2px;
-  max-height: 186px;
+  flex: 1;
   overflow: auto;
+  overscroll-behavior: contain;
 }
 .glyph-grid button {
   min-width: 0;
@@ -760,9 +765,16 @@
   font-size: 11px;
   color: var(--api-muted);
   border-top: 1px solid var(--api-line);
-  min-height: 25px;
+  min-height: 36px;
+}
+.glyph-popover > footer button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
+  background: transparent;
 }
 .glyph-empty {
+  grid-column: 1 / -1;
+  text-align: center;
   padding: 13px 2px;
   color: var(--api-muted);
 }

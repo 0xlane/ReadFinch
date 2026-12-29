@@ -409,6 +409,46 @@ try {
   await button("空白").click();
   await button("选择指令图标").click();
   const icon = main.getByLabel("搜索图标", { exact: true });
+  const picker = main.getByRole("dialog", { name: "选择指令图标" });
+  const grid = picker.locator(".glyph-grid");
+  const firstRowVisible = () => grid.evaluate((el) => el.scrollTop === 0);
+  const scrollToEnd = () =>
+    grid.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop;
+    });
+  const searchY = (await icon.boundingBox()).y;
+  for (const query of ["tabler:book-2", "not-an-existing-icon-123", "book"]) {
+    await icon.fill(query);
+    assert.ok(
+      Math.abs((await icon.boundingBox()).y - searchY) < 1,
+      "search moved while filtering",
+    );
+  }
+  const pager = picker.locator("footer small");
+  assert.equal(await pager.innerText(), "1/2");
+  assert.ok((await scrollToEnd()) > 0);
+  await button("下一页").click();
+  assert.equal(await pager.innerText(), "2/2");
+  assert.ok(await firstRowVisible());
+  assert.ok(await button("下一页").isDisabled());
+  await main.keyboard.press("Enter");
+  assert.equal(await pager.innerText(), "2/2");
+  await button("上一页").click();
+  assert.equal(await pager.innerText(), "1/2");
+  assert.ok(await button("上一页").isDisabled());
+  await icon.fill("");
+  await button("Tabler").click();
+  assert.ok((await scrollToEnd()) > 0);
+  await button("Remix").click();
+  assert.ok(await firstRowVisible());
+  assert.ok((await scrollToEnd()) > 0);
+  await icon.fill("arrow");
+  assert.ok(await firstRowVisible());
+  await button("常用").click();
+  console.log(
+    "Icon search stays put, new results start at the top and both page boundaries stay open",
+  );
   await icon.fill("书");
   await ime(icon, "Escape");
   assert.ok(await icon.isVisible());

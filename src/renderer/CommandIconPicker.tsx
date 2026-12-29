@@ -59,14 +59,23 @@ export function CommandIconPicker({
   const id = useId(),
     root = useRef<HTMLDivElement>(null),
     trigger = useRef<HTMLButtonElement>(null),
+    grid = useRef<HTMLDivElement>(null),
     search = useRef<HTMLInputElement>(null);
   useEffect(() => setDraft(current), [current]);
+  useLayoutEffect(() => {
+    if (grid.current) grid.current.scrollTop = 0;
+  }, [family, query, page]);
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
       const field = root.current!,
         rect = field.getBoundingClientRect();
       const container = field.closest("main")!.getBoundingClientRect();
+      const anchor = trigger.current!.getBoundingClientRect();
+      if (anchor.bottom <= container.top || anchor.top >= container.bottom) {
+        setOpen(false);
+        return;
+      }
       const top = rect.top - container.top - 8,
         bottom = container.bottom - rect.bottom - 8;
       const above = bottom < 332 && top > bottom;
@@ -218,7 +227,12 @@ export function CommandIconPicker({
               </button>
             ))}
           </div>
-          <div className="glyph-grid" role="group" aria-label={t("图标候选")}>
+          <div
+            className="glyph-grid"
+            ref={grid}
+            role="group"
+            aria-label={t("图标候选")}
+          >
             {matches.slice(page * size, (page + 1) * size).map((icon) => (
               <button
                 key={icon}
@@ -230,10 +244,12 @@ export function CommandIconPicker({
                 <ActionIcon icon={icon} size={20} />
               </button>
             ))}
+            {!matches.length && (
+              <div role="status" className="glyph-empty">
+                {t("没有匹配的图标")}
+              </div>
+            )}
           </div>
-          {!matches.length && (
-            <div className="glyph-empty">{t("没有匹配的图标")}</div>
-          )}
           <footer>
             <span>
               {t(
@@ -246,11 +262,15 @@ export function CommandIconPicker({
             {pages > 1 && (
               <>
                 <span className="grow" />
+                {/* A native disabled button blurs on the last step, dismissing the popover. */}
                 <button
                   className="icon-button"
                   aria-label={t("上一页")}
-                  disabled={!page}
-                  onClick={() => setPage(page - 1)}
+                  aria-disabled={!page}
+                  tabIndex={page ? 0 : -1}
+                  onClick={() => {
+                    if (page > 0) setPage(page - 1);
+                  }}
                 >
                   <ChevronLeft size={14} />
                 </button>
@@ -260,8 +280,11 @@ export function CommandIconPicker({
                 <button
                   className="icon-button"
                   aria-label={t("下一页")}
-                  disabled={page >= pages - 1}
-                  onClick={() => setPage(page + 1)}
+                  aria-disabled={page >= pages - 1}
+                  tabIndex={page < pages - 1 ? 0 : -1}
+                  onClick={() => {
+                    if (page < pages - 1) setPage(page + 1);
+                  }}
                 >
                   <ChevronRight size={14} />
                 </button>
