@@ -18,10 +18,35 @@ import {
   JobGate,
 } from "../src/core/providers";
 import { readFile } from "node:fs/promises";
+import { providerAuth } from "../src/core/provider-http";
+import { hasAuthHeader, missingProviderKey } from "../src/shared/headers";
 import {
   chatRequestOptions,
   parseProviderOptions,
 } from "../src/shared/provider-options";
+
+test("command setup and the transport recognize the same nonempty auth headers", () => {
+  const p = createProvider("openai", "account");
+  for (const name of [
+    "Authorization",
+    "X-API-key",
+    "Api-Key",
+    "X-Goog-API-Key",
+  ]) {
+    const headers = { [name]: "local-fixture" };
+    assert.ok(hasAuthHeader(providerAuth({ ...p, headers }, undefined)));
+    assert.throws(() =>
+      providerAuth({ ...p, headers: { [name]: "  " } }, undefined),
+    );
+  }
+  assert.equal(hasAuthHeader(new Headers({ "X-Project": "test" })), false);
+  assert.equal(missingProviderKey(p, ["headers:other"]), true);
+  assert.equal(missingProviderKey(p, ["headers:account"]), false);
+  assert.equal(missingProviderKey(p, ["text:account"]), false);
+  const deeplx = createProvider("deeplx", "account");
+  assert.equal(missingProviderKey(deeplx, ["headers:account"]), true);
+  assert.equal(missingProviderKey(deeplx, ["text:account"]), false);
+});
 
 test("provider options preserve valid JSON and protect request-owned fields", () => {
   assert.equal(parseProviderOptions("  "), undefined);

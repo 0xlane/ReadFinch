@@ -10,6 +10,7 @@ const dir = path.resolve(".local/provider-setup-" + Date.now());
 await mkdir(dir, { recursive: true });
 console.log(dir);
 const requests = [];
+let usedCustomAuth = false;
 const server = createServer(async (req, res) => {
   if (req.method === "GET") {
     res
@@ -20,6 +21,7 @@ const server = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   requests.push(JSON.parse(raw));
+  usedCustomAuth = req.headers.authorization === "Bearer local-header-fixture";
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end(
     'data: {"choices":[{"delta":{"content":"Fixture translation"}}]}\n\ndata: [DONE]\n\n',
@@ -178,6 +180,34 @@ try {
     "Closing setup restores the original text and context and waits for an explicit request",
   );
 
+  const setHeaders = (value) =>
+    main.evaluate((args) => window.readfinch.call("providerHeaders", args), {
+      id: second.id,
+      endpoint: second.endpoint,
+      value: JSON.stringify(value),
+    });
+  await setKey("");
+  await setHeaders({ "X-Project": "readfinch" });
+  await button(panel, "重新生成").click();
+  await configure.waitFor();
+  await setHeaders({ aUtHoRiZaTiOn: "Bearer local-header-fixture" });
+  await run.waitFor();
+  const publicState = await panel.evaluate(() =>
+    window.readfinch.call("snapshot"),
+  );
+  assert.ok(!JSON.stringify(publicState).includes("local-header-fixture"));
+  assert.equal(requests.length, 1);
+  await run.click();
+  await panel.getByText("Fixture translation").waitFor();
+  assert.equal(requests.length, 2);
+  assert.equal(usedCustomAuth, true);
+  await setHeaders({});
+  await button(panel, "重新生成").click();
+  await configure.waitFor();
+  console.log(
+    "Only auth headers satisfy setup and their values stay out of panel snapshots",
+  );
+
   await main.evaluate(() =>
     window.readfinch.call("settingsOpen", { tab: "text" }),
   );
@@ -205,7 +235,7 @@ try {
   await closeSettings();
   assert.equal(await visible(), false);
   assert.equal(await source.inputValue(), "A different draft");
-  assert.equal(requests.length, 1);
+  assert.equal(requests.length, 2);
   assert.deepEqual(errors, []);
   console.log(
     "OCR management and a missing model both open the intended provider without sending text",

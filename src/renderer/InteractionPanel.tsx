@@ -1,4 +1,5 @@
 import { isTranslationOnly } from "../shared/provider-presets";
+import { missingProviderKey } from "../shared/headers";
 import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
 import { stopSpeaking, useSpeechStatus } from "./speech";
@@ -144,10 +145,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   );
   const availableOcr = ocrProfiles(cfg);
   const selectedOcr = availableOcr.find((item) => item.id === ocrProfile);
-  const missingKey =
-    !!provider &&
-    provider.requiresKey &&
-    !snapshot.credentialIds.includes("text:" + provider.id);
+  const missingKey = missingProviderKey(provider, snapshot.credentialIds);
   const configured =
     !!provider &&
     (!!provider.model || isTranslationOnly(provider)) &&
@@ -453,13 +451,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       targetLanguage: targetOverride ?? target,
       providerId: selectedId,
     });
-    const needsKey =
-      selected &&
-      selected.requiresKey &&
-      !snapshot.credentialIds.includes("text:" + selected.id);
     if (
       !selected ||
-      needsKey ||
+      missingProviderKey(selected, snapshot.credentialIds) ||
       (!binding.model && !isTranslationOnly(selected))
     ) {
       setPhase("setup");

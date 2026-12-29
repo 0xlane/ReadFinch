@@ -14,6 +14,7 @@ import type {
 import type { TextProfile } from "../shared/config";
 import { providerProtocol } from "../shared/provider-presets";
 import { t } from "../shared/i18n";
+import { AUTH_HEADER_NAMES } from "../shared/headers";
 import type { CompletionUpdate } from "../shared/completion";
 import { CompletionProgress } from "./completion-progress";
 import {
@@ -33,13 +34,7 @@ function settings(
   const customFetch: typeof fetch = async (input, init) => {
     const headers = new Headers(init?.headers);
     // The SDK never reads ambient credentials: authentication belongs to this account.
-    for (const name of [
-      "authorization",
-      "x-api-key",
-      "x-goog-api-key",
-      "api-key",
-    ])
-      headers.delete(name);
+    for (const name of AUTH_HEADER_NAMES) headers.delete(name);
     for (const [name, value] of configured) headers.set(name, value);
     const url =
       typeof input === "string"

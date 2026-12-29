@@ -1,4 +1,31 @@
 import { t } from "./i18n";
+import type { TextProfile } from "./config";
+import { requiresApiKey } from "./provider-presets";
+
+export const AUTH_HEADER_NAMES = [
+  "authorization",
+  "x-api-key",
+  "api-key",
+  "x-goog-api-key",
+] as const;
+
+export function hasAuthHeader(headers: Headers) {
+  return AUTH_HEADER_NAMES.some((name) => headers.get(name)?.trim());
+}
+
+export function missingProviderKey(
+  provider: TextProfile | undefined,
+  credentialIds: readonly string[],
+) {
+  return (
+    !!provider &&
+    requiresApiKey(provider) &&
+    !credentialIds.includes("text:" + provider.id) &&
+    (provider.endpoint.includes("{{apiKey}}") ||
+      !credentialIds.includes("headers:" + provider.id))
+  );
+}
+
 export function parseHeaders(value: string): Record<string, string> {
   if (!value.trim()) return {};
   let entries: unknown;

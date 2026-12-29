@@ -53,7 +53,7 @@ import {
   JobGate,
   setProviderTransport,
 } from "../core/providers";
-import { parseHeaders } from "../shared/headers";
+import { hasAuthHeader, parseHeaders } from "../shared/headers";
 import { createNotebase, connectedBook } from "../shared/notebases";
 import {
   MAX_SUGGESTIONS,
@@ -324,7 +324,17 @@ async function snapshot(): Promise<Snapshot> {
   } catch {}
   const credentialIds: string[] = [];
   for (const id of secrets.ids(credentialScope)) {
-    if (await secrets.get(id, credentialScope(id))) credentialIds.push(id);
+    const value = await secrets.get(id, credentialScope(id));
+    if (!value) continue;
+    if (id.startsWith("headers:")) {
+      try {
+        if (!hasAuthHeader(new Headers(parseHeaders(value)))) continue;
+      } catch {
+        // A malformed local header must not prevent opening settings to fix it.
+        continue;
+      }
+    }
+    credentialIds.push(id);
   }
   return {
     permissions: readPermissions(),
@@ -2175,6 +2185,7 @@ async function handle(
         Object.keys(headers).length ? JSON.stringify(headers, null, 2) : "",
         scope,
       );
+      await publishSnapshot();
       return arg.value;
     }
     case "duplicateProvider": {
@@ -2321,7 +2332,7 @@ async function handle(
           (provider.model.trim() || isTranslationOnly(provider)) &&
           (!requiresApiKey(provider) ||
             key ||
-            new Headers(headers).has("Authorization"))
+            hasAuthHeader(new Headers(headers)))
         )
           startSuggestions(win, cfg, {
             ...input,

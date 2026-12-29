@@ -38,6 +38,7 @@ export type Snapshot = {
   updates: UpdateState;
   config: Config;
   revision: string;
+  // "headers:<id>" denotes an authentication header, not arbitrary metadata.
   credentialIds: string[];
   ocrReady: boolean;
   platform: string;

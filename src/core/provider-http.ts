@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import { hasAuthHeader } from "../shared/headers";
 import type { TextProfile } from "../shared/config";
 import { providerProtocol, requiresApiKey } from "../shared/provider-presets";
 export type TranslationInput = {
@@ -117,9 +118,7 @@ export function providerAuth(
     !profile.allowAnonymous &&
     requiresApiKey(profile) &&
     !key &&
-    !["Authorization", "x-api-key", "api-key", "x-goog-api-key"].some((name) =>
-      headers.has(name),
-    )
+    !hasAuthHeader(headers)
   )
     throw new ProviderError(
       "credential",
