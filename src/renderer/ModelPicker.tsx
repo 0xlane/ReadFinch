@@ -78,14 +78,11 @@ export function ModelPicker({
     !/\s/.test(manual) &&
     !choices.some((m) => m.id === manual);
   const count = choices.length + Number(canAdd);
-  const active = Math.min(
-    index ??
-      Math.max(
-        0,
-        choices.findIndex((m) => m.id === provider.model),
-      ),
-    count - 1,
+  // Catalogs can list a variant before its base model (for example, "-pro").
+  const preferred = choices.findIndex(
+    (m) => m.id === (manual || provider.model),
   );
+  const active = Math.min(index ?? Math.max(0, preferred), count - 1);
   function place() {
     const rect = input.current!.getBoundingClientRect();
     const top =
@@ -242,7 +239,7 @@ export function ModelPicker({
             else show();
             setQuery(e.target.value);
             setEditing(true);
-            setIndex(0);
+            setIndex(null);
           }}
           onBlur={(e) => {
             if (custom && e.target.value !== e.target.value.trim())
@@ -320,7 +317,7 @@ export function ModelPicker({
                     aria-selected={m.id === provider.model}
                     data-active={i === active}
                     onMouseDown={(e) => e.preventDefault()}
-                    onMouseEnter={() => setIndex(i)}
+                    onPointerMove={() => setIndex(i)}
                     onClick={() => choose(m.id)}
                   >
                     <span>{m.id}</span>
@@ -338,7 +335,7 @@ export function ModelPicker({
                   id={id + "-" + choices.length}
                   data-active={active === choices.length}
                   onMouseDown={(e) => e.preventDefault()}
-                  onMouseEnter={() => setIndex(choices.length)}
+                  onPointerMove={() => setIndex(choices.length)}
                   onClick={() => choose(manual, true)}
                 >
                   <span>{t("使用自定义 ID「{0}」", manual)}</span>

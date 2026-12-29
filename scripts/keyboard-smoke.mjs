@@ -67,6 +67,28 @@ try {
   const model = combo("模型");
   await checkPicker(model, "gpt");
   assert.equal(await model.inputValue(), config.providers[0].model);
+  await model.fill("gpt-5.4");
+  await model.press("Enter");
+  assert.equal(
+    await model.inputValue(),
+    "gpt-5.4",
+    "Exact model ID wins over a longer prefix match",
+  );
+  await model.fill("gpt-5.4");
+  await model.press("ArrowDown");
+  const chosen = await main
+    .locator(".model-dropdown [data-active=true] span")
+    .first()
+    .innerText();
+  await model.press("Enter");
+  assert.equal(
+    await model.inputValue(),
+    chosen,
+    "An explicit keyboard choice wins",
+  );
+  console.log(
+    "Exact model ID and explicit keyboard choice both win over prefix matches",
+  );
   await button("文本转语音").click();
   const voice = combo("兜底音色");
   await checkPicker(voice, "春");
