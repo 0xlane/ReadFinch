@@ -13,13 +13,14 @@ console.log(dir);
 const errors = [];
 let requests = 0,
   revision = null;
+let annotations = [];
 const server = createServer(async (req, res) => {
   for await (const _ of req) {
     /* consume request */
   }
   const content = JSON.stringify({
     场合: "Test",
-    标注: "[]",
+    标注: JSON.stringify(annotations),
     改后: revision,
     总评: "Comment " + ++requests,
   });
@@ -68,18 +69,18 @@ try {
     if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
   });
   // Use a synthetic replaceable selection. Never perform native replacement.
-  const select = async (index) => {
+  const select = async (index, text = "A test phrase.") => {
     await app.evaluate(
-      (_, index) =>
+      (_, { index, text }) =>
         globalThis.__readfinchTest.select({
           token: "writing-" + index,
-          text: "A test phrase.",
+          text,
           app: "ReadFinch test",
           x: 405,
           y: 221,
           canReplace: true,
         }),
-      index,
+      { index, text },
     );
     await main.evaluate(() =>
       window.readfinch.call("selectionOpen", { actionId: "polish" }),
@@ -140,6 +141,66 @@ try {
   assert.ok(await copy.isEnabled());
   console.log(
     "Only a complete revision with its original live selection can replace text",
+  );
+  const passage = "They say this short passage need work.";
+  annotations = [
+    {
+      text: "need",
+      type: "grammar",
+      tier: "error",
+      replacement: "needs",
+      note: "句子的主语 passage 是单数，要用第三人称单数形式。",
+    },
+  ];
+  revision = passage.replace("need", "needs");
+  await select(4, passage);
+  const word = panel.locator(".writing-annotation");
+  const tip = panel.getByRole("tooltip");
+  await word.waitFor();
+  await button("重新生成").waitFor();
+  const win = await app.browserWindow(panel);
+  await win.evaluate((w) => w.setContentSize(320, 520));
+  await panel.waitForFunction(() => innerWidth < 325);
+  await word.hover();
+  await tip.waitFor();
+  assert.ok(
+    await tip.evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      return (
+        rect.left >= 0 && rect.right <= innerWidth && rect.bottom <= innerHeight
+      );
+    }),
+  );
+  assert.ok(
+    await panel
+      .locator(".writing-marked")
+      .evaluate((el) => el.scrollWidth <= el.clientWidth),
+  );
+  await tip.hover();
+  assert.match(await tip.innerText(), /needs/);
+  await panel.mouse.move(20, 45);
+  await tip.waitFor({ state: "detached" });
+  await word.focus();
+  await tip.waitFor();
+  await panel.keyboard.press("Escape");
+  await tip.waitFor({ state: "detached" });
+  assert.equal(await win.evaluate((w) => w.isVisible()), true);
+  assert.ok(await word.evaluate((el) => el.matches(":focus")));
+  await panel.keyboard.press("Enter");
+  await tip.waitFor();
+  await word.click();
+  await panel.keyboard.press("ControlOrMeta+a");
+  assert.equal(
+    await panel.evaluate(() => document.getSelection().toString()),
+    passage,
+  );
+  await panel.keyboard.press("Escape");
+  await button("藏答案").click();
+  await word.hover();
+  await tip.waitFor();
+  assert.doesNotMatch(await tip.innerText(), /needs|第三人称/);
+  console.log(
+    "Writing hints stay on screen, dismiss independently and never enter the selected original",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

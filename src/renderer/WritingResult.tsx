@@ -5,6 +5,7 @@ import { locateAnnotations } from "../shared/annotations";
 import { revisionText } from "../shared/result-text";
 import { t } from "../shared/i18n";
 import { useCopyFeedback } from "./useCopyFeedback";
+import { WritingPassage } from "./WritingPassage";
 const string = (value: unknown) => (typeof value === "string" ? value : "");
 export function WritingResult({
   data,
@@ -30,42 +31,9 @@ export function WritingResult({
     [source, revision],
   );
   const summary = string(data.explanation || data.summary);
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
   const ranges = locateAnnotations(source, data.annotations).sort(
     (a, b) => a.start - b.start,
   );
-  for (const [index, item] of ranges.entries()) {
-    if (item.start < cursor) continue;
-    parts.push(source.slice(cursor, item.start));
-    parts.push(
-      <span
-        key={index}
-        tabIndex={0}
-        className={
-          "writing-annotation " +
-          (item.tier === "good"
-            ? "good"
-            : item.tier === "error"
-              ? "error"
-              : "awkward")
-        }
-      >
-        {item.text}
-        <span className="annotation-tip" role="tooltip">
-          <strong>
-            {string(item.tag) || string(item.type) || t("修改建议")}
-          </strong>
-          {!hideFixes && <span>{string(item.note)}</span>}
-          {!hideFixes && item.replacement !== undefined && (
-            <b>{string(item.replacement) || t("删掉")}</b>
-          )}
-        </span>
-      </span>,
-    );
-    cursor = item.start + item.text.length;
-  }
-  parts.push(source.slice(cursor));
   const waiting = (
     <div className="writing-pending" role="status" aria-label={t("正在生成")} />
   );
@@ -73,7 +41,7 @@ export function WritingResult({
     return waiting;
   return (
     <div className="writing rf-writing">
-      <div className="writing-marked">{parts}</div>
+      <WritingPassage source={source} ranges={ranges} hideFixes={hideFixes} />
       {(!!data.setting || summary) && (
         <p className="writing-context">
           {!!data.setting && (

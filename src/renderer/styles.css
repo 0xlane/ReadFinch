@@ -1,4 +1,5 @@
 @import "./tokens.css";
+@import "./writing-hint.css";
 * {
   box-sizing: border-box;
 }
@@ -1906,35 +1907,6 @@ details {
 .writing-annotation.good,
 .writing-switches .good {
   text-decoration-color: #2b9968;
-}
-.annotation-tip {
-  position: absolute;
-  left: 0;
-  top: calc(100% + 8px);
-  width: 240px;
-  max-width: 70vw;
-  background: var(--surface);
-  color: var(--text);
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  box-shadow: var(--shadow);
-  padding: 10px;
-  z-index: 5;
-  font-size: 12px;
-  line-height: 1.6;
-  display: none;
-  white-space: normal;
-}
-.annotation-tip > * {
-  display: block;
-  margin: 3px 0;
-}
-.annotation-tip b {
-  color: var(--accent);
-}
-.writing-annotation:hover .annotation-tip,
-.writing-annotation:focus .annotation-tip {
-  display: block;
 }
 .writing-switches {
   display: flex;

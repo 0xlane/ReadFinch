@@ -1,0 +1,37 @@
+.rf-writing {
+  anchor-scope: --writing-word;
+}
+.writing-annotation[aria-describedby] {
+  anchor-name: --writing-word;
+}
+.annotation-tip:popover-open {
+  position: fixed;
+  position-anchor: --writing-word;
+  position-try-fallbacks: flip-block;
+  position-visibility: anchors-visible;
+  inset: auto;
+  top: anchor(bottom);
+  left: clamp(8px, calc(anchor(center) - 120px), calc(100vw - 248px));
+  margin: 0;
+  width: 240px;
+  max-width: calc(100vw - 16px);
+  max-height: min(240px, calc(50vh - 24px));
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 3px 10px #0002;
+  font-size: 0.88em;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.annotation-tip > * {
+  display: block;
+}
+.annotation-tip b {
+  color: var(--accent);
+}

@@ -1,4 +1,5 @@
 @import "./result-highlights.css";
+@import "./writing-hint.css";
 
 :host {
   display: block;
@@ -385,25 +386,6 @@ summary {
   margin-top: 3px;
   font-size: 0.88em;
 }
-.annotation-tip {
-  display: none;
-  position: absolute;
-  z-index: 2;
-  top: 100%;
-  left: 0;
-  background: var(--surface);
-  color: var(--text);
-  padding: 8px 10px;
-  border: 1px solid var(--line);
-  border-radius: 6px;
-  min-width: 10em;
-  max-width: 240px;
-  box-shadow: 0 3px 10px #0002;
-  font-size: 0.85em;
-}
-.writing-annotation:is(:hover, :focus) .annotation-tip {
-  display: block;
-}
 .writing-setting,
 .writing-summary,
 .writing-show {
@@ -431,9 +413,6 @@ summary {
 .writing-annotation.good,
 .writing-switches .good {
   text-decoration-color: #52a982;
-}
-.annotation-tip > * {
-  display: block;
 }
 .writing-switches {
   display: flex;
