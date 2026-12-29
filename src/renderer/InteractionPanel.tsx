@@ -3,11 +3,17 @@ import { missingProviderKey } from "../shared/headers";
 import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
 import { clearSpeechError, stopSpeaking, useSpeechStatus } from "./speech";
-import { isComposing } from "./keyboard";
+import { isComposing, isResultCopy } from "./keyboard";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
 import { OcrLineJoin } from "./OcrLineJoin";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { flushSync } from "react-dom";
 import {
   Pin,
@@ -307,6 +313,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     ];
     void window.readfinch.call("interactionGet").then(receive);
     const key = (event: KeyboardEvent) => {
+      copyByKey(event);
       if (
         event.key === "Escape" &&
         !event.defaultPrevented &&
@@ -675,6 +682,35 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       action.id === (activeAction?.id ?? session?.actionId ?? "translate"),
   );
   const mac = snapshot.platform.startsWith("darwin");
+  const resultShortcut =
+    working && phase === "done" && !hasEdits && !editing && result
+      ? mac
+        ? "Meta+C"
+        : "Control+C"
+      : undefined;
+  const copiedResult = copied === "result" || copied === "shortcut";
+  function resultText() {
+    return activeAction
+      ? copyableResult(
+          result,
+          activeAction.format,
+          snapshotOutput(activeAction),
+          resultSource,
+        )
+      : "";
+  }
+  const copyByKey = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      !resultShortcut ||
+      session?.id !== sessionId.current ||
+      !isResultCopy(event, mac)
+    )
+      return;
+    const output = resultText();
+    if (!output.trim()) return;
+    event.preventDefault();
+    void copy(output, "shortcut");
+  });
   const editorShortcut = mac ? "Meta+Enter" : "Control+Enter";
   const editorHint = editorAction
     ? actionLabel(editorAction) + (mac ? " · ⌘ Enter" : " · Ctrl+Enter")
@@ -864,14 +900,22 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       <header className="panel-titlebar rf-header">
         <GripHorizontal className="drag-grip" size={16} />
         <div className="rf-title">
-          {working ? (
+          {copied === "shortcut" ? (
+            <Check size={18} />
+          ) : working ? (
             <ActionIcon icon={activeAction.icon} size={18} />
           ) : image ? (
             <ScanLine size={18} />
           ) : (
             <BrandMark />
           )}
-          <h2>{displayTitle}</h2>
+          <h2>
+            {copied === "shortcut" ? (
+              <span role="status">{t("已复制")}</span>
+            ) : (
+              displayTitle
+            )}
+          </h2>
         </div>
         <div className="grow" />
         {working && activeAction.id === "translate" && (
@@ -1386,19 +1430,16 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <button
                     className="icon-button"
                     aria-label={t("复制结果")}
-                    title={copied === "result" ? t("已复制") : t("复制结果")}
-                    onClick={() =>
-                      void copy(
-                        copyableResult(
-                          result,
-                          activeAction.format,
-                          snapshotOutput(activeAction),
-                          resultSource,
-                        ),
-                      )
+                    aria-keyshortcuts={resultShortcut}
+                    title={
+                      copiedResult
+                        ? t("已复制")
+                        : t("复制结果") +
+                          (resultShortcut ? (mac ? " · ⌘ C" : " · Ctrl+C") : "")
                     }
+                    onClick={() => void copy(resultText())}
                   >
-                    {copied === "result" ? (
+                    {copiedResult ? (
                       <Check size={16} />
                     ) : (
                       <ReferenceIcon name="tabler-copy" />
@@ -1411,12 +1452,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                           ? noteDraft.current?.targetLanguage
                           : undefined
                       }
-                      text={copyableResult(
-                        result,
-                        activeAction.format,
-                        snapshotOutput(activeAction),
-                        resultSource,
-                      )}
+                      text={resultText()}
                     />
                   )}
                   {phase === "done" && noteDraft.current && (

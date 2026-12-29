@@ -23,7 +23,7 @@ const server = createServer(async (req, res) => {
   res.write(
     `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
   );
-  if (next !== "hold") res.end(next === "success" ? "data: [DONE]\n\n" : "");
+  if (next !== "hold") res.end(next === "interrupt" ? "" : "data: [DONE]\n\n");
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const config = defaultConfig();
@@ -59,6 +59,14 @@ try {
   );
   const main = await app.firstWindow();
   await main.locator(".settings-content").waitFor();
+  await app.evaluate(({ clipboard }) => {
+    globalThis.copies = [];
+    const write = async (value) => {
+      globalThis.copies.push(value);
+    };
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
+  });
   const open = (source, actionId) =>
     main.evaluate((arg) => window.readfinch.call("panelOpen", arg), {
       source,
@@ -73,6 +81,24 @@ try {
   const source = panel.getByLabel("原文", { exact: true });
   const context = panel.locator(".source-supplement textarea");
   const result = panel.locator(".rf-translation");
+  const mac = process.platform === "darwin";
+  // Synthetic key events verify native copying is left alone without touching
+  // the system clipboard when a text selection or editor owns the shortcut.
+  const nativeCopy = (options = {}) =>
+    panel.evaluate(
+      ({ mac, options }) =>
+        document.activeElement.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "c",
+            ctrlKey: !mac,
+            metaKey: mac,
+            cancelable: true,
+            bubbles: true,
+            ...options,
+          }),
+        ),
+      { mac, options },
+    );
   const assertInView = async (locator) => {
     await locator.waitFor();
     await panel.waitForFunction(() => innerHeight > 360);
@@ -96,6 +122,7 @@ try {
   const failure = panel.locator(".panel-error");
   const restore = button("恢复上次结果");
   await failure.filter({ hasText: "连接中断" }).waitFor();
+  assert.ok(await nativeCopy());
   assert.equal(await restore.count(), 0);
   assert.equal((await result.textContent()).trim(), longAnswer.trim());
   assert.equal(await button("保存到本地笔记库").count(), 0);
@@ -114,9 +141,11 @@ try {
   next = "hold";
   await button("重试").click();
   await result.filter({ hasText: "一行未完成" }).waitFor();
+  assert.ok(await nativeCopy());
   await button("停止").click();
   const stopped = panel.locator(".panel-note").filter({ hasText: "已停止" });
   await assertInView(stopped);
+  assert.ok(await nativeCopy());
   assert.equal(await button("保存到本地笔记库").count(), 0);
   await context.fill("Edit after stopping");
   await button("更新结果").waitFor();
@@ -222,6 +251,45 @@ try {
   assert.equal(await restore.count(), 0);
   console.log(
     "A failed or stopped refresh can restore the latest complete result only for the same request and panel",
+  );
+  next = "long";
+  await button("重试").click();
+  await button("保存到本地笔记库").waitFor();
+  assert.equal(
+    await button("复制结果").getAttribute("aria-keyshortcuts"),
+    mac ? "Meta+C" : "Control+C",
+  );
+  await panel.keyboard.press(mac ? "Meta+c" : "Control+c");
+  const copied = panel
+    .locator(".rf-header")
+    .getByText("已复制", { exact: true });
+  await assertInView(copied);
+  assert.deepEqual(await app.evaluate(() => globalThis.copies), [longAnswer]);
+  assert.equal(
+    await panel.locator(".panel-scroll").evaluate((el) => el.scrollTop),
+    0,
+  );
+  await panel.screenshot({ path: path.join(dir, "copied.png") });
+  for (const option of [
+    { isComposing: true },
+    { shiftKey: true },
+    { altKey: true },
+    { repeat: true },
+  ])
+    assert.ok(await nativeCopy(option));
+  await result.evaluate((el) => getSelection().selectAllChildren(el));
+  assert.ok(await nativeCopy());
+  await panel.evaluate(() => getSelection().removeAllRanges());
+  await button("展开原文").click();
+  await context.focus();
+  assert.ok(await nativeCopy());
+  await context.fill("Change before copying");
+  await context.blur();
+  assert.ok(await nativeCopy());
+  await copied.waitFor({ state: "hidden", timeout: 3000 });
+  assert.equal(await app.evaluate(() => globalThis.copies.length), 1);
+  console.log(
+    "Keyboard copy works from the top of a long result and respects selections, drafts, partial answers and IME",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

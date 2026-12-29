@@ -74,6 +74,8 @@ v3 → v4 自动将服务商的原文字模型、视觉模型与各指令覆盖�
 
 macOS 默认使用 `Option+A` 输入翻译、`Option+D` 划词翻译、`Option+Shift+S` 截图 OCR。输入浮窗中 Enter 翻译，Shift+Enter 换行；置顶窗口不会被新请求覆盖。升级会保留自定义快捷键，遇到冲突则保留原有绑定。Windows / Linux 新配置使用 `Alt+A` 输入翻译、`Alt+T` 翻译、`Alt+Shift+D` 词典、`Alt+Shift+W` 润色、`CommandOrControl+Shift+Space` 选区指令菜单。截图与剪贴板入口保持 `CommandOrControl+Shift+2` / `CommandOrControl+Shift+V`。快捷键随配置导出和同步；停用指令释放系统注册，复制指令不复制其快捷键。
 
+在结果浮窗中按 `Ctrl+C`（macOS 上为 `⌘C`）复制完整结果，无需滚到文末。选中文字时只复制选区，输入框内保留系统复制行为。生成中、已停止、出错或输入有改动时，不会用这个快捷键复制整段结果。
+
 在空白输入浮窗中可粘贴截图，也可以拖入一张 PNG、JPEG 或 WebP 图片。内置 OCR 在本机自动识别。使用在线识别时，请先核对图片和服务名称，再点击「识别文字」。剪贴板同时有文字和图片时优先读取文字。
 
 编辑原文或补充说明时，按 `Ctrl+Enter`（macOS 上为 `Command+Enter`）运行当前指令。手动输入窗口中，首次按 `Enter` 翻译，编辑原文后按 `Enter` 沿用当前指令。`Shift+Enter` 可换行。在补充说明、OCR 校对和指令测试框中，单按 `Enter` 也可换行。

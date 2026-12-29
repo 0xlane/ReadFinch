@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type CopyTarget = "source" | "result";
+type CopyTarget = "source" | "result" | "shortcut";
 
 export function useCopyFeedback(scope?: string) {
   const [feedback, setFeedback] = useState<CopyTarget | "failed" | null>(null);
