@@ -6,6 +6,7 @@ import { t } from "../shared/i18n";
 import {
   isSentenceClause,
   isSentenceModifier,
+  sentenceDetails,
   sentenceRole,
 } from "../shared/sentence-labels";
 
@@ -65,6 +66,7 @@ export function SentenceResult({
     );
   }
   const selected = ranges[visible[index]];
+  const details = sentenceDetails(selected);
   const breaks = new Set(
     ranges
       .filter(
@@ -179,14 +181,15 @@ export function SentenceResult({
           </div>
         </div>
         <div className="sentence-detail" aria-live="polite">
-          <span className="sentence-quote">{selected.text}</span>
-          {selected.head && (
-            <small>
-              {t("关联词")} · {selected.head}
-            </small>
-          )}
-          {selected.obstacle && <small>{selected.obstacle}</small>}
-          {selected.restore && <p>{selected.restore}</p>}
+          <div className="sentence-facts">
+            <span className="sentence-quote">{selected.text}</span>
+            {details.form && <small>{details.form}</small>}
+            {details.head && <small>{details.head}</small>}
+            {details.obstacle && (
+              <small className="sentence-obstacle">{details.obstacle}</small>
+            )}
+          </div>
+          {details.restore && <p>{details.restore}</p>}
           {selected.note && <p>{selected.note}</p>}
         </div>
       </section>

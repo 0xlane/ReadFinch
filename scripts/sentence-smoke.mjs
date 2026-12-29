@@ -188,6 +188,11 @@ try {
   assert.equal(await clause.getAttribute("title"), "Had I known");
   await clause.click();
   await selected("Had I known", "1 / 6");
+  await card.getByText("难点 · 倒装", { exact: true }).waitFor();
+  await card.getByText("还原 · If I had known", { exact: true }).waitFor();
+  await card.getByText("would have waited", { exact: true }).click();
+  await card.getByText("难点 · 虚拟语气", { exact: true }).waitFor();
+  assert.equal(await card.getByText(/If I had known/).count(), 0);
   assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth));
   console.log("A narrow card identifies the clause before and after expanding");
   assert.deepEqual(errors, []);

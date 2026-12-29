@@ -604,7 +604,15 @@ summary {
   content: " / ";
   color: var(--muted);
 }
-.sentence-detail small {
-  margin-inline-start: 6px;
-  color: var(--muted);
+.sentence-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.sentence-obstacle {
+  background: var(--subtle);
+  color: var(--text);
+  padding: 0 5px;
+  border-radius: 4px;
 }

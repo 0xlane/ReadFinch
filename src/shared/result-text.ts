@@ -7,7 +7,7 @@ import {
   type OutputView,
 } from "./action-output";
 import { t } from "./i18n";
-import { sentenceRole } from "./sentence-labels";
+import { sentenceDetails, sentenceRole } from "./sentence-labels";
 
 // Only these built-in fields encode annotations inside a string. Other fields,
 // including JSON returned by custom commands, are already user-facing text.
@@ -41,12 +41,14 @@ function readableField(id: string, value: string) {
       ].some((part) => part != null && typeof part !== "string")
     )
       return value;
+    const details = sentenceDetails(mark);
     lines.push(
       [
         sentenceRole(mark) + " · " + mark.text,
-        string(mark.head) && t("关联词") + " · " + mark.head,
-        string(mark.obstacle),
-        string(mark.restore),
+        details.form,
+        details.head,
+        details.obstacle,
+        details.restore,
         string(mark.note),
       ]
         .filter(Boolean)

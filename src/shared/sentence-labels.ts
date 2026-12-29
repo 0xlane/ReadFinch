@@ -27,6 +27,64 @@ const adverbialClauses: Record<string, string> = {
   comparison: "比较状语从句",
 };
 
+const forms: Record<string, string> = {
+  infinitive: "不定式",
+  gerund: "动名词",
+  "present-participle": "现在分词",
+  "past-participle": "过去分词",
+};
+
+const senses: Record<string, string> = {
+  time: "表示时间",
+  place: "表示地点",
+  cause: "表示原因",
+  condition: "表示条件",
+  concession: "表示让步",
+  purpose: "表示目的",
+  result: "表示结果",
+  manner: "表示方式",
+  comparison: "表示比较",
+};
+
+const obstacles: Record<string, string> = {
+  inversion: "倒装",
+  fronting: "成分前置",
+  ellipsis: "省略",
+  passive: "被动语态",
+  subjunctive: "虚拟语气",
+  parenthesis: "插入语",
+  "dummy-it": "形式主语 it",
+  "postponed-subject": "后置主语",
+  cleft: "强调句",
+  comparison: "比较结构",
+  negation: "否定结构",
+  split: "分离结构",
+  idiom: "习语",
+};
+
+export function sentenceDetails({
+  form,
+  sense,
+  head,
+  obstacle,
+  restore,
+}: Mark) {
+  const phrase = form && Object.hasOwn(forms, form) ? t(forms[form]) : "";
+  const meaning =
+    phrase && sense && Object.hasOwn(senses, sense) ? t(senses[sense]) : "";
+  // Some profiles supply a full explanation instead of a difficulty code.
+  const difficulty =
+    obstacle && Object.hasOwn(obstacles, obstacle)
+      ? t(obstacles[obstacle])
+      : obstacle;
+  return {
+    form: [phrase, meaning].filter(Boolean).join(" · "),
+    head: head && t("关联词") + " · " + head,
+    obstacle: difficulty && t("难点") + " · " + difficulty,
+    restore: restore && t("还原") + " · " + restore,
+  };
+}
+
 function roleEntry({ role, type }: Mark) {
   const key = role || type;
   return (

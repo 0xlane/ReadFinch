@@ -74,7 +74,7 @@ test("renamed sentence annotations use card labels and keep explanations for eve
     ];
     assert.equal(
       parts(JSON.stringify(marks)),
-      "Predicate · jumped\nWhat happened\n\nDirection · over the wall\nLinked word · jumped\nA phrase\nRestored\nWhere it went",
+      "Predicate · jumped\nWhat happened\n\nDirection · over the wall\nLinked word · jumped\nKey point · A phrase\nRestored form · Restored\nWhere it went",
     );
     assert.equal(
       parts(JSON.stringify(marks), { id: "dictionary-context-term" }),
@@ -109,6 +109,47 @@ test("copied clause names match the current interface and retain custom roles", 
     assert.match(parts(marks), /Conditional clause · Had I known/);
     assert.match(parts(marks), /Relative clause · which I saw/);
     assert.match(parts(marks), /Direction · beside/);
+  } finally {
+    setLocale(old);
+  }
+});
+
+test("sentence explanations translate grammatical codes and distinguish restoration from notes", () => {
+  const old = getLocale();
+  const input = JSON.stringify([
+    {
+      text: "Tired",
+      type: "adverbial",
+      form: "past-participle",
+      sense: "cause",
+    },
+    { text: "to wait", type: "object", form: "infinitive", sense: "unknown" },
+    {
+      text: "Had I known",
+      type: "adverbial",
+      form: "clause",
+      sense: "condition",
+      obstacle: "inversion",
+      restore: "If I had known",
+      note: "Suppose I knew.",
+    },
+  ]);
+  try {
+    setLocale("zh-CN");
+    const zh = parts(input);
+    assert.match(zh, /状语 · Tired\n过去分词 · 表示原因/);
+    assert.match(zh, /宾语 · to wait\n不定式/);
+    assert.match(
+      zh,
+      /条件状语从句 · Had I known\n难点 · 倒装\n还原 · If I had known\nSuppose I knew/,
+    );
+    assert.doesNotMatch(zh, /past-participle|inversion|unknown/);
+    setLocale("en");
+    assert.match(parts(input), /Past participle · Reason/);
+    assert.match(
+      parts(input),
+      /Key point · Inversion\nRestored form · If I had known/,
+    );
   } finally {
     setLocale(old);
   }
