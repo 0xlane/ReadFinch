@@ -106,16 +106,18 @@ export function validateOutput(
     throw Error(t("模型返回了 Schema 以外的字段"));
   return data as FieldValues;
 }
-function jsonBody(text: string) {
-  return text
-    .trimStart()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```\s*$/, "");
+function jsonStart(text: string) {
+  return text.trimStart().replace(/^```(?:json)?\s*/i, "");
+}
+
+export function parseOutputJSON(text: string): unknown {
+  const body = jsonStart(text).trimEnd();
+  return JSON.parse(body.endsWith("```") ? body.slice(0, -3) : body);
 }
 export function parseOutput(text: string, fields: OutputField[]) {
   let value: unknown;
   try {
-    value = JSON.parse(jsonBody(text));
+    value = parseOutputJSON(text);
   } catch {
     throw Error(t("模型未返回完整的 JSON 对象，请重试或检查提示词"));
   }
@@ -124,7 +126,9 @@ export function parseOutput(text: string, fields: OutputField[]) {
 // Only consume consecutive top-level key/value pairs. A half-written escape must
 // never make the visible prefix disappear or create a spurious nested field.
 export function streamingValues(text: string): FieldValues {
-  const body = jsonBody(text);
+  // A trailing fence can be part of an unfinished string. The scanner
+  // already stops at the closing brace of the top-level object.
+  const body = jsonStart(text);
   if (!body.startsWith("{")) return {};
   const output: FieldValues = Object.create(null);
   const pair =
@@ -135,16 +139,18 @@ export function streamingValues(text: string): FieldValues {
     try {
       const name = JSON.parse('"' + match[1] + '"');
       let part = match[2];
-      if (part !== undefined && match[3] !== '"')
-        part = part.replace(/(?<!\\)(?:\\\\)*\\u[\da-f]{0,3}$/i, (m) =>
-          m.slice(0, m.lastIndexOf("\\u")),
-        );
-      output[name] =
-        part !== undefined
-          ? JSON.parse('"' + part + '"')
-          : match[4]
-            ? Number(match[4])
-            : null;
+      if (part === undefined) {
+        output[name] = match[4] ? Number(match[4]) : null;
+      } else {
+        const partial = match[3] !== '"';
+        if (partial)
+          part = part.replace(/(?<!\\)(?:\\\\)*\\u[\da-f]{0,3}$/i, (m) =>
+            m.slice(0, m.lastIndexOf("\\u")),
+          );
+        const value: string = JSON.parse('"' + part + '"');
+        // A literal or escaped surrogate pair can span two stream events.
+        output[name] = partial ? value.replace(/[\uD800-\uDBFF]$/, "") : value;
+      }
     } catch {
       break;
     }

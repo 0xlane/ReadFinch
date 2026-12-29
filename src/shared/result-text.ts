@@ -2,6 +2,7 @@ import type { Action } from "./config";
 import {
   displayFields,
   parseOutput,
+  parseOutputJSON,
   streamingValues,
   type OutputField,
   type OutputView,
@@ -59,27 +60,15 @@ function readableField(id: string, value: string) {
 }
 
 export function structuredResult(text: string, partial = false) {
-  const body = text
-    .trimStart()
-    .replace(/^```(?:json)?\s*/i, "")
-    .replace(/\s*```\s*$/, "");
   try {
-    const value = JSON.parse(body);
+    const value = parseOutputJSON(text);
     if (value && typeof value === "object" && !Array.isArray(value))
       return value as Record<string, unknown>;
-  } catch {}
-  if (partial && body.startsWith("{")) {
-    const fields: Record<string, unknown> = {};
-    for (const match of body.matchAll(
-      /"(\w+)"\s*:\s*"((?:[^"\\]|\\.)*)(?:"|$)/g,
-    )) {
-      try {
-        fields[match[1]] = JSON.parse(
-          '"' + match[2].replace(/\\u[0-9a-f]{0,3}$/i, "") + '"',
-        );
-      } catch {}
+  } catch {
+    if (partial) {
+      const fields = streamingValues(text);
+      if (Object.keys(fields).length) return { ...fields };
     }
-    if (Object.keys(fields).length) return fields;
   }
   return null;
 }

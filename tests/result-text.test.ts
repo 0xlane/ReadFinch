@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { defaultConfig } from "../src/shared/config";
-import { snapshotOutput, type OutputField } from "../src/shared/action-output";
+import {
+  snapshotOutput,
+  streamingValues,
+  type OutputField,
+} from "../src/shared/action-output";
 import { getLocale, setLocale } from "../src/shared/i18n";
 import {
   canReplaceWith,
@@ -172,6 +176,35 @@ test("custom JSON, literal selections, incomplete data and plain translations su
   assert.equal(
     copyableResult('{"code":"keep me"}', "dictionary"),
     '{"code":"keep me"}',
+  );
+});
+
+test("partial cards never retract displayed text or show half a surrogate pair", () => {
+  const view = {
+    outputSchema: [{ ...field, name: "definition", id: "definition" }],
+  };
+  const definition = '读 🐦\n"quoted" C:\\users \\u12 ``` code  ';
+  const raw = JSON.stringify({ definition });
+  for (const json of [
+    raw,
+    "```json\n" + raw.replace("🐦", "\\ud83d\\udc26") + "\n```",
+  ]) {
+    let previous = "";
+    for (let i = 1; i <= json.length; i++) {
+      const part = json.slice(0, i);
+      const visible = String(streamingValues(part).definition ?? "");
+      assert.ok(visible.startsWith(previous));
+      assert.ok(definition.startsWith(visible));
+      assert.doesNotMatch(visible, /[\ud800-\udfff]/u);
+      assert.equal(structuredResult(part, true)?.definition ?? "", visible);
+      assert.equal(copyableResult(part, "dictionary", view), visible);
+      previous = visible;
+    }
+    assert.equal(previous, definition);
+  }
+  assert.equal(
+    structuredResult('{"metadata":{"definition":"nested"}', true),
+    null,
   );
 });
 
