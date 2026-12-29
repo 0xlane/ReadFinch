@@ -134,6 +134,35 @@ function cleanStyles(raw: string) {
     })
     .join("\n");
 }
+// A valid conditional may hide every field, for example after deleting
+// the field it tests. Reveal the model output only on request. The source
+// is already visible above the result in both the panel and saved notes.
+function emptyLayout(fields: ReturnType<typeof displayFields>) {
+  const values = fields.filter(
+    ({ source, value }) =>
+      source === "model" && value != null && String(value).trim(),
+  );
+  if (!values.length) {
+    const notice = document.createElement("small");
+    notice.textContent = t("没有可显示的输出字段。");
+    return notice;
+  }
+  const list = document.createElement("details");
+  list.className = "layout-fields";
+  const summary = document.createElement("summary");
+  summary.textContent = t("查看版式中未显示的结果");
+  list.append(summary);
+  for (const field of values) {
+    const section = document.createElement("section");
+    const label = document.createElement("small");
+    label.textContent = field.name;
+    const text = document.createElement("p");
+    text.textContent = String(field.value);
+    section.append(label, text);
+    list.append(section);
+  }
+  return list;
+}
 export function renderCard(
   view: OutputView,
   values: FieldValues,
@@ -203,6 +232,18 @@ export function renderCard(
   }
   for (const element of body.querySelectorAll<HTMLElement>("[style]"))
     element.style.cssText = safeDeclarations(element.style);
+  // A speech-only card or an annotation slot can be useful without text.
+  // Wait for completion so conditional sections can fill in as usual.
+  if (
+    status === "done" &&
+    !body.textContent?.trim() &&
+    !body.querySelector(
+      "button, details, [data-speak], [data-speak-autoplay], [data-writing], [data-sentence]",
+    )
+  ) {
+    css = "";
+    body.replaceChildren(emptyLayout(fields));
+  }
   return {
     body,
     css,

@@ -164,6 +164,16 @@ summary {
   font-size: 0.85em;
   color: var(--muted);
 }
+.layout-fields {
+  margin-top: 0;
+  border: 0;
+  padding: 0;
+}
+.layout-fields summary {
+  color: var(--accent);
+  padding-block: 0.25em;
+  user-select: none;
+}
 /* Dictionary card: shared by previews, streamed answers and new note snapshots. */
 .dictionary-v2 .dictionary-heading {
   display: block;

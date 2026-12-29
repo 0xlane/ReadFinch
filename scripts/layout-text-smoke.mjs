@@ -40,6 +40,17 @@ await build({
       window.showMarkdown = (text, finished = false) => {
         flushSync(() => root.render(<Result text={text} format="markdown" source="demo" finished={finished} />));
       };
+      window.showConditional = (values, finished, locale, layout = "{% if score > 0 %}<p>{{body}}</p>{% endif %}") => {
+        setLocale(locale);
+        const view = {
+          outputSchema: ["original", "body", "score"].map(name => ({
+            id: name, name, type: name === "score" ? "number" : "string",
+            source: name === "original" ? "selection" : "model", description: "",
+          })),
+          layout,
+        };
+        flushSync(() => root.render(<SchemaResult view={view} source="Original" text={JSON.stringify(values)} targetLanguage="English" finished={finished} />));
+      };
       window.checkUnsafe = () => {
         const result = renderCard({outputSchema:[{id:"text",name:"text",type:"string",source:"model",description:""}],layout:'<img src="https://example.invalid/probe"><button onclick="alert(1)" data-speak="javascript:literal text">Speak</button><script>alert(1)</script>'}, {}, "", "", "done");
         return { warning: result.warning, unsafe: result.body.querySelectorAll("img,script,[onclick]").length, speech: result.body.querySelector("button").dataset.speak };
@@ -298,6 +309,53 @@ try {
     "Writing source, revision, annotations, streaming, both locales, literal markup and unsafe-layout rejection passed.",
   );
   console.log(path.join(dir, "writing-result.png"));
+  const fields = page.locator(".action-card .layout-fields");
+  const output = { body: "literal <b>answer</b>", score: 0 };
+  const conditional = (...args) =>
+    page.evaluate((args) => window.showConditional(...args), args);
+  await conditional(output, false, "zh-CN");
+  assert.equal(await fields.count(), 0);
+  await conditional(output, true, "zh-CN");
+  const reveal = fields.locator("summary");
+  assert.match(await reveal.innerText(), /未显示/);
+  assert.equal(await fields.locator("p").first().isVisible(), false);
+  await reveal.focus();
+  await page.keyboard.press("Enter");
+  const selection = await fields.evaluate((el) => {
+    const range = document.getSelection();
+    range.selectAllChildren(el);
+    const text = range.toString();
+    range.removeAllRanges();
+    return text;
+  });
+  assert.match(selection, /answer/);
+  assert.doesNotMatch(selection, /未显示/);
+  assert.deepEqual(await fields.locator("p").allTextContents(), [
+    output.body,
+    "0",
+  ]);
+  assert.equal(await fields.locator("b").count(), 0);
+  await conditional({ ...output, score: 1 }, true, "en");
+  assert.equal(await fields.count(), 0);
+  assert.equal(await page.locator(".action-card p").innerText(), output.body);
+  await conditional(
+    output,
+    true,
+    "en",
+    '<button data-speak="example"></button>',
+  );
+  assert.equal(await fields.count(), 0);
+  assert.equal(await page.locator(".action-card [data-speak]").count(), 1);
+  await conditional({ body: "", score: null }, true, "en");
+  assert.match(
+    await page.locator(".action-card").innerText(),
+    /No output fields/,
+  );
+  await conditional(output, true, "en");
+  assert.match(await reveal.innerText(), /hidden by this layout/);
+  console.log(
+    "A finished empty layout offers its literal fields on demand, keeping zero and skipping the original.",
+  );
   const selections = await page.evaluate(() => {
     const pick = () => {
       const card = document.querySelector(".schema-result").shadowRoot;

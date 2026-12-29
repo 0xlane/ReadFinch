@@ -995,6 +995,8 @@
   "朗读按钮": "Speech button",
   "恢复默认版式": "Restore preset",
   "字段列表": "Field list",
+  "查看版式中未显示的结果": "View results hidden by this layout",
+  "没有可显示的输出字段。": "No output fields have a value.",
   "替换当前版式？": "Replace this layout?",
   "替换": "Replace",
   "版式输出过长": "Layout output is too long.",
