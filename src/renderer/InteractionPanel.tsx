@@ -16,6 +16,7 @@ import { useOcrImageInput } from "./useOcrImageInput";
 import { PanelTextArea } from "./PanelTextArea";
 import { MAX_INPUT_LENGTH } from "../shared/api";
 import { OcrLineJoin } from "./OcrLineJoin";
+import { replaceEditorText } from "./replaceEditorText";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -116,6 +117,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     null,
   );
   const [keptOcrText, setKeptOcrText] = useState(false);
+  const [ocrEditorVersion, setOcrEditorVersion] = useState(0);
   const [pinned, setPinned] = useState(false);
   const [editor, setEditor] = useState<{ original?: string } | null>(null);
   const editing = editor !== null;
@@ -215,11 +217,21 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   function finishOcr(completed: boolean) {
     const replacement = replacementOcr.current;
     if (!replacement) return;
-    replacementOcr.current = null;
     if (completed && replacement.text.trim()) {
-      setText(replacement.text);
+      const area = sourceEditor.current;
+      if (area?.value !== replacement.text) {
+        const focused = document.activeElement;
+        if (!area || !replaceEditorText(area, replacement.text)) {
+          setOcrEditorVersion((version) => version + 1);
+          setText(replacement.text);
+        }
+        if (area) area.scrollTop = 0;
+        if (focused instanceof HTMLElement && focused !== document.body)
+          focused.focus({ preventScroll: true });
+      }
       setConfidence(replacement.confidence);
     } else setKeptOcrText(true);
+    replacementOcr.current = null;
   }
   const pendingInputRead = useRef(0);
   const composing = useRef(false);
@@ -367,8 +379,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           event.status === "cancelled"
         ) {
           const outcome = event.status;
-          setPhase(outcome);
           const completed = outcome === "done";
+          // Unlock the textarea before replacing a reviewed draft. A direct
+          // value assignment can replay old undo entries against new text.
+          if (completed && replacementOcr.current)
+            flushSync(() => setPhase(outcome));
+          else setPhase(outcome);
           if (completed) setPrevious(null);
           if (event.kind === "ocr") finishOcr(completed);
           setThinking((value) => finishThinking(value, outcome));
@@ -680,7 +696,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setActiveAction(null);
     setKeptOcrText(false);
     if (text.trim()) replacementOcr.current = { text: "" };
-    else setText("");
+    else {
+      // A fresh stream must not inherit the undo stack of a cleared field.
+      setOcrEditorVersion((version) => version + 1);
+      setText("");
+    }
     setEditor({});
     setResult("");
     setError("");
@@ -1469,7 +1489,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               )}
               {editing || !text ? (
                 <PanelTextArea
-                  key={session?.id}
+                  key={`${session?.id}:${ocrEditorVersion}`}
                   ref={sourceEditor}
                   className="source-editor"
                   aria-describedby={
@@ -1489,7 +1509,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   rows={ocrInput ? 5 : 3}
                   readOnly={ocrBusy}
                   value={text}
-                  onChange={(event) => changeSource(event.target.value)}
+                  onChange={(event) =>
+                    replacementOcr.current
+                      ? setText(event.target.value)
+                      : changeSource(event.target.value)
+                  }
                   onKeyDown={submitEditor}
                 />
               ) : (

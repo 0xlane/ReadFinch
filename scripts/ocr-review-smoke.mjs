@@ -108,6 +108,7 @@ try {
       if (event.text === "Partial result") window.partial++;
     });
   });
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
   const draft = "Manual correction\n保留原有内容 🐦";
   await source.fill(draft);
   await button("识别文字").click();
@@ -141,6 +142,10 @@ try {
   await button("重新识别").waitFor();
   assert.equal(await panel.getByRole("alert").count(), 0);
   assert.equal(await panel.getByText("已保留原文，可继续校对。").count(), 0);
+  await source.press(modifier + "+z");
+  assert.equal(await source.inputValue(), draft);
+  await source.press(modifier + "+Shift+z");
+  assert.equal(await source.inputValue(), "New complete text");
   console.log(
     "A reviewed draft survives partial output, stop and error, then updates on success",
   );
@@ -192,7 +197,6 @@ try {
   assert.equal(await source.inputValue(), joined);
   await button("撤销合并").waitFor();
   assert.ok(await source.evaluate((el) => document.activeElement === el));
-  const modifier = process.platform === "darwin" ? "Meta" : "Control";
   await source.press(modifier + "+z");
   assert.equal(await source.inputValue(), original);
   await source.press(modifier + "+Shift+z");
@@ -253,10 +257,24 @@ try {
   mode = "wrapped";
   for (const cached of [false, true]) {
     if (cached) await acquire();
+    else {
+      await source.press("End");
+      await source.press("x");
+    }
     await button(cached ? "识别文字" : "重新识别").click();
     await button("合并断行").waitFor();
     const normalized = "等待\n春天。\n\nSmall things\nmatter.";
     assert.equal(await source.inputValue(), normalized);
+    if (!cached) {
+      await source.press(modifier + "+z");
+      assert.equal(await source.inputValue(), "New complete textx");
+      await source.press(modifier + "+z");
+      assert.equal(await source.inputValue(), "New complete text");
+      await source.press(modifier + "+Shift+z");
+      assert.equal(await source.inputValue(), "New complete textx");
+      await source.press(modifier + "+Shift+z");
+      assert.equal(await source.inputValue(), normalized);
+    }
     await button("合并断行").click();
     assert.equal(
       await source.inputValue(),
@@ -269,6 +287,18 @@ try {
   assert.equal(requests.length, 8);
   console.log(
     "Mixed line endings join and undo on refresh and cached recognition.",
+  );
+  await source.fill("");
+  mode = "success";
+  await button("重新识别").click();
+  await panel.waitForFunction(
+    () =>
+      document.querySelector(".source-editor")?.value === "New complete text",
+  );
+  await source.press(modifier + "+z");
+  assert.equal(await source.inputValue(), "New complete text");
+  console.log(
+    "A refresh is one undo step, while a cleared field starts a fresh history.",
   );
   mode = "paragraphs";
   await button("重新识别").click();
@@ -299,6 +329,10 @@ try {
     assert.ok(value === expected);
     assert.equal(await source.evaluate((el) => el.maxLength), 100000);
   };
+  await checkReading(longReading);
+  await source.press(modifier + "+z");
+  await checkReading(paragraphs);
+  await source.press(modifier + "+Shift+z");
   await checkReading(longReading);
   const limitNotice = panel
     .getByRole("status")

@@ -2,18 +2,7 @@ import { useEffect, useMemo, useState, type RefObject } from "react";
 import { AlignLeft, Undo2 } from "lucide-react";
 import { cleanupLines } from "../shared/ocr-lines";
 import { t } from "../shared/i18n";
-
-function insertPlainText(value: string) {
-  if (!value.includes("\n"))
-    return document.execCommand("insertText", false, value);
-  // Chromium's insertText processes every remaining newline as a separate
-  // edit. Insert a single escaped text node to keep paragraphs and native
-  // undo without parsing any OCR output as markup. HTML drops nulls.
-  if (value.includes("\0")) return false;
-  const span = document.createElement("span");
-  span.textContent = value;
-  return document.execCommand("insertHTML", false, span.innerHTML);
-}
+import { replaceEditorText } from "./replaceEditorText";
 
 export function OcrLineJoin({
   editor,
@@ -54,9 +43,9 @@ export function OcrLineJoin({
     const area = editor.current;
     if (!area || area.readOnly || area.value !== text) return;
     const scrollTop = area.scrollTop;
-    area.focus({ preventScroll: true });
-    if (document.activeElement !== area) return;
     if (undo) {
+      area.focus({ preventScroll: true });
+      if (document.activeElement !== area) return;
       // Re-inserting thousands of line breaks one at a time can stall the
       // window. Undo the original edit instead and keep native redo working.
       if (last.recorded) document.execCommand("undo");
@@ -64,20 +53,9 @@ export function OcrLineJoin({
       area.scrollTop = scrollTop;
       return;
     }
-    area.select();
-    // OCR can supply more than the manual input limit. This edit only
-    // rearranges existing text, so allow the entire string for this one
-    // operation.
-    const limit = area.maxLength;
-    const extend = limit >= 0 && joined.length > limit;
-    try {
-      if (extend) area.maxLength = joined.length;
-      const recorded = insertPlainText(joined) && area.value === joined;
-      if (!recorded) onChange(joined);
-      setLast({ before: text, after: joined, recorded });
-    } finally {
-      if (extend) area.maxLength = limit;
-    }
+    const recorded = replaceEditorText(area, joined);
+    if (!recorded) onChange(joined);
+    setLast({ before: text, after: joined, recorded });
     area.scrollTop = scrollTop;
   }
 
