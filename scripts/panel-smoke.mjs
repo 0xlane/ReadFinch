@@ -82,6 +82,7 @@ try {
     state.config.defaults.secondaryLanguage = "English";
   state.config.noteSuggestion.enabled = false;
   state.config.selection.automatic = false;
+  state.config.selection.excludedApps = ["ignored-fixture"];
   state.config.shortcuts = {
     input: "Control+Alt+Shift+F4",
     selection: "Control+Alt+Shift+F8",
@@ -183,9 +184,26 @@ try {
     await reopen();
     assert.equal((await info(first)).id, firstDraft.id);
     assert.equal(await editor.inputValue(), "First pinned");
+    await inputWindow.evaluate((win) => win.emit("blur"));
+    await until(async () => (await visiblePanels()) === 0, "draft hidden");
+    await app.evaluate(() => {
+      const test = globalThis.__readfinchTest;
+      test.nextSelection(undefined);
+      test.shortcut("selection", "external");
+    });
+    const notice = first.locator(".reading-notice");
+    await notice.getByRole("button", { name: "框选文字" }).waitFor();
+    assert.match(await notice.innerText(), /未读到选中文字/);
+    assert.equal((await info(first)).id, firstDraft.id);
+    assert.equal(await editor.inputValue(), "First pinned");
+    assert.equal(await visiblePanels(), 1);
+    await notice.getByRole("button", { name: "关闭通知" }).click();
     assert.deepEqual(
       await editor.evaluate((el) => [el.selectionStart, el.selectionEnd]),
       [3, 9],
+    );
+    checks.push(
+      "An empty selection brings the hidden draft back with its caret and capture option",
     );
     await editor.press("Escape");
     await reopen();
@@ -250,6 +268,28 @@ try {
   await first.getByRole("button", { name: "关闭通知" }).click();
   checks.push(
     "A busy clipboard leaves the pending translation in its original window",
+  );
+  await app.evaluate(() => {
+    const test = globalThis.__readfinchTest;
+    test.nextSelection({
+      app: "ignored-fixture",
+      token: "ignored",
+      text: "Must never reach the panel",
+      x: 100,
+      y: 120,
+      canReplace: false,
+    });
+    test.shortcut("selection", "external");
+  });
+  const excluded = first.locator(".reading-notice");
+  await excluded.getByRole("button", { name: "查看排除名单" }).waitFor();
+  assert.match(await excluded.innerText(), /已在「ignored-fixture」停用划词/);
+  assert.equal((await info(first)).id, translating.id);
+  assert.equal(await first.getByText(/Must never reach the panel/).count(), 0);
+  assert.equal(requests.length, 1);
+  await excluded.getByRole("button", { name: "关闭通知" }).click();
+  checks.push(
+    "Excluded selections show the exclusion settings without interrupting translation",
   );
   await first.getByRole("button", { name: "保持浮窗", exact: true }).click();
   const firstSession = await info(first);

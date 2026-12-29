@@ -230,7 +230,7 @@ const pauseFile = new DeviceFile(pausePath, (raw) =>
 );
 type PanelState = {
   interaction: Interaction;
-  inputDraft?: boolean;
+  inputState?: "blank" | "draft" | "submitted";
   hiddenOnBlur?: boolean;
   lastSuggestions?: PendingSuggestion;
   pinned: boolean;
@@ -1228,12 +1228,26 @@ function openSelection(
   const s = current === undefined ? native.current : current;
   const rule = s && appExclusion(store.config, s.app);
   if (!s || rule) {
+    const issue = {
+      excludedApp: s && rule ? { name: s.app, rule } : undefined,
+      javaBridgeUnavailable,
+    };
+    const active = currentInputPanel();
+    const source = active?.state.interaction.source;
+    if (
+      active &&
+      (active.state.inputState === "draft" ||
+        active.state.inputState === "submitted" ||
+        (source !== "empty" && source !== "selection-unavailable"))
+    ) {
+      showInputError(active, { source: "selection", ...issue });
+      return;
+    }
     openPanel({
       id: randomUUID(),
       source: "selection-unavailable",
       text: "",
-      excludedApp: s && rule ? { name: s.app, rule } : undefined,
-      javaBridgeUnavailable,
+      ...issue,
     });
     return;
   }
@@ -1298,8 +1312,16 @@ function currentInputPanel() {
   if (!win || win.isDestroyed()) return;
   const state = panels.get(win);
   if (!state || state.pinned) return;
-  if (win.isVisible() || (state.inputDraft && state.hiddenOnBlur))
+  if (win.isVisible() || (state.inputState === "draft" && state.hiddenOnBlur))
     return { win, state };
+}
+function showInputError(
+  { win, state }: { win: BrowserWindow; state: PanelState },
+  issue: EventMap["inputReadError"],
+) {
+  hideToolbar();
+  focusPanel(win, state);
+  send(win, "inputReadError", issue);
 }
 function startInputRead() {
   const generation = ++shortcutGeneration;
@@ -1320,9 +1342,10 @@ async function openClipboard() {
   // An unsuccessful read must not cancel a translation or replace a draft.
   const current = currentInputPanel();
   if (current && value.source === "empty" && value.clipboardNotice) {
-    hideToolbar();
-    focusPanel(current.win, current.state);
-    send(current.win, "clipboardError", value.clipboardNotice);
+    showInputError(current, {
+      source: "clipboard",
+      message: value.clipboardNotice,
+    });
     return;
   }
   openPanel(value);
@@ -1330,7 +1353,7 @@ async function openClipboard() {
 function openInput() {
   if (quitting || captureBusy) return;
   const current = currentInputPanel();
-  if (current?.state.inputDraft) {
+  if (current?.state.inputState === "draft") {
     shortcutGeneration++;
     hideToolbar();
     focusPanel(current.win, current.state);
@@ -2359,10 +2382,12 @@ async function handle(
       )
         shortcutGeneration++;
       return;
-    case "panelDraft": {
+    case "panelInputState": {
       const state = panels.get(win);
       if (state && state.interaction.id === arg.sessionId)
-        state.inputDraft = z.boolean().parse(arg.dirty);
+        state.inputState = z
+          .enum(["blank", "draft", "submitted"])
+          .parse(arg.state);
       return;
     }
     case "panelFocus": {

@@ -37,7 +37,7 @@ import {
   PanelTop,
   GripHorizontal,
 } from "lucide-react";
-import type { Interaction, Snapshot, Capture } from "../shared/api";
+import type { EventMap, Interaction, Snapshot, Capture } from "../shared/api";
 import type { Action } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
 import {
@@ -65,6 +65,14 @@ import { snapshotOutput, streamingValues } from "../shared/action-output";
 import { connectedBook, notebaseLabel } from "../shared/notebases";
 import { Thinking, finishThinking, type ThinkingState } from "./Thinking";
 
+function selectionHint(javaBridgeUnavailable?: boolean) {
+  return t(
+    javaBridgeUnavailable
+      ? "当前 Java 应用尚未连接 Java Access Bridge。在 IntelliJ IDEA 中，请到「设置 → 外观与行为 → 外观」启用「支持屏幕阅读器」，然后重启 IDE。"
+      : "可以先选择文字。图片、扫描 PDF、视频或无法选择的界面，用框选取词。",
+  );
+}
+
 export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [session, setSession] = useState<Interaction | null>(null);
   const [text, setText] = useState("");
@@ -82,7 +90,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [result, setResult] = useState("");
   const [thinking, setThinking] = useState<ThinkingState | null>(null);
   const [thinkingRun, setThinkingRun] = useState("");
-  const [clipboardError, setClipboardError] = useState("");
+  const [readError, setReadError] = useState<EventMap["inputReadError"]>();
   const [submitted, setSubmitted] = useState<{
     text: string;
     context: string;
@@ -221,6 +229,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     // Running or retrying the current text or image is a new decision even
     // when pressing Enter or clicking a command produces no input event.
     cancelInputRead();
+    setReadError(undefined);
     finishOcr(false);
     resetCopy();
     translationIntent.current++;
@@ -232,15 +241,20 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setThinking((value) => finishThinking(value, "cancelled"));
     setPhase((value) => (value === "running" ? "cancelled" : value));
   }
-  // Report only changes to the unsent state. Keep the text and caret here.
+  // Report only input state transitions. Keep the text and caret here.
   const inputDraft = !image && (submitted ? draftChanged : !!(text || context));
+  const inputState = inputDraft ? "draft" : submitted ? "submitted" : "blank";
   useEffect(() => {
-    if (session?.source !== "empty") return;
-    void window.readfinch.call("panelDraft", {
+    if (
+      session?.source !== "empty" &&
+      session?.source !== "selection-unavailable"
+    )
+      return;
+    void window.readfinch.call("panelInputState", {
       sessionId: session.id,
-      dirty: inputDraft,
+      state: inputState,
     });
-  }, [session?.id, session?.source, inputDraft]);
+  }, [session?.id, session?.source, inputState]);
   const focusInputDraft = useEffectEvent((id: string) => {
     if (sessionId.current !== id) return;
     if (
@@ -258,10 +272,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       if (!value || sessionId.current === value.id) return;
       dismissPanelSelect();
       pendingInputRead.current = 0;
-      setClipboardError(
-        value.source === "empty" ? (value.clipboardNotice ?? "") : "",
-      );
       stop();
+      if (value.source === "empty" && value.clipboardNotice)
+        setReadError({ source: "clipboard", message: value.clipboardNotice });
       sessionId.current = value.id;
       clickedText.current = null;
       setInputProvider(null);
@@ -303,11 +316,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       window.readfinch.on("focusInputDraft", (id) => focusInputDraft(id)),
       window.readfinch.on("inputReadStarted", (generation) => {
         pendingInputRead.current = generation;
-        setClipboardError("");
+        setReadError(undefined);
       }),
-      window.readfinch.on("clipboardError", (message) => {
+      window.readfinch.on("inputReadError", (issue) => {
         pendingInputRead.current = 0;
-        setClipboardError(message);
+        setReadError(issue);
       }),
       window.readfinch.on("noteSuggestions", (value) => {
         if (value.id === resultRun.current)
@@ -319,7 +332,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       window.readfinch.on("hidden", () => {
         dismissPanelSelect();
         pendingInputRead.current = 0;
-        setClipboardError("");
         setPrevious(null);
         stop();
         stopSpeaking();
@@ -885,6 +897,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const missingSelection =
     session?.source === "selection-unavailable" && !image && !text && !editing;
   const emptyInput = choosing && !image && !text && !missingSelection;
+  const clipboardError =
+    readError?.source === "clipboard" ? readError.message : "";
   const clipboardHint = emptyInput
     ? clipboardError
     : session?.source === "clipboard" && text === session.text
@@ -902,8 +916,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     )
     .replace(/\+/g, " + ");
   function changeSource(value: string) {
-    setClipboardError("");
     if (working) {
+      setReadError(undefined);
       translationIntent.current++;
       resetCopy();
     } else stop();
@@ -1235,13 +1249,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               ) : (
                 <>
                   <h3>{t("未读到选中文字")}</h3>
-                  <p>
-                    {t(
-                      session.javaBridgeUnavailable
-                        ? "当前 Java 应用尚未连接 Java Access Bridge。在 IntelliJ IDEA 中，请到「设置 → 外观与行为 → 外观」启用「支持屏幕阅读器」，然后重启 IDE。"
-                        : "可以先选择文字。图片、扫描 PDF、视频或无法选择的界面，用框选取词。",
-                    )}
-                  </p>
+                  <p>{selectionHint(session.javaBridgeUnavailable)}</p>
                   <button
                     className="primary capture-entry"
                     onClick={() => void window.readfinch.call("capture")}
@@ -1500,7 +1508,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       value={context}
                       onChange={(e) => {
                         translationIntent.current++;
-                        setClipboardError("");
+                        setReadError(undefined);
                         setContext(e.target.value);
                       }}
                       onKeyDown={submitEditor}
@@ -1823,8 +1831,39 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         )}
         <SpeechNotice />
         <CaptureNotice />
+        {readError?.source === "selection" && (
+          <ReadingNotice tone="info" onDismiss={() => setReadError(undefined)}>
+            {readError.excludedApp ? (
+              <>
+                {t("已在「{0}」停用划词", readError.excludedApp.name)}{" "}
+                <button
+                  className="text-button"
+                  onClick={() =>
+                    void window.readfinch.call("settingsOpen", {
+                      tab: "general",
+                    })
+                  }
+                >
+                  {t("查看排除名单")}
+                </button>
+              </>
+            ) : (
+              <>
+                {readError.javaBridgeUnavailable
+                  ? selectionHint(true)
+                  : t("未读到选中文字")}{" "}
+                <button
+                  className="text-button"
+                  onClick={() => void window.readfinch.call("capture")}
+                >
+                  {t("框选文字")}
+                </button>
+              </>
+            )}
+          </ReadingNotice>
+        )}
         {clipboardError && !emptyInput && (
-          <ReadingNotice tone="info" onDismiss={() => setClipboardError("")}>
+          <ReadingNotice tone="info" onDismiss={() => setReadError(undefined)}>
             {clipboardError}{" "}
             {!missingSelection && (
               <button
