@@ -17,14 +17,14 @@ import {
   Search,
   Trash2,
 } from "lucide-react";
-import { t } from "../shared/i18n";
+import { getLocale, t } from "../shared/i18n";
 import {
   NOTE_PAGE_SIZE,
   type LocalNote,
   type NotePage,
   type NoteSummary,
 } from "../shared/notes";
-import type { LocalNotebase } from "../shared/notebases";
+import { notebaseLabels, type LocalNotebase } from "../shared/notebases";
 import { currentShortcutPlatform, formatShortcut } from "../shared/shortcuts";
 import {
   isComposing,
@@ -343,12 +343,11 @@ export function LocalNotebook({
       current = false;
     };
   }, [selected]);
-  const destinations = useMemo(() => {
-    const names = new Map(books.map((b) => [b.id, b.name]));
-    for (const b of data?.destinations ?? [])
-      if (!names.has(b.id)) names.set(b.id, b.name);
-    return names;
-  }, [books, data?.destinations]);
+  const locale = getLocale();
+  const destinations = useMemo(
+    () => notebaseLabels(books, data?.destinations, locale),
+    [books, data?.destinations, locale],
+  );
   function notebookLabel(summary: NoteSummary) {
     return destinations.get(summary.notebaseId ?? "") ?? summary.notebook;
   }
@@ -405,6 +404,7 @@ export function LocalNotebook({
         </label>
         <select
           aria-label={t("筛选笔记本")}
+          title={destinations.get(book)}
           value={book}
           onChange={(e) => {
             setBook(e.target.value);

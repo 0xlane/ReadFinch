@@ -806,6 +806,8 @@
   "搜索原文、释义或结果": "Search source text, definitions or results",
   "筛选笔记本": "Filter by notebook",
   "全部笔记本": "All notebooks",
+  "{0}（{1}）": "{0} ({1})",
+  "历史笔记 · {0}": "Past notes · {0}",
   "共 {0} 条笔记": "{0} notes",
   "保存的结果": "Saved result",
   "删除笔记": "Delete note",

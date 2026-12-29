@@ -13,7 +13,11 @@ import {
 } from "lucide-react";
 import { actionLabel, t } from "../shared/i18n";
 import { type Action, type Config } from "../shared/config";
-import { connectedBook, resolveNoteColumns } from "../shared/notebases";
+import {
+  connectedBook,
+  notebaseLabel,
+  resolveNoteColumns,
+} from "../shared/notebases";
 import { uniqueName } from "../shared/names";
 import {
   builtinId,
@@ -75,7 +79,7 @@ export function Actions({
     ? resolveNoteColumns(config, current)
     : undefined;
   const mappingStatus = mapping?.ok
-    ? t("保存到「{0}」", mapping.book.name)
+    ? t("保存到「{0}」", notebaseLabel(config, mapping.book))
     : mapping?.error;
   function select(id: string) {
     setSelected(id);

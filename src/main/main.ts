@@ -59,7 +59,11 @@ import {
   missingProviderKey,
   parseHeaders,
 } from "../shared/headers";
-import { createNotebase, connectedBook } from "../shared/notebases";
+import {
+  createNotebase,
+  connectedBook,
+  notebaseLabel,
+} from "../shared/notebases";
 import {
   MAX_SUGGESTIONS,
   noteSourceApp,
@@ -1595,7 +1599,8 @@ function publishSuggestions(run: PendingSuggestion) {
   if (state) state.lastSuggestions = run;
   send(run.win, "noteSuggestions", {
     id: run.id,
-    notebook: connectedBook(cfg, action)?.name ?? actionLabel(action),
+    notebook:
+      notebaseLabel(cfg, connectedBook(cfg, action)) ?? actionLabel(action),
     needsConnection: !action.noteConnection,
     items: run.notes.map(({ note, summary }) => ({
       term: note.source,

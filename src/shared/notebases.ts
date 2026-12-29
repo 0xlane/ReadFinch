@@ -5,7 +5,7 @@ import {
   OutputFieldSchema,
   type OutputField,
 } from "./action-output";
-import { actionLabel, t } from "./i18n";
+import { actionLabel, getLocale, t, translate } from "./i18n";
 import { uniqueName } from "./names";
 
 const bookId = z
@@ -62,6 +62,64 @@ export function noteFields(action: Action): OutputField[] {
 }
 export const normalizeColumn = (s: string) =>
   s.normalize("NFKC").trim().toLowerCase();
+
+type Destination = Pick<LocalNotebase, "id" | "name">;
+
+// Merging two catalogs can yield different IDs with the same display name.
+// Number the configured books first so save prompts and filters always agree.
+// The labels never become part of the saved note or its connection.
+export function notebaseLabels(
+  books: readonly Destination[],
+  saved: readonly Destination[] = [],
+  locale = getLocale(),
+) {
+  const labels = new Map<string, string>();
+  const used = new Set(
+    ["全部笔记本", "未连接"].map((key) =>
+      normalizeColumn(translate(key, locale)),
+    ),
+  );
+  function append(items: readonly Destination[]) {
+    const counts = new Map<string, number>();
+    const numbers = new Map<string, number>();
+    for (const { name } of items) {
+      const key = normalizeColumn(name);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    for (const { id, name } of items) {
+      const key = normalizeColumn(name);
+      let label = name;
+      if (counts.get(key) !== 1 || used.has(key)) {
+        let n = numbers.get(key) ?? 0;
+        do {
+          label = translate("{0}（{1}）", locale, name, ++n);
+        } while (
+          counts.has(normalizeColumn(label)) ||
+          used.has(normalizeColumn(label))
+        );
+        numbers.set(key, n);
+      }
+      labels.set(id, label);
+      used.add(normalizeColumn(label));
+    }
+  }
+  append(books);
+  append(
+    saved
+      .filter((b) => !labels.has(b.id))
+      .map(({ id, name }) => ({
+        id,
+        name: translate("历史笔记 · {0}", locale, name),
+      })),
+  );
+  return labels;
+}
+
+export function notebaseLabel(config: Config, book?: Destination) {
+  return (
+    book && (notebaseLabels(config.localNotebases).get(book.id) ?? book.name)
+  );
+}
 
 export function connectNotebase(
   action: Action,

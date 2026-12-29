@@ -6,6 +6,7 @@ import {
   connectedBook,
   connectNotebase,
   createNotebase,
+  notebaseLabels,
   noteFields,
 } from "../shared/notebases";
 import { t, actionLabel } from "../shared/i18n";
@@ -44,6 +45,7 @@ export function NotebaseConnection({
     });
   }
   const missing = !!binding && !book;
+  const labels = notebaseLabels(config.localNotebases);
   return (
     <div className="command-fields notebook-mapping">
       <div>
@@ -57,7 +59,8 @@ export function NotebaseConnection({
       <div className="book-picker-row">
         <select
           aria-label={t("选择笔记库")}
-          value={missing ? "unavailable" : (book?.id ?? "")}
+          title={book && labels.get(book.id)}
+          value={missing ? "!unavailable" : (book?.id ?? "")}
           onChange={(e) => {
             const next = config.localNotebases.find(
               (b) => b.id === e.target.value,
@@ -70,14 +73,14 @@ export function NotebaseConnection({
         >
           <option value="">{t("未连接")}</option>
           {missing && (
-            <option value="unavailable" disabled>
+            <option value="!unavailable" disabled>
               {t("连接的笔记库不可用，请重新选择")}
             </option>
           )}
           <optgroup label={t("本地笔记库")}>
             {config.localNotebases.map((b) => (
               <option key={b.id} value={b.id}>
-                {b.name}
+                {labels.get(b.id)}
               </option>
             ))}
           </optgroup>

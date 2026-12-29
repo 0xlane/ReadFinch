@@ -70,6 +70,11 @@ config.localNotebases.push({
     { id: "comment", name: "评语", type: "string" },
   ],
 });
+// Merging catalogs can introduce a second book of the same name.
+config.localNotebases.unshift({
+  ...config.localNotebases.at(-1),
+  id: "earlier",
+});
 config.noteSuggestion.enabled = false;
 const server = createServer(async (req, res) => {
   let raw = "";
@@ -132,11 +137,17 @@ const testSave = async (text) => {
   panel.setDefaultTimeout(5000);
   await panel.getByLabel("原文", { exact: true }).fill(text);
   await btn(panel, "测试「映射测试」").click();
-  await btn(panel, "保存到本地笔记库").click();
+  const bookmark = btn(panel, "保存到本地笔记库");
+  assert.equal(await bookmark.getAttribute("title"), "保存到「练习册（2）」");
+  await bookmark.click();
   const view = btn(panel, "在笔记库中查看");
 
   await view.click();
   await main.locator(".note-detail").waitFor();
+  assert.equal(
+    await main.locator(".note-row[aria-expanded=true] small").innerText(),
+    "练习册（2） · 映射测试",
+  );
   const list = await call("notesList", {
     search: text,
     notebook: "练习册",
@@ -144,6 +155,8 @@ const testSave = async (text) => {
   });
   assert.equal(list.total, 1);
   const note = await call("noteGet", { id: list.notes[0].id });
+  assert.equal(note.notebaseId, "test");
+  assert.equal(note.notebook, "练习册");
 
   await call("settingsOpen", { tab: "actions", actionId: initial.id });
   await main.locator(".output-fields").waitFor();
@@ -158,6 +171,13 @@ try {
     /字段映射已失效/,
   );
   await notesTab.click();
+  const picker = main.getByLabel("选择笔记库", { exact: true });
+  assert.deepEqual(await picker.locator("optgroup option").allTextContents(), [
+    "练习册（1）",
+    "练习册（2）",
+  ]);
+  assert.equal(await picker.inputValue(), "test");
+  assert.equal(await picker.getAttribute("title"), "练习册（2）");
   const invalid = main.getByLabel("映射字段「分数」", { exact: true });
   assert.equal(await invalid.getAttribute("aria-invalid"), "true");
   const warning = main.locator(".notebook-mapping").getByRole("alert");
@@ -169,7 +189,7 @@ try {
   assert.equal(await warning.count(), 0);
   assert.equal(
     await notesTab.getAttribute("aria-description"),
-    "保存到「练习册」",
+    "保存到「练习册（2）」",
   );
   assert.equal(await notesTab.locator(".book-connected").count(), 1);
   console.log(

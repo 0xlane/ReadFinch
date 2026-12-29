@@ -62,7 +62,7 @@ import { StreamingParagraph } from "./StreamingParagraph";
 import { replacementText } from "../shared/result-text";
 import { ResultFind } from "./ResultFind";
 import { snapshotOutput, streamingValues } from "../shared/action-output";
-import { connectedBook } from "../shared/notebases";
+import { connectedBook, notebaseLabel } from "../shared/notebases";
 import { Thinking, finishThinking, type ThinkingState } from "./Thinking";
 
 export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
@@ -1668,7 +1668,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                         savedNote
                           ? t("在笔记库中查看")
                           : destination
-                            ? t("保存到「{0}」", destination.name)
+                            ? t(
+                                "保存到「{0}」",
+                                notebaseLabel(cfg, destination),
+                              )
                             : t("保存到本地笔记库")
                       }
                       disabled={savingNote}

@@ -34,6 +34,7 @@ const translatedField = noteFields(
 const examples = {
   1: { result: "Long note\n\n".repeat(80) },
   4: { result: literal, notebook: "Old name", notebaseId: "reading-a" },
+  8: { notebook: "取消", notebaseId: "previous-reading" },
   5: {
     actionId: "custom",
     actionName: "Markdown",
@@ -391,6 +392,26 @@ try {
   );
   await main.keyboard.press("Escape");
   assert.equal((await getNote(ids[4])).notebook, "Old name");
+  await filter.selectOption("previous-reading");
+  await main
+    .locator(".note-row strong")
+    .filter({ hasText: /^Passage 8$/ })
+    .waitFor();
+  await main.waitForFunction(
+    () => document.querySelectorAll(".note-row").length === 1,
+  );
+  assert.equal(await filter.getAttribute("title"), "Past notes · 取消");
+  assert.equal(
+    await rows.locator("small").innerText(),
+    "Past notes · 取消 · 翻译",
+  );
+  await rows.click();
+  await main.getByRole("button", { name: "Delete note", exact: true }).click();
+  assert.match(
+    await main.locator(".note-delete-warning").innerText(),
+    /“Past notes · 取消”/,
+  );
+  await main.keyboard.press("Escape");
   console.log(
     "Notebook names stay literal in filters, rows and delete dialogs across locales",
   );
