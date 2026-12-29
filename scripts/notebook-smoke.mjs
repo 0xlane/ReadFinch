@@ -118,19 +118,24 @@ try {
     "A saved translation must retain literal markup, blank lines and text after tags",
   );
   await main.screenshot({ path: path.join(dir, "linked.png") });
-  const locked = new DatabaseSync(path.join(dir, "local-notes.sqlite"));
+  async function whileLocked(check) {
+    const locked = new DatabaseSync(path.join(dir, "local-notes.sqlite"));
+    try {
+      locked.exec("BEGIN EXCLUSIVE");
+      await check();
+    } finally {
+      locked.close();
+    }
+  }
   const readError = rows.last().locator("..").getByRole("alert");
   const retry = readError.getByRole("button", { name: "重试" });
-  try {
-    locked.exec("BEGIN EXCLUSIVE");
+  await whileLocked(async () => {
     await rows.last().click();
     await retry.waitFor();
     await assertInView(readError);
     assert.match(await readError.innerText(), /暂时无法读取这条笔记/);
     await main.screenshot({ path: path.join(dir, "retry-note.png") });
-  } finally {
-    locked.close();
-  }
+  });
   await retry.press("Enter");
   await detail.getByText("Passage 1", { exact: true }).waitFor();
   assert.ok(await rows.last().evaluate((el) => el === document.activeElement));
@@ -211,11 +216,77 @@ try {
   await assertInView(main.locator(".note-detail h3").first());
   console.log("Note links and pagination bring the requested notes into view");
 
+  const listError = main.locator(".notebook-page > [role=alert]");
+  const retryPage = listError.getByRole("button", { name: "重试" });
+  await whileLocked(async () => {
+    await open(ids[4]);
+    await retryPage.waitFor();
+    assert.equal(await rows.count(), 0);
+    assert.ok(await retryPage.evaluate((el) => el === document.activeElement));
+  });
+  await main.keyboard.press("Enter");
+  await detail.getByText("Passage 4", { exact: true }).waitFor();
+  await main.getByText("2 / 3", { exact: true }).waitFor();
+  assert.equal(await main.getByRole("alert").count(), 0);
+  console.log("One retry restores both the notebook list and the linked note");
+  await whileLocked(async () => {
+    await main.getByLabel("下一页").click();
+    await retryPage.waitFor();
+    await assertInView(listError);
+    assert.match(await listError.innerText(), /第 3 页/);
+    assert.ok(
+      await retryPage.evaluate((button) => button === document.activeElement),
+    );
+    assert.equal(
+      await main.locator(".note-list").getAttribute("aria-busy"),
+      "false",
+    );
+    await main.getByText("2 / 3", { exact: true }).waitFor();
+  });
+  await rows.last().click();
+  await detail.getByText("Passage 1", { exact: true }).waitFor();
+  await retryPage.press("Enter");
+  await main.getByText("3 / 3", { exact: true }).waitFor();
+  await rows.first().getByText("Passage 0", { exact: true }).waitFor();
+  assert.equal(await listError.count(), 0);
+  await whileLocked(async () => {
+    await rows.first().press("ArrowUp");
+    await retryPage.waitFor();
+    await assertInView(listError);
+    assert.match(await listError.innerText(), /第 2 页/);
+  });
+  await retryPage.press("Enter");
+  await main.getByText("2 / 3", { exact: true }).waitFor();
+  assert.ok(await rows.last().evaluate((el) => el === document.activeElement));
+  await assertInView(rows.last());
+  console.log(
+    "A failed page turn leaves the current page readable and retries the intended page",
+  );
+
   const search = main.getByLabel("搜索笔记", { exact: true });
   const find = process.platform === "darwin" ? "Meta+f" : "Control+f";
   await main.keyboard.press(find);
   assert.ok(await search.evaluate((input) => input === document.activeElement));
   await assertInView(search);
+  await whileLocked(async () => {
+    await search.fill("Translation 47");
+    await search.press("Enter");
+    await retryPage.waitFor();
+    assert.equal(await rows.count(), 0);
+    assert.equal(await main.locator(".notes-count").count(), 0);
+    assert.equal(await search.inputValue(), "Translation 47");
+    assert.ok(await search.evaluate((el) => el === document.activeElement));
+    await assertInView(listError);
+  });
+  await search.press("Enter");
+  await detail.getByText("Passage 47", { exact: true }).waitFor();
+  assert.equal(await listError.count(), 0);
+  console.log(
+    "A failed search hides stale rows and can be retried directly with Enter",
+  );
+  await main.keyboard.press(find);
+  await search.fill("");
+  await main.getByText("共 " + count + " 条笔记", { exact: true }).waitFor();
   // Enter must wait for this query, even before the search debounce elapses.
   await search.fill("Translation 47");
   await main.keyboard.press("Enter");

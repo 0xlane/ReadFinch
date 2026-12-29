@@ -807,6 +807,8 @@
   "筛选笔记本": "Filter by notebook",
   "全部笔记本": "All notebooks",
   "暂时无法读取这条笔记。": "Couldn’t load this note.",
+  "暂时无法读取笔记列表。": "Couldn’t load the note list.",
+  "暂时无法读取第 {0} 页。": "Couldn’t load page {0}.",
   "{0}（{1}）": "{0} ({1})",
   "历史笔记 · {0}": "Past notes · {0}",
   "共 {0} 条笔记": "{0} notes",

@@ -84,7 +84,10 @@ export function LocalNotebook({
   const [failedNote, setFailedNote] = useState("");
   const [retryRead, setRetryRead] = useState(0);
   const [revision, setRevision] = useState(0);
-  const [error, setError] = useState("");
+  const [listFailure, setListFailure] = useState<
+    "list" | { offset: number; edge: "page" | "last" } | null
+  >(null);
+  const retryList = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState<NoteSummary | null>(null);
   const { copy, copied, copyError } = useCopyFeedback(selected);
   const output = useMemo(
@@ -107,6 +110,7 @@ export function LocalNotebook({
   >(noteId ? "link" : null);
   function changePage(next: number, edge: "page" | "last" = "page") {
     reveal.current = edge;
+    setListFailure(null);
     setPendingAction(null);
     setSelected("");
     setOffset(next);
@@ -161,6 +165,7 @@ export function LocalNotebook({
   }
   function resetFilter() {
     reveal.current = null;
+    setListFailure(null);
     setPendingAction(null);
     setSelected("");
     setOffset(0);
@@ -278,10 +283,44 @@ export function LocalNotebook({
     reveal.current = null;
   }, [data, offset, note, failedNote, selected, pendingAction, pageReady]);
   useEffect(
-    () => window.readfinch.on("notesChanged", () => setRevision((n) => n + 1)),
+    () =>
+      window.readfinch.on("notesChanged", () => {
+        setListFailure(null);
+        setRevision((n) => n + 1);
+      }),
     [],
   );
+  const listFailed = useEffectEvent(() => {
+    setPendingAction(null);
+    if (
+      data &&
+      data.book === book &&
+      data.search === search &&
+      data.offset !== offset
+    ) {
+      // Roll back to the page we can still read. Keep the failed destination
+      // separately so Retry can repeat the original keyboard navigation.
+      setListFailure({
+        offset,
+        edge: reveal.current === "last" ? "last" : "page",
+      });
+      reveal.current = null;
+      setOffset(data.offset);
+    } else {
+      setListFailure("list");
+    }
+  });
+  useLayoutEffect(() => {
+    if (
+      listFailure &&
+      (listFailure !== "list" || document.activeElement === document.body)
+    ) {
+      retryList.current?.focus({ preventScroll: true });
+      retryList.current?.parentElement?.scrollIntoView({ block: "nearest" });
+    }
+  }, [listFailure]);
   useEffect(() => {
+    if (listFailure) return;
     let current = true;
     const timer = setTimeout(
       () =>
@@ -310,14 +349,13 @@ export function LocalNotebook({
             }
             restoreReading.current = rememberReadingPosition(pageRef.current);
             setData({ ...page, search, book });
-            setError("");
             setOffset(page.offset);
             setSelected((id) =>
               page.notes.some((n) => n.id === id) ? id : "",
             );
           })
-          .catch((e) => {
-            if (current) setError(e.message);
+          .catch(() => {
+            if (current) listFailed();
           }),
       reveal.current === "page" || reveal.current === "last" ? 0 : 100,
     );
@@ -325,7 +363,7 @@ export function LocalNotebook({
       current = false;
       clearTimeout(timer);
     };
-  }, [book, offset, search, revision, books]);
+  }, [book, offset, search, revision, books, listFailure]);
   // Saved notes are immutable. The list clears a deleted selection, but
   // unrelated saves must not remount the result and discard text selections.
   useEffect(() => {
@@ -354,6 +392,32 @@ export function LocalNotebook({
   function notebookLabel(summary: NoteSummary) {
     return destinations.get(summary.notebaseId ?? "") ?? summary.notebook;
   }
+  const failureNotice = listFailure && (
+    <div className="alert error note-read-error" role="alert">
+      <span>
+        {listFailure === "list"
+          ? t("暂时无法读取笔记列表。")
+          : t(
+              "暂时无法读取第 {0} 页。",
+              Math.floor(listFailure.offset / NOTE_PAGE_SIZE) + 1,
+            )}
+      </span>
+      <button
+        className="text-button"
+        ref={retryList}
+        onClick={() => {
+          if (listFailure === "list") {
+            setListFailure(null);
+            // Following a bookmark starts both reads before either is visible.
+            if (!data && selected && !note) setRetryRead((n) => n + 1);
+            searchInput.current?.focus();
+          } else changePage(listFailure.offset, listFailure.edge);
+        }}
+      >
+        {t("重试")}
+      </button>
+    </div>
+  );
   return (
     <div
       className="page providers-page notebook-page"
@@ -387,6 +451,7 @@ export function LocalNotebook({
               if (isComposing(event.nativeEvent)) return;
               if (event.key === "Enter" && search.trim()) {
                 event.preventDefault();
+                if (listFailure === "list") setListFailure(null);
                 setPendingAction("open");
               } else if (
                 event.key === "ArrowDown" &&
@@ -396,6 +461,7 @@ export function LocalNotebook({
                 !event.shiftKey
               ) {
                 event.preventDefault();
+                if (listFailure === "list") setListFailure(null);
                 setPendingAction("focus");
               }
             }}
@@ -422,12 +488,10 @@ export function LocalNotebook({
           ))}
         </select>
       </div>
-      {error && (
-        <p className="alert error" role="alert">
-          {error}
-        </p>
-      )}
+      {(listFailure === "list" || listFailure?.edge === "last") &&
+        failureNotice}
       {data &&
+        (!listFailure || pageReady) &&
         (data.notes.length ? (
           <>
             <div className="notes-count" role="status">
@@ -548,7 +612,7 @@ export function LocalNotebook({
               <div className="notes-pagination">
                 <button
                   className="icon-button"
-                  disabled={!data.offset || offset !== data.offset}
+                  disabled={!data.offset || !pageReady}
                   aria-label={t("上一页")}
                   onClick={() => changePage(data.offset - NOTE_PAGE_SIZE)}
                 >
@@ -562,8 +626,7 @@ export function LocalNotebook({
                   className="icon-button"
                   aria-label={t("下一页")}
                   disabled={
-                    offset !== data.offset ||
-                    data.offset + NOTE_PAGE_SIZE >= data.total
+                    !pageReady || data.offset + NOTE_PAGE_SIZE >= data.total
                   }
                   onClick={() => changePage(data.offset + NOTE_PAGE_SIZE)}
                 >
@@ -571,6 +634,10 @@ export function LocalNotebook({
                 </button>
               </div>
             )}
+            {listFailure &&
+              listFailure !== "list" &&
+              listFailure.edge === "page" &&
+              failureNotice}
           </>
         ) : (
           <div className="notes-empty" role="status">
