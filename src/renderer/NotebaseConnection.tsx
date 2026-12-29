@@ -13,10 +13,12 @@ import { NoteColumnSelect } from "./NoteColumnSelect";
 
 export function NotebaseConnection({
   action,
+  mappingError,
   config,
   onChange,
 }: {
   action: Action;
+  mappingError?: string;
   config: Config;
   onChange: (c: Config) => void;
 }) {
@@ -89,6 +91,11 @@ export function NotebaseConnection({
           {t("新建笔记库")}
         </button>
       </div>
+      {mappingError && (
+        <small role="alert" className="form-error">
+          {mappingError}
+        </small>
+      )}
       {!binding && (
         <p className="hint">
           {t("也可以在第一次保存结果时，用这条指令的字段创建笔记库。")}

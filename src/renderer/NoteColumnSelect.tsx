@@ -26,10 +26,12 @@ export function NoteColumnSelect({
   const choices = book.columns.filter(
     (c) => c.type === field.type && !used.has(c.id),
   );
+  const invalid = !!value && !choices.some((c) => c.id === value);
   return (
     <select
       aria-label={t("映射字段「{0}」", field.name)}
       required={required}
+      aria-invalid={invalid || undefined}
       value={value === null ? "!skip" : (value ?? "")}
       onChange={(e) => {
         const next = e.target.value;
@@ -38,7 +40,7 @@ export function NoteColumnSelect({
     >
       <option value="">{t("选择字段")}</option>
       <option value="!skip">{t("不保存此字段")}</option>
-      {value && !choices.some((c) => c.id === value) && (
+      {value && invalid && (
         <option value={value} disabled>
           {t("字段已失效")}
         </option>

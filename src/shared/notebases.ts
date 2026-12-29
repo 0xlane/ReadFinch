@@ -135,6 +135,39 @@ export function connectedBook(config: Config, action: Action) {
     ? config.localNotebases.find((b) => b.id === binding.notebaseId)
     : undefined;
 }
+// Settings should flag exactly the same connections that would fail on save.
+export function resolveNoteColumns(config: Config, action: Action) {
+  const fail = (error: string) => ({ ok: false as const, error });
+  const binding = action.noteConnection;
+  if (!binding || binding.providerId !== LOCAL_NOTES)
+    return fail(t("请先连接可用的本地笔记库"));
+  const book = connectedBook(config, action);
+  if (!book) return fail(t("连接的笔记库不可用，请重新选择"));
+  const fields = noteFields(action);
+  if (
+    Object.entries(binding.mappings).some(
+      ([id, col]) => col && !fields.some((f) => f.id === id),
+    )
+  )
+    return fail(t("字段映射已失效，请重新选择笔记库字段"));
+  const columns: {
+    field: OutputField;
+    column: LocalNotebase["columns"][number];
+  }[] = [];
+  const used = new Set<string>();
+  for (const field of fields) {
+    const id = binding.mappings[field.id];
+    if (!id) continue;
+    const column = book.columns.find((c) => c.id === id);
+    if (!column || column.type !== field.type)
+      return fail(t("字段映射已失效，请重新选择笔记库字段"));
+    if (used.has(id)) return fail(t("同一笔记库字段只能映射一次"));
+    used.add(id);
+    columns.push({ field, column });
+  }
+  if (!columns.length) return fail(t("至少映射一个要保存的字段"));
+  return { ok: true as const, book, fields, columns };
+}
 export function legacyBookName(action: Action) {
   return (
     action.notebook?.trim() ||

@@ -8,11 +8,12 @@ import {
   Plus,
   Settings2,
   Table2,
+  TriangleAlert,
   Trash2,
 } from "lucide-react";
 import { actionLabel, t } from "../shared/i18n";
 import { type Action, type Config } from "../shared/config";
-import { connectedBook } from "../shared/notebases";
+import { connectedBook, resolveNoteColumns } from "../shared/notebases";
 import {
   builtinId,
   definition,
@@ -64,6 +65,12 @@ export function Actions({
     !current.legacyEditable &&
     !!current.outputSchema;
   const full = config.actions.length >= 100;
+  const mapping = current?.noteConnection
+    ? resolveNoteColumns(config, current)
+    : undefined;
+  const mappingStatus = mapping?.ok
+    ? t("保存到「{0}」", mapping.book.name)
+    : mapping?.error;
   function select(id: string) {
     setSelected(id);
     setTab("config");
@@ -270,12 +277,23 @@ export function Actions({
               <button
                 role="tab"
                 id="cmd-notes-tab"
+                title={mappingStatus}
+                aria-description={mappingStatus}
                 aria-selected={tab === "notes"}
                 aria-controls="cmd-notes"
                 onClick={() => setTab("notes")}
               >
                 <Table2 size={15} />
                 {t("笔记库")}
+                {mapping?.ok ? (
+                  <span className="book-connected" aria-hidden="true" />
+                ) : mapping ? (
+                  <TriangleAlert
+                    size={14}
+                    className="form-error"
+                    aria-hidden="true"
+                  />
+                ) : null}
               </button>
             </div>
             <div
@@ -434,6 +452,9 @@ export function Actions({
               <NotebaseConnection
                 key={current.id}
                 action={current}
+                mappingError={
+                  mapping && !mapping.ok ? mapping.error : undefined
+                }
                 config={config}
                 onChange={onChange}
               />

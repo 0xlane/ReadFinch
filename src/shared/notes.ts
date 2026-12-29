@@ -7,12 +7,7 @@ import {
   fieldNameError,
 } from "./action-output";
 import type { Action } from "./config";
-import {
-  connectedBook,
-  legacyBookName,
-  noteFields,
-  LOCAL_NOTES,
-} from "./notebases";
+import { legacyBookName, resolveNoteColumns } from "./notebases";
 import type { Config } from "./config";
 import { t } from "./i18n";
 import type { Interaction } from "./api";
@@ -112,43 +107,22 @@ export function mapNoteToBook(
   action: Action,
   input: NoteInput,
 ): NoteInput {
-  const binding = action.noteConnection;
-  if (!binding || binding.providerId !== LOCAL_NOTES)
-    throw Error(t("请先连接可用的本地笔记库"));
-  const book = connectedBook(config, action);
-  if (!book) throw Error(t("连接的笔记库不可用，请重新选择"));
-  const fields = noteFields(action);
+  const resolved = resolveNoteColumns(config, action);
+  if (!resolved.ok) throw Error(resolved.error);
+  const { book, fields, columns } = resolved;
   const values = action.outputSchema
     ? parseOutput(input.result, fields)
     : undefined;
-  if (
-    Object.entries(binding.mappings).some(
-      ([id, col]) => col && !fields.some((f) => f.id === id),
-    )
-  )
-    throw Error(t("字段映射已失效，请重新选择笔记库字段"));
-  const mapped = fields.flatMap((f) => {
-    const id = binding.mappings[f.id];
-    if (!id) return [];
-    const column = book.columns.find((c) => c.id === id);
-    if (!column || column.type !== f.type)
-      throw Error(t("字段映射已失效，请重新选择笔记库字段"));
-    return [
-      {
-        field: f,
-        column,
-        value:
-          f.source === "selection"
-            ? input.source
-            : values
-              ? values[f.name]
-              : input.result,
-      },
-    ];
-  });
-  if (!mapped.length) throw Error(t("至少映射一个要保存的字段"));
-  if (new Set(mapped.map((m) => m.column.id)).size !== mapped.length)
-    throw Error(t("同一笔记库字段只能映射一次"));
+  const mapped = columns.map(({ field, column }) => ({
+    field,
+    column,
+    value:
+      field.source === "selection"
+        ? input.source
+        : values
+          ? values[field.name]
+          : input.result,
+  }));
   const cells = Object.fromEntries(mapped.map((m) => [m.column.id, m.value]));
   const primary =
     mapped.find((m) => m.field.id === action.noteTitleField) ??

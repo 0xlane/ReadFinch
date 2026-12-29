@@ -75,6 +75,12 @@
   border-bottom-color: var(--api-ink);
   font-weight: 550;
 }
+.command-tabs .book-connected {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--api-muted);
+}
 .command-editor .command-fields {
   padding: 17px;
   gap: 20px;
@@ -619,6 +625,9 @@
 .book-map-line select {
   min-width: 0;
   width: 100%;
+}
+.notebook-mapping .book-map-line select[aria-invalid="true"] {
+  border-color: var(--error);
 }
 .book-create-fields {
   margin-block: 12px;

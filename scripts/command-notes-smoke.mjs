@@ -54,6 +54,12 @@ initial.noteConnection = {
   notebaseId: "test",
   mappings: { selected: "original", body: "meaning", score: "rating" },
 };
+config.actions.push({
+  ...initial,
+  id: "old-mapping",
+  name: "旧映射",
+  noteConnection: { ...initial.noteConnection, mappings: { score: "comment" } },
+});
 config.localNotebases.push({
   id: "test",
   name: "练习册",
@@ -145,6 +151,30 @@ const testSave = async (text) => {
 };
 try {
   await main.locator(".settings-content").waitFor();
+  await call("settingsOpen", { tab: "actions", actionId: "old-mapping" });
+  const notesTab = tab("笔记库");
+  assert.match(
+    await notesTab.getAttribute("aria-description"),
+    /字段映射已失效/,
+  );
+  await notesTab.click();
+  const invalid = main.getByLabel("映射字段「分数」", { exact: true });
+  assert.equal(await invalid.getAttribute("aria-invalid"), "true");
+  const warning = main.locator(".notebook-mapping").getByRole("alert");
+  assert.match(await warning.innerText(), /字段映射已失效/);
+  await invalid.selectOption("!skip");
+  assert.equal(await invalid.getAttribute("aria-invalid"), null);
+  assert.match(await warning.innerText(), /至少映射一个/);
+  await invalid.selectOption("rating");
+  assert.equal(await warning.count(), 0);
+  assert.equal(
+    await notesTab.getAttribute("aria-description"),
+    "保存到「练习册」",
+  );
+  assert.equal(await notesTab.locator(".book-connected").count(), 1);
+  console.log(
+    "The Notebook tab flags incompatible or empty mappings and updates as soon as they are fixed.",
+  );
   await call("settingsOpen", { tab: "actions", actionId: initial.id });
   await main.locator(".output-fields").waitFor();
   const first = await testSave("First sentence");
