@@ -177,7 +177,15 @@ function Preview({
           <p className="hint">
             {t(locked ? "用于当前预览。" : "示例随指令保存，用于预览版式。")}
           </p>
-          <div className="sample-fields">
+          <form
+            className="sample-fields"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (locked) setLocalSample(draft);
+              else update(draft);
+              setEdit(false);
+            }}
+          >
             <label className="field">
               {t("选中的文字")}
               <textarea
@@ -240,29 +248,27 @@ function Preview({
                   )}
                 </label>
               ))}
-          </div>
-          <footer>
-            <button
-              className="text-button"
-              onClick={() => setDraft(resetSample(action))}
-            >
-              {t("重置示例")}
-            </button>
-            <span className="grow" />
-            <button className="secondary" onClick={() => setEdit(false)}>
-              {t("取消")}
-            </button>
-            <button
-              className="primary"
-              onClick={() => {
-                if (locked) setLocalSample(draft);
-                else update(draft);
-                setEdit(false);
-              }}
-            >
-              {t("应用")}
-            </button>
-          </footer>
+            <footer>
+              <button
+                className="text-button"
+                type="button"
+                onClick={() => setDraft(resetSample(action))}
+              >
+                {t("重置示例")}
+              </button>
+              <span className="grow" />
+              <button
+                className="secondary"
+                type="button"
+                onClick={() => setEdit(false)}
+              >
+                {t("取消")}
+              </button>
+              <button className="primary" type="submit">
+                {t("应用")}
+              </button>
+            </footer>
+          </form>
         </ActionDialog>
       )}
     </div>

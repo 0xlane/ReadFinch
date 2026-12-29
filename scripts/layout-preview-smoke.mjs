@@ -127,6 +127,32 @@ try {
   await btn(sample, "取消").click();
   assert.equal(await streaming.count(), 0, "opening the sample stops replay");
   assert.equal(await done.locator("p").innerText(), body);
+  const score = sample.getByLabel("分数", { exact: true });
+  await btn(inStudio, "示例数据").click();
+  assert.equal(await score.inputValue(), "2");
+  await score.pressSequentially("e");
+  assert.ok(await score.evaluate((el) => el.validity.badInput));
+  await btn(sample, "应用").click();
+  assert.ok(
+    await sample.isVisible(),
+    "incomplete numbers must not erase the score",
+  );
+  assert.ok(await score.evaluate((el) => el === document.activeElement));
+  assert.equal(await done.locator("b").innerText(), "Score · 2");
+  await score.fill("-0.25");
+  await score.press("Enter");
+  await sample.waitFor({ state: "detached" });
+  assert.equal(await done.locator("b").innerText(), "Score · -0.25");
+  for (const value of ["0", ""]) {
+    await btn(inStudio, "示例数据").click();
+    await score.fill(value);
+    await btn(sample, "应用").click();
+    await sample.waitFor({ state: "detached" });
+    assert.equal(
+      await done.locator("b").innerText(),
+      ("Score · " + value).trim(),
+    );
+  }
   await btn(inStudio, "320 px").click();
   await btn(inStudio, "深色预览").click();
   await main.keyboard.press("Escape");
