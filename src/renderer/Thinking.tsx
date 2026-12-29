@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import type { ThinkingSnapshot } from "../shared/completion";
 import { t } from "../shared/i18n";
+import { StreamingParagraph } from "./StreamingParagraph";
 import "./thinking.css";
 
 // Glyph geometry adapted from Read Frog (GPL-3.0); see THIRD_PARTY_NOTICES.md.
@@ -161,7 +162,7 @@ export function Thinking({ value }: { value: ThinkingState }) {
                 lastTop.current = node.scrollTop;
               }}
             >
-              <p>{text}</p>
+              <StreamingParagraph text={text} />
             </div>
           </div>
         </div>

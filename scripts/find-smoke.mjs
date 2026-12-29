@@ -23,18 +23,21 @@ const server = createServer(async (req, res) => {
     res.write(
       "data: " + JSON.stringify({ choices: [{ delta: data }] }) + "\n\n",
     );
-  delta({ reasoning_content: "Hidden needle reasoning" });
+  delta({
+    reasoning_content:
+      requests === 1 ? "Hidden needle" : "Hidden needle reasoning",
+  });
   const done = () => res.end("data: [DONE]\n\n");
   if (requests === 1) {
-    delta({
-      content:
-        "First Needle [A+B] 🐦\n" +
-        "A line of text.\n".repeat(80) +
-        "Second needle\n",
-    });
+    const updates = [
+      { reasoning_content: " reasoning" },
+      { content: "First Needle [A+B] 🐦\n" },
+      { content: "A line of text.\n".repeat(80) + "Second needle\n" },
+      { content: "Another line.\n".repeat(60) + "Third NEEDLE." },
+    ];
     stream = () => {
-      delta({ content: "Another line.\n".repeat(60) + "Third NEEDLE." });
-      done();
+      delta(updates.shift());
+      if (!updates.length) done();
     };
   } else if (requests === 2 || requests === 3) {
     const content = JSON.stringify({
@@ -168,9 +171,41 @@ try {
     [0, original.length],
   );
   await source.press("Enter");
+  const selection = () =>
+    panel.evaluate(() => [getSelection().toString(), getSelection().direction]);
+  await button("展开思考").click();
+  const thinking = panel.locator(".thinking-content p");
+  // A range in the still-clipped paragraph has no visible text in Chromium.
+  await panel
+    .locator(".thinking-reveal")
+    .evaluate((el) =>
+      Promise.allSettled(
+        el.getAnimations().map((animation) => animation.finished),
+      ),
+    );
+  await thinking.evaluate((el) =>
+    getSelection().setBaseAndExtent(el.firstChild, 7, el.firstChild, 13),
+  );
+  assert.deepEqual(await selection(), ["needle", "forward"]);
+  stream();
+  await thinking.filter({ hasText: "reasoning" }).waitFor();
+  assert.deepEqual(await selection(), ["needle", "forward"]);
+  await button("收起思考").click();
+  await panel.locator(".thinking-reveal").waitFor({ state: "hidden" });
+  stream();
   const result = panel.locator(".rf-translation");
+  await result.filter({ hasText: "First Needle" }).waitFor();
+  await result.evaluate((el) =>
+    getSelection().setBaseAndExtent(el.firstChild, 12, el.firstChild, 6),
+  );
+  stream();
   await result.filter({ hasText: "Second needle" }).waitFor();
+  assert.deepEqual(await selection(), ["Needle", "backward"]);
   await find();
+  assert.equal(await field.inputValue(), "Needle");
+  console.log(
+    "A streamed translation and its expanded reasoning preserve selections in both directions",
+  );
   await field.fill("needle");
   await status("1 / 2");
   await selectAll();
@@ -327,8 +362,6 @@ try {
   await definition.filter({ hasText: "巧合" }).waitFor();
   await panel.mouse.move(initial.left, initial.y, { steps: 5 });
   await panel.mouse.up();
-  const selection = () =>
-    panel.evaluate(() => [getSelection().toString(), getSelection().direction]);
   assert.deepEqual(await selection(), ["美好事物", "backward"]);
   stream();
   await button("重新生成").waitFor();

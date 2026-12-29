@@ -1775,6 +1775,10 @@ details {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.rf-translation[data-streaming]::after {
+  content: " ●";
+  user-select: none;
+}
 .rf-footer {
   display: flex;
   align-items: center;

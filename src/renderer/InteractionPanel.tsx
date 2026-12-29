@@ -58,6 +58,7 @@ import {
 import { NoteSuggestionCard } from "./NoteSuggestionCard";
 import { CreateNotebookDialog } from "./CreateNotebookDialog";
 import { Result, Speak, copyableResult } from "./Result";
+import { StreamingParagraph } from "./StreamingParagraph";
 import { replacementText } from "../shared/result-text";
 import { ResultFind } from "./ResultFind";
 import { snapshotOutput, streamingValues } from "../shared/action-output";
@@ -1587,10 +1588,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 )}
               {result || (running && activeAction.outputSchema) ? (
                 activeAction.id === "translate" ? (
-                  <p className="rf-translation">
-                    {result}
-                    {running && !thinking && " ●"}
-                  </p>
+                  <StreamingParagraph
+                    className="rf-translation"
+                    text={result}
+                    marker={running && !thinking}
+                  />
                 ) : (
                   <Result
                     text={result}
