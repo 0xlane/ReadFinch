@@ -81,6 +81,8 @@ export function LocalNotebook({
   // row itself shouldn't start another list query.
   const readingId = useEffectEvent(() => selected || undefined);
   const [note, setNote] = useState<LocalNote | null>(null);
+  const [failedNote, setFailedNote] = useState("");
+  const [retryRead, setRetryRead] = useState(0);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState<NoteSummary | null>(null);
@@ -256,7 +258,7 @@ export function LocalNotebook({
         ),
       );
     } else {
-      if (note?.id !== selected) return;
+      if (note?.id !== selected && failedNote !== selected) return;
       const row = page.querySelector<HTMLButtonElement>(
         '.note-row[aria-expanded="true"]',
       );
@@ -274,7 +276,7 @@ export function LocalNotebook({
       });
     }
     reveal.current = null;
-  }, [data, offset, note, selected, pendingAction, pageReady]);
+  }, [data, offset, note, failedNote, selected, pendingAction, pageReady]);
   useEffect(
     () => window.readfinch.on("notesChanged", () => setRevision((n) => n + 1)),
     [],
@@ -330,19 +332,20 @@ export function LocalNotebook({
     let current = true;
     clickedText.current = null;
     setNote(null);
+    setFailedNote("");
     if (selected)
       void window.readfinch
         .call("noteGet", { id: selected })
         .then((n) => {
           if (current) setNote(n);
         })
-        .catch((e) => {
-          if (current) setError(e.message);
+        .catch(() => {
+          if (current) setFailedNote(selected);
         });
     return () => {
       current = false;
     };
-  }, [selected]);
+  }, [selected, retryRead]);
   const locale = getLocale();
   const destinations = useMemo(
     () => notebaseLabels(books, data?.destinations, locale),
@@ -432,7 +435,15 @@ export function LocalNotebook({
             </div>
             <div className="note-list" aria-busy={!pageReady}>
               {data.notes.map((n, index) => (
-                <article key={n.id} data-open={selected === n.id}>
+                <article
+                  key={n.id}
+                  data-open={selected === n.id}
+                  aria-busy={
+                    selected === n.id &&
+                    note?.id !== n.id &&
+                    failedNote !== n.id
+                  }
+                >
                   <button
                     className="note-row"
                     aria-expanded={selected === n.id}
@@ -459,6 +470,20 @@ export function LocalNotebook({
                     </time>
                     <ChevronDown size={15} />
                   </button>
+                  {selected === n.id && failedNote === n.id && (
+                    <div className="alert error note-read-error" role="alert">
+                      <span>{t("暂时无法读取这条笔记。")}</span>
+                      <button
+                        className="text-button"
+                        onClick={() => {
+                          reveal.current = "note";
+                          setRetryRead((attempt) => attempt + 1);
+                        }}
+                      >
+                        {t("重试")}
+                      </button>
+                    </div>
+                  )}
                   {note?.id === n.id && selected === n.id && (
                     <div className="note-detail">
                       <h3>{t(note.excerpt ? "选中的原文" : "原文")}</h3>

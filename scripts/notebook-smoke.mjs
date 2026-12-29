@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { _electron as electron } from "playwright";
 import { LocalNotes } from "../src/core/local-notes.ts";
 import { defaultConfig } from "../src/shared/config.ts";
@@ -117,6 +118,30 @@ try {
     "A saved translation must retain literal markup, blank lines and text after tags",
   );
   await main.screenshot({ path: path.join(dir, "linked.png") });
+  const locked = new DatabaseSync(path.join(dir, "local-notes.sqlite"));
+  const readError = rows.last().locator("..").getByRole("alert");
+  const retry = readError.getByRole("button", { name: "重试" });
+  try {
+    locked.exec("BEGIN EXCLUSIVE");
+    await rows.last().click();
+    await retry.waitFor();
+    await assertInView(readError);
+    assert.match(await readError.innerText(), /暂时无法读取这条笔记/);
+    await main.screenshot({ path: path.join(dir, "retry-note.png") });
+  } finally {
+    locked.close();
+  }
+  await retry.press("Enter");
+  await detail.getByText("Passage 1", { exact: true }).waitFor();
+  assert.ok(await rows.last().evaluate((el) => el === document.activeElement));
+  assert.equal(await main.getByRole("alert").count(), 0);
+  await assertInView(rows.last());
+  await assertInView(detail.locator("h3").first());
+  await open(ids[4]);
+  await detail.getByText("Passage 4", { exact: true }).waitFor();
+  console.log(
+    "A temporarily locked note can be retried from its row without losing the page",
+  );
   const selectAll = async () => {
     await main.keyboard.press(
       process.platform === "darwin" ? "Meta+a" : "Control+a",

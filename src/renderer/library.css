@@ -500,6 +500,19 @@
 .note-row:focus-visible {
   outline-offset: -3px;
 }
+.note-row[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.note-read-error {
+  margin: 12px 15px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.note-read-error .text-button {
+  flex: none;
+}
 .note-row:hover,
 .note-list article[data-open="true"] .note-row {
   background: var(--api-hover);
