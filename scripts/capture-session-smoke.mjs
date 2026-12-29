@@ -238,9 +238,57 @@ try {
   await panel.getByText("Reply 2", { exact: true }).waitFor();
   const crop = await capture();
   assert.equal(aborted, 0);
-  await crop.mouse.move(40, 70);
-  await crop.mouse.down();
-  await crop.mouse.move(260, 190);
+  await crop.evaluate(() => {
+    window.addEventListener(
+      "pointerdown",
+      (e) => {
+        window.dragId = e.pointerId;
+      },
+      true,
+    );
+  });
+  const drag = async () => {
+    await crop.mouse.move(40, 70);
+    await crop.mouse.down();
+    await crop.mouse.move(260, 190);
+  };
+  const selection = crop.locator(".crop-selection");
+  await drag();
+  const original = await selection.boundingBox();
+  assert.ok(original);
+  for (const type of ["pointermove", "pointercancel", "pointerup"]) {
+    await crop.locator(".capture-overlay").dispatchEvent(type, {
+      pointerType: "touch",
+      isPrimary: false,
+      pointerId: 42,
+      button: 0,
+      clientX: 450,
+      clientY: 300,
+      bubbles: true,
+    });
+    assert.deepEqual(
+      await selection.boundingBox(),
+      original,
+      "A second pointer cannot change or submit the crop",
+    );
+  }
+  await crop.evaluate(() =>
+    document
+      .querySelector(".capture-overlay")
+      .releasePointerCapture(window.dragId),
+  );
+  await crop.mouse.move(275, 210);
+  await selection.waitFor({ state: "detached", timeout: 2000 });
+  await crop.mouse.up();
+  await drag();
+  await crop.evaluate(() => window.dispatchEvent(new Event("blur")));
+  await selection.waitFor({ state: "detached", timeout: 2000 });
+  await crop.mouse.up();
+  assert.equal(aborted, 0);
+  console.log(
+    "Stray pointer events are ignored and interrupted drags reset without accepting a crop.",
+  );
+  await drag();
   const closed = crop.waitForEvent("close", { timeout: 6000 });
   await crop.mouse.up().catch((e) => {
     if (!crop.isClosed()) throw e;

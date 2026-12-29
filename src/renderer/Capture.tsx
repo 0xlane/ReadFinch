@@ -10,7 +10,14 @@ export function CaptureOverlay() {
   const [error, setError] = useState("");
   const [hint, setHint] = useState(t("拖动框选无法选择的文字"));
   const submitting = useRef(false);
+  const pointer = useRef<number | null>(null);
   const imageReady = useRef(false);
+  function cancelDrag(id = pointer.current) {
+    if (id === null || pointer.current !== id) return;
+    pointer.current = null;
+    setStart(null);
+    setEnd(null);
+  }
   useEffect(() => {
     void window.readfinch.call("captureData").then(setImage);
     void window.readfinch.call("snapshot").then(({ config }) => {
@@ -27,8 +34,13 @@ export function CaptureOverlay() {
       if (e.key === "Escape")
         void window.readfinch.call("window", { command: "dismiss" });
     };
+    const blur = () => cancelDrag();
     addEventListener("keydown", key);
-    return () => removeEventListener("keydown", key);
+    addEventListener("blur", blur);
+    return () => {
+      removeEventListener("keydown", key);
+      removeEventListener("blur", blur);
+    };
   }, []);
   const rect =
     start && end
@@ -53,6 +65,8 @@ export function CaptureOverlay() {
       onPointerDown={(e) => {
         if (
           submitting.current ||
+          pointer.current !== null ||
+          !e.isPrimary ||
           !imageReady.current ||
           !image ||
           e.button !== 0
@@ -60,18 +74,21 @@ export function CaptureOverlay() {
           return;
         setError("");
         e.currentTarget.setPointerCapture(e.pointerId);
+        pointer.current = e.pointerId;
         setStart({ x: e.clientX, y: e.clientY });
         setEnd({ x: e.clientX, y: e.clientY });
       }}
       onPointerMove={(e) => {
-        if (start)
+        if (pointer.current === e.pointerId)
           setEnd({
             x: Math.max(0, Math.min(innerWidth, e.clientX)),
             y: Math.max(0, Math.min(innerHeight, e.clientY)),
           });
       }}
       onPointerUp={(event) => {
-        if (!start || event.button !== 0) return;
+        if (pointer.current !== event.pointerId) return;
+        if (!start || event.button !== 0) return cancelDrag();
+        pointer.current = null;
         const point = {
           x: Math.max(0, Math.min(innerWidth, event.clientX)),
           y: Math.max(0, Math.min(innerHeight, event.clientY)),
@@ -82,7 +99,8 @@ export function CaptureOverlay() {
           width: Math.abs(start.x - point.x),
           height: Math.abs(start.y - point.y),
         };
-        if (crop.width > 3 && crop.height > 3 && !submitting.current) {
+        if (crop.width > 3 && crop.height > 3) {
+          setEnd(point);
           submitting.current = true;
           void window.readfinch
             .call("crop", {
@@ -101,10 +119,8 @@ export function CaptureOverlay() {
           setEnd(null);
         }
       }}
-      onPointerCancel={() => {
-        setStart(null);
-        setEnd(null);
-      }}
+      onPointerCancel={(e) => cancelDrag(e.pointerId)}
+      onLostPointerCapture={(e) => cancelDrag(e.pointerId)}
       onContextMenu={(event) => {
         event.preventDefault();
         void window.readfinch.call("window", { command: "dismiss" });
