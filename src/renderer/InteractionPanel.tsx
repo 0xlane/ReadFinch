@@ -47,8 +47,7 @@ import { NoteSuggestionCard } from "./NoteSuggestionCard";
 import { Result, Speak, copyableResult } from "./Result";
 import { snapshotOutput, streamingValues } from "../shared/action-output";
 import { connectedBook } from "../shared/notebases";
-import { Thinking } from "./Thinking";
-import type { ThinkingSnapshot } from "../shared/completion";
+import { Thinking, finishThinking, type ThinkingState } from "./Thinking";
 
 function PanelNotice({
   children,
@@ -87,7 +86,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [startedOcrProfile, setStartedOcrProfile] = useState("");
   const [activeAction, setActiveAction] = useState<Action | null>(null);
   const [result, setResult] = useState("");
-  const [thinking, setThinking] = useState<ThinkingSnapshot | null>(null);
+  const [thinking, setThinking] = useState<ThinkingState | null>(null);
   const [thinkingRun, setThinkingRun] = useState("");
   const [submitted, setSubmitted] = useState<{
     text: string;
@@ -130,7 +129,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [previous, setPrevious] = useState<{
     action: Action;
     result: string;
-    thinking: ThinkingSnapshot | null;
+    thinking: ThinkingState | null;
     note: Omit<NoteInput, "result">;
     suggestions: SuggestionCardData | null;
     savedNote: string;
@@ -201,9 +200,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     currentJob.current = "";
     resultRun.current = "";
     setSuggestions(null);
-    setThinking((value) =>
-      value?.text ? { ...value, status: "complete" } : null,
-    );
+    setThinking((value) => finishThinking(value, "cancelled"));
     setPhase((value) => (value === "running" ? "cancelled" : value));
   }
   useEffect(() => {
@@ -288,15 +285,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           event.status === "error" ||
           event.status === "cancelled"
         ) {
-          setPhase(event.status);
-          const completed = event.status === "done";
+          const outcome = event.status;
+          setPhase(outcome);
+          const completed = outcome === "done";
           if (completed) setPrevious(null);
           if (event.kind === "ocr") finishOcr(completed);
-          setThinking((value) =>
-            value && (completed || value.text)
-              ? { ...value, status: "complete" }
-              : null,
-          );
+          setThinking((value) => finishThinking(value, outcome));
           setError(
             event.status === "error" ? (event.message ?? t("请求失败")) : "",
           );
@@ -555,9 +549,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       if (currentJob.current === id) {
         currentJob.current = "";
         setPhase("error");
-        setThinking((value) =>
-          value?.text ? { ...value, status: "complete" } : null,
-        );
+        setThinking((value) => finishThinking(value, "error"));
         setError((error as Error).message);
       }
     }

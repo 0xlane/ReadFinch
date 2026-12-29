@@ -63,7 +63,37 @@ function ThinkingIcon({ animated }: { animated: boolean }) {
   );
 }
 
-export function Thinking({ value }: { value: ThinkingSnapshot }) {
+export type ThinkingState = {
+  status: ThinkingSnapshot["status"] | "cancelled" | "interrupted";
+  text: string;
+};
+
+export function finishThinking(
+  value: ThinkingState | null,
+  outcome: "done" | "cancelled" | "error",
+): ThinkingState | null {
+  if (!value || (outcome !== "done" && !value.text.trim())) return null;
+  // Once the answer starts, stopping it doesn't undo completed reasoning.
+  if (value.status !== "thinking") return value;
+  return {
+    ...value,
+    status:
+      outcome === "done"
+        ? "complete"
+        : outcome === "error"
+          ? "interrupted"
+          : "cancelled",
+  };
+}
+
+const labels = {
+  thinking: "思考中",
+  complete: "思考完成",
+  cancelled: "思考已停止",
+  interrupted: "思考中断",
+};
+
+export function Thinking({ value }: { value: ThinkingState }) {
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const autoScroll = useRef(true);
@@ -85,7 +115,7 @@ export function Thinking({ value }: { value: ThinkingSnapshot }) {
     <span className="thinking-heading">
       <ThinkingIcon animated={active} />
       <span className="thinking-label" role="status">
-        {active ? t("思考中") : t("思考完成")}
+        {t(labels[value.status])}
       </span>
     </span>
   );
