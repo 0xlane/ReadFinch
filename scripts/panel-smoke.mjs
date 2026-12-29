@@ -193,6 +193,23 @@ try {
   checks.push(
     "Copy only confirms the requested text, expires and recovers from a busy clipboard",
   );
+  const limit = 1_000_000;
+  // Zod counts Unicode code points, including this supplementary character.
+  const longText = "译".repeat(limit - 1) + "🐦";
+  await call(second, "clipboardWrite", { text: longText });
+  assert.ok(
+    await app.evaluate(
+      (_, text) => globalThis.copies.at(-1) === text,
+      longText,
+    ),
+  );
+  await assert.rejects(
+    call(second, "clipboardWrite", { text: longText + "!" }),
+  );
+  assert.equal(await app.evaluate(() => globalThis.copies.length), 4);
+  checks.push(
+    "Full-length results copy intact and oversized writes are refused",
+  );
   await call(main, "settingsOpen", { tab: "general" });
   assert.equal(await visiblePanels(), 1);
   assert.equal((await info(first)).id, firstSession.id);

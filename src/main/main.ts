@@ -297,6 +297,8 @@ const dav = new DavSync(
 );
 const windows = new Set<BrowserWindow>();
 const safeText = z.string().max(100000);
+// Completions and saved results may be longer than an input selection.
+const clipboardText = z.string().max(1_000_000);
 const jobId = z.string().regex(/^[\w-]{1,100}$/);
 function send<K extends keyof EventMap>(
   win: BrowserWindow | undefined,
@@ -2542,7 +2544,7 @@ async function handle(
     case "clipboardRead":
       return (await clipboard.readText()).slice(0, 100000);
     case "clipboardWrite":
-      await clipboard.writeText(safeText.parse(arg.text));
+      await clipboard.writeText(clipboardText.parse(arg.text));
       return;
     case "replace":
       return native.replace(
