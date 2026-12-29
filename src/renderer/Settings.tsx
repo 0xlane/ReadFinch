@@ -765,23 +765,34 @@ export function Settings({
                 </button>
               ))}
             </div>
-            <Field label={t("阅读字号 · ") + draft.appearance.fontSize + " px"}>
-              <input
-                type="range"
-                min="12"
-                max="22"
-                value={draft.appearance.fontSize}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    appearance: {
-                      ...draft.appearance,
-                      fontSize: Number(e.target.value),
-                    },
-                  })
-                }
-              />
-            </Field>
+            <div className="reading-size-row">
+              <Field
+                label={t("阅读字号 · ") + draft.appearance.fontSize + " px"}
+              >
+                <input
+                  type="range"
+                  min="12"
+                  max="22"
+                  value={draft.appearance.fontSize}
+                  onChange={(e) =>
+                    setDraft({
+                      ...draft,
+                      appearance: {
+                        ...draft.appearance,
+                        fontSize: Number(e.target.value),
+                      },
+                    })
+                  }
+                />
+              </Field>
+              <span
+                className="reading-size-sample"
+                aria-hidden="true"
+                style={{ fontSize: draft.appearance.fontSize }}
+              >
+                Aa {t("伴读雀")} 123
+              </span>
+            </div>
             <Field label={t("界面语言")}>
               <select
                 aria-label={t("界面语言")}

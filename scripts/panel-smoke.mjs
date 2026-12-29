@@ -239,6 +239,8 @@ try {
   const font = (page, selector) =>
     page.locator(selector).evaluate((el) => getComputedStyle(el).fontSize);
   const slider = main.getByRole("slider", { name: /阅读字号/ });
+  const sample = main.locator(".reading-size-sample");
+  const sliderWidth = (await slider.boundingBox()).width;
   const titleSize = await font(first, ".rf-header h2");
   const beforeResize = requests.length;
   for (const [key, size] of [
@@ -246,6 +248,15 @@ try {
     ["End", "22px"],
   ]) {
     await slider.press(key);
+    assert.equal(await font(main, ".reading-size-sample"), size);
+    assert.equal((await slider.boundingBox()).width, sliderWidth);
+    assert.ok(
+      await sample.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth &&
+          el.scrollHeight <= el.clientHeight,
+      ),
+    );
     await first.waitForFunction(
       (size) =>
         getComputedStyle(document.documentElement).getPropertyValue(

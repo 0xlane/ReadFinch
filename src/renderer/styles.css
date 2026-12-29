@@ -581,6 +581,23 @@ details {
   gap: 12px;
   margin: 19px 0 20px;
 }
+.reading-size-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(210px, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+.reading-size-row .field {
+  margin: 0;
+}
+.reading-size-sample {
+  display: grid;
+  place-items: center;
+  height: 48px;
+  border-radius: 6px;
+  background: var(--subtle);
+  white-space: nowrap;
+}
 .theme-option {
   display: flex;
   flex-direction: column;
