@@ -1301,13 +1301,18 @@ function currentInputPanel() {
   if (win.isVisible() || (state.inputDraft && state.hiddenOnBlur))
     return { win, state };
 }
+function startInputRead() {
+  const generation = ++shortcutGeneration;
+  // A slow clipboard or selection lookup can reuse the current window.
+  // The first edit supersedes it without sending draft text or every keystroke.
+  const current = currentInputPanel();
+  if (current?.win.isVisible())
+    send(current.win, "inputReadStarted", generation);
+  return generation;
+}
 async function openClipboard() {
   if (quitting || captureBusy) return;
-  const generation = ++shortcutGeneration;
-  // A slow read can reuse the current input window. Let new edits supersede
-  // it without sending any draft content or per-keystroke IPC to this process.
-  if (panel?.isVisible() && !panels.get(panel)?.pinned)
-    send(panel, "clipboardOpening", generation);
+  const generation = startInputRead();
   const value = await clipboardInteraction().catch(() =>
     clipboardFallback(t("无法读取剪贴板。")),
   );
@@ -1502,7 +1507,7 @@ async function dispatchShortcut(id: string) {
     );
     return;
   }
-  const generation = ++shortcutGeneration;
+  const generation = startInputRead();
   selectionReadCount++;
   try {
     let selection: Selection | undefined;
@@ -2346,7 +2351,7 @@ async function handle(
         actionId: arg.actionId ? z.string().parse(arg.actionId) : undefined,
       });
     }
-    case "cancelClipboardOpen":
+    case "cancelInputRead":
       if (
         win === panel &&
         !panels.get(win)?.pinned &&

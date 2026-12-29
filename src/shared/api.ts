@@ -194,7 +194,7 @@ export type CallMap = {
   panelResize: { arg: { height: number }; result: void };
   panelFocus: { arg: { focused: boolean; sessionId: string }; result: void };
   panelDraft: { arg: { dirty: boolean; sessionId: string }; result: void };
-  cancelClipboardOpen: { arg: { generation: number }; result: void };
+  cancelInputRead: { arg: { generation: number }; result: void };
   shortcutRecording: { arg: { id: string; active: boolean }; result: void };
   retryShortcuts: { arg: void; result: Snapshot };
   setTranslationPreference: {
@@ -350,7 +350,7 @@ export type EventMap = {
     effective: "light" | "dark";
   };
   interaction: Interaction;
-  clipboardOpening: number;
+  inputReadStarted: number;
   clipboardError: string;
   focusInputDraft: string;
   hidden: void;

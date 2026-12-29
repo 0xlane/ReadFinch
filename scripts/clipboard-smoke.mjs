@@ -212,7 +212,7 @@ try {
     await source.fill("");
     await panel.evaluate(() => {
       window.opening = false;
-      const off = window.readfinch.on("clipboardOpening", () => {
+      const off = window.readfinch.on("inputReadStarted", () => {
         off();
         window.opening = true;
       });

@@ -84,7 +84,7 @@ try {
   state.config.selection.automatic = false;
   state.config.shortcuts = {
     input: "Control+Alt+Shift+F4",
-    selection: "",
+    selection: "Control+Alt+Shift+F8",
     capture: "",
     clipboard: "",
   };
@@ -111,6 +111,43 @@ try {
   );
   assert.equal((await info(first)).source, "empty");
   const editor = first.getByLabel("原文", { exact: true });
+  const initialInput = (await info(first)).id;
+  for (const composing of [false, true]) {
+    await first.evaluate(() => {
+      window.inputReading = false;
+      const off = window.readfinch.on("inputReadStarted", () => {
+        off();
+        window.inputReading = true;
+      });
+    });
+    await app.evaluate(() => {
+      const test = globalThis.__readfinchTest;
+      test.nextSelection(
+        {
+          token: "slow",
+          text: "Late selection",
+          app: "delayed-fixture",
+          x: 150,
+          y: 200,
+          canReplace: false,
+        },
+        650,
+      );
+      test.shortcut("selection", "external");
+    });
+    await first.waitForFunction(() => window.inputReading);
+    if (composing) await editor.dispatchEvent("compositionstart");
+    else await editor.fill("Newer draft");
+    // Wait past both the fixture read and shortcut repeat guard.
+    await new Promise((r) => setTimeout(r, 950));
+    assert.equal((await info(first)).id, initialInput);
+    assert.equal(await editor.inputValue(), "Newer draft");
+    if (composing) await editor.dispatchEvent("compositionend");
+  }
+  assert.equal(requests.length, 0);
+  checks.push(
+    "Typing or starting IME composition supersedes slow selection lookups",
+  );
   await editor.fill("First pinned");
   const firstDraft = await info(first);
   await editor.evaluate((el) => el.setSelectionRange(3, 9));

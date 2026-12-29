@@ -243,18 +243,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     else editSource(text);
   });
   useEffect(() => {
-    let clipboardOpening = 0;
+    let pendingInputRead = 0;
     function keepDraft() {
-      if (!clipboardOpening) return;
-      void window.readfinch.call("cancelClipboardOpen", {
-        generation: clipboardOpening,
+      if (!pendingInputRead) return;
+      void window.readfinch.call("cancelInputRead", {
+        generation: pendingInputRead,
       });
-      clipboardOpening = 0;
+      pendingInputRead = 0;
     }
     function receive(value: Interaction | null) {
       if (!value || sessionId.current === value.id) return;
       dismissPanelSelect();
-      clipboardOpening = 0;
+      pendingInputRead = 0;
       setClipboardError(
         value.source === "empty" ? (value.clipboardNotice ?? "") : "",
       );
@@ -298,12 +298,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     const offs = [
       window.readfinch.on("interaction", receive),
       window.readfinch.on("focusInputDraft", (id) => focusInputDraft(id)),
-      window.readfinch.on("clipboardOpening", (generation) => {
-        clipboardOpening = generation;
+      window.readfinch.on("inputReadStarted", (generation) => {
+        pendingInputRead = generation;
         setClipboardError("");
       }),
       window.readfinch.on("clipboardError", (message) => {
-        clipboardOpening = 0;
+        pendingInputRead = 0;
         setClipboardError(message);
       }),
       window.readfinch.on("noteSuggestions", (value) => {
@@ -315,7 +315,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       ),
       window.readfinch.on("hidden", () => {
         dismissPanelSelect();
-        clipboardOpening = 0;
+        pendingInputRead = 0;
         setClipboardError("");
         setPrevious(null);
         stop();
