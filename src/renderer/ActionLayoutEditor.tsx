@@ -80,8 +80,7 @@ function Preview({
   inDialog: boolean;
 }) {
   const { width, setWidth, theme, setTheme } = appearance;
-  const [replay, setReplay] = useState(0),
-    [count, setCount] = useState<number | null>(null),
+  const [count, setCount] = useState<number | null>(null),
     [edit, setEdit] = useState(false);
   const [localSample, setLocalSample] = useState<OutputSample | null>(null),
     [draft, setDraft] = useState<OutputSample | null>(null);
@@ -98,18 +97,17 @@ function Preview({
   const json = JSON.stringify(values);
   useEffect(() => {
     setCount(null);
-    if (!replay) return;
-    let n = 0;
-    setCount(0);
-    const id = setInterval(() => {
-      n += Math.max(1, Math.ceil(json.length / 40));
-      if (n >= json.length) {
-        clearInterval(id);
-        setCount(null);
-      } else setCount(n);
+  }, [json, sample.selection, sample.targetLanguage]);
+  useEffect(() => {
+    if (count === null) return;
+    const id = setTimeout(() => {
+      let next = count + Math.ceil(json.length / 40);
+      // Keep a surrogate pair in the same simulated chunk.
+      if ((json.codePointAt(next - 1) ?? 0) > 0xffff) next++;
+      setCount(next >= json.length ? null : next);
     }, 40);
-    return () => clearInterval(id);
-  }, [replay, json]);
+    return () => clearTimeout(id);
+  }, [count, json]);
   return (
     <div className="layout-preview">
       <div className="preview-controls">
@@ -141,6 +139,7 @@ function Preview({
         <button
           className="text-button"
           onClick={() => {
+            setCount(null);
             setDraft(structuredClone(sample));
             setEdit(true);
           }}
@@ -151,7 +150,7 @@ function Preview({
         <button
           className="text-button"
           title={t("重放流式输出")}
-          onClick={() => setReplay((n) => n + 1)}
+          onClick={() => setCount(0)}
         >
           <Play size={13} />
           {t("重放")}

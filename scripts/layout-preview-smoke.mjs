@@ -67,6 +67,7 @@ const dialog = (name) => main.getByRole("dialog", { name, exact: true });
 const preview = main.locator(".layout-field > .layout-preview");
 const studio = dialog("编辑版式");
 const inStudio = studio.locator(".layout-preview");
+const sample = dialog("示例数据");
 const edit = async () => {
   await btn(main, "编辑版式").click();
   await inStudio.locator(".action-card").waitFor();
@@ -107,6 +108,25 @@ try {
   await checkView(preview, 500, "light");
   await edit();
   await checkView(inStudio, 500, "light");
+  const replay = btn(inStudio, "重放");
+  const streaming = inStudio.locator('.action-card[data-status="streaming"]');
+  const done = inStudio.locator('.action-card[data-status="done"]');
+  await replay.click();
+  await streaming.waitFor();
+  await done.waitFor();
+  const body = "New sample 🐦. ".repeat(16).trim();
+  await btn(inStudio, "示例数据").click();
+  await sample.getByLabel("释义", { exact: true }).fill(body);
+  await btn(sample, "应用").click();
+  await sample.waitFor({ state: "detached" });
+  assert.equal(await streaming.count(), 0, "editing must not restart replay");
+  assert.equal(await done.locator("p").innerText(), body);
+  await replay.click();
+  await streaming.waitFor();
+  await btn(inStudio, "示例数据").click();
+  await btn(sample, "取消").click();
+  assert.equal(await streaming.count(), 0, "opening the sample stops replay");
+  assert.equal(await done.locator("p").innerText(), body);
   await btn(inStudio, "320 px").click();
   await btn(inStudio, "深色预览").click();
   await main.keyboard.press("Escape");
@@ -120,9 +140,7 @@ try {
   );
   await main.locator(".layout-built-in-hint").waitFor();
   await checkView(preview, 500, "light");
-  console.log(
-    "Layout preview follows the current command across the editor dialog.",
-  );
+  console.log("Layout views stay in sync and samples only replay on request.");
   assert.deepEqual(errors, []);
 } catch (error) {
   await main
