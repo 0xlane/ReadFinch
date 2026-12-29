@@ -3114,14 +3114,15 @@ async function initializeNotes() {
   if (!existsSync(notesFile)) return;
   const cfg = store.config;
   const missing = localNotes.legacyBooks(cfg);
-  if (missing.length) {
-    await store.save({
-      ...cfg,
-      localNotebases: [...cfg.localNotebases, ...missing],
-    });
+  const books = [...cfg.localNotebases, ...missing];
+  const updated = { ...cfg, localNotebases: books };
+  // If the recovered books would exceed configuration limits, keep the
+  // notes under their historical destinations. Actual I/O errors must retry.
+  if (missing.length && store.canSerialize(updated)) {
+    await store.save(updated);
     if (main) await publishSnapshot();
   }
-  localNotes.indexLegacyBooks(store.config.localNotebases);
+  localNotes.indexLegacyBooks(books);
 }
 
 // The list and the linked note can open together. Share one migration, and

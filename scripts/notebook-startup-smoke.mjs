@@ -6,6 +6,7 @@ import { DatabaseSync } from "node:sqlite";
 import path from "node:path";
 import { _electron as electron } from "playwright";
 import { defaultConfig, parseConfig } from "../src/shared/config.ts";
+import { legacyBookId } from "../src/shared/notebases.ts";
 import { LocalNotes } from "../src/core/local-notes.ts";
 
 const server = createServer((req, res) => {
@@ -37,16 +38,24 @@ async function check(mode) {
     endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
   });
   const settings = path.join(dir, "config.json");
-  await writeFile(settings, JSON.stringify(parseConfig(config)));
+  if (mode === "full") {
+    config.localNotebases = Array.from({ length: 1000 }, (_, i) => ({
+      id: "book-" + i,
+      name: "Reference " + i,
+      columns: [{ id: "word", name: "Word", type: "string" }],
+    }));
+  }
+  const original = JSON.stringify(parseConfig(config));
+  await writeFile(settings, original);
   const file = path.join(dir, "local-notes.sqlite");
   let lock, id, app;
   const errors = [];
   const env = { ...process.env };
   delete env.ELECTRON_RUN_AS_NODE;
   try {
-    if (mode === "locked") {
+    if (mode === "locked" || mode === "full") {
       const notes = new LocalNotes(file);
-      id = notes.save({
+      const legacy = {
         notebook: "旧版文摘",
         actionId: "translate",
         actionName: "翻译",
@@ -56,10 +65,21 @@ async function check(mode) {
         sourceApp: "Reader",
         model: "Offline",
         targetLanguage: "中文",
-      });
+      };
+      id = notes.save(legacy);
+      if (mode === "full")
+        notes.save({
+          ...legacy,
+          notebook: "Reference 0",
+          notebaseId: "book-0",
+          source: "Current paragraph",
+          result: "现有内容",
+        });
       notes.close();
-      lock = new DatabaseSync(file);
-      lock.exec("BEGIN EXCLUSIVE");
+      if (mode === "locked") {
+        lock = new DatabaseSync(file);
+        lock.exec("BEGIN EXCLUSIVE");
+      }
     } else if (mode === "corrupt") await writeFile(file, "invalid fixture");
     app = await electron.launch({
       args: [".", "--data-dir=" + dir, "--settings"],
@@ -76,6 +96,43 @@ async function check(mode) {
         [method, arg],
       );
 
+    if (mode === "full") {
+      await call("settingsOpen", { tab: "notes", noteId: id });
+      await main
+        .locator(".note-detail")
+        .getByText("旧版内容", { exact: true })
+        .waitFor();
+      const filter = main.getByLabel("筛选笔记本");
+      const historical = legacyBookId("旧版文摘");
+      await filter.selectOption({ label: "历史笔记 · 旧版文摘" });
+      assert.equal(await filter.inputValue(), historical);
+      const page = await call("notesList", {
+        notebook: "",
+        search: "older",
+        notebaseId: historical,
+        offset: 0,
+      });
+      assert.equal(page.total, 1);
+      assert.equal(page.notes[0].id, id);
+      assert.equal((await call("noteGet", { id })).result, "旧版内容");
+      await filter.selectOption("book-0");
+      await main
+        .locator(".note-list[aria-busy=false] .note-row")
+        .filter({ hasText: "Current paragraph" })
+        .click();
+      await main
+        .locator(".note-detail")
+        .getByText("现有内容", { exact: true })
+        .waitFor();
+      assert.equal((await call("snapshot")).config.localNotebases.length, 1000);
+      assert.equal(await readFile(settings, "utf8"), original);
+      assert.deepEqual(errors, []);
+      console.log(
+        "Historical and current notes remain readable at the notebook limit",
+        dir,
+      );
+      return;
+    }
     await call("panelOpen", { source: "empty", actionId: "translate" });
     const isPanel = (w) => w.url().includes("mode=panel");
     const panel =
@@ -226,6 +283,7 @@ async function check(mode) {
   }
 }
 try {
+  await check("full");
   await check("locked");
   await check("corrupt");
   await check("during-save");

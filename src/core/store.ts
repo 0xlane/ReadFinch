@@ -154,6 +154,14 @@ export class ConfigStore {
       throw Error("配置文件超过 2 MB");
     return { next, serialized };
   }
+  canSerialize(input: Config): boolean {
+    try {
+      this.prepare(input);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   previewImport(input: string, backup?: ConfigBackup) {
     const { next: config } = this.prepare(input);
     const revision = this.revision;
