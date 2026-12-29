@@ -1,4 +1,10 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type PointerEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import {
   annotationSegments,
@@ -103,6 +109,7 @@ export function SentenceResult({
   const canFold = main.length > 0 && main.length < all.length;
   const folded = skeleton && canFold;
   const visible = folded ? main : all;
+  const clauses = folded ? [] : all.filter((i) => isSentenceClause(ranges[i]));
   const active = current ?? all[0];
   let index = visible.indexOf(active);
   if (index < 0) {
@@ -137,6 +144,20 @@ export function SentenceResult({
     focusAfterMove.current = focus;
     setCurrent(visible[to]);
   }
+  function inspect(i: number) {
+    return {
+      onClick: () => setCurrent(i),
+      onPointerMove(event: PointerEvent<HTMLElement>) {
+        // Unfolding can put a word underneath a stationary pointer.
+        if (
+          !event.buttons &&
+          (event.movementX || event.movementY) &&
+          current !== i
+        )
+          setCurrent(i);
+      },
+    };
+  }
   const breaks = new Set(
     ranges
       .filter(
@@ -153,7 +174,7 @@ export function SentenceResult({
         const el = event.target;
         if (
           !(el instanceof HTMLElement) ||
-          !el.matches(".sentence-fragment, .sentence-step") ||
+          !el.matches(".sentence-fragment, .sentence-clause, .sentence-step") ||
           event.defaultPrevented ||
           event.ctrlKey ||
           event.altKey ||
@@ -174,7 +195,7 @@ export function SentenceResult({
                   : undefined;
         if (target === undefined) return;
         event.preventDefault();
-        move(target, el.classList.contains("sentence-fragment"));
+        move(target, !el.classList.contains("sentence-step"));
       }}
     >
       <div className="sentence-modes">
@@ -219,55 +240,78 @@ export function SentenceResult({
                 {isSentenceClause(hidden) ? sentenceRole(hidden) + " …" : "…"}
               </button>
             ) : null;
-          return part.index < 0 || !part.text.trim() ? (
-            part.text
-          ) : (
-            <span
-              key={part.start}
-              role="button"
-              tabIndex={part === anchor ? 0 : -1}
-              ref={part === anchor ? focusTarget : undefined}
-              aria-keyshortcuts="ArrowLeft ArrowRight Home End"
-              aria-description={t("使用左右方向键浏览标注")}
-              className="sentence-fragment"
-              data-role={sentenceRoleCode(ranges[part.index])}
-              data-break={chunks && breaks.has(part.start)}
-              data-selected={
-                part.start >= selected.start && part.end <= selected.end
-              }
-              aria-label={[
-                part === anchor ? quote : part.text,
-                sentenceRole(part === anchor ? selected : ranges[part.index]),
-              ]
-                .filter(Boolean)
-                .join(" · ")}
-              onPointerMove={(event) => {
-                // Expanding a clause can put its first word under a still
-                // pointer. Keep the whole clause selected until the user moves.
-                if (
-                  !event.buttons &&
-                  (event.movementX || event.movementY) &&
-                  current !== part.index
-                )
-                  setCurrent(part.index);
-              }}
-              onClick={() => setCurrent(part.index)}
-              onKeyDown={(e) => {
-                if (
-                  (e.key === "Enter" || e.key === " ") &&
-                  !e.ctrlKey &&
-                  !e.metaKey &&
-                  !e.altKey &&
-                  !e.shiftKey &&
-                  !isComposing(e.nativeEvent)
-                ) {
-                  e.preventDefault();
-                  setCurrent(part.index);
-                }
-              }}
-            >
-              {part.text}
-            </span>
+          if (part.index < 0) return part.text;
+          const within = clauses.filter(
+            (i) => ranges[i].start <= part.start && ranges[i].end >= part.end,
+          );
+          const marking = {
+            "data-depth": within.length || undefined,
+            "data-selected":
+              part.start >= selected.start && part.end <= selected.end,
+          };
+          return (
+            <Fragment key={part.start}>
+              {chunks && breaks.has(part.start) && (
+                <span className="sentence-break" aria-hidden="true" />
+              )}
+              {/* A clause may be wholly covered by its inner words. Give it a
+                  direct target without adding any text to the source range. */}
+              {within.map((i) => {
+                const clause = ranges[i];
+                if (clause.start !== part.start) return null;
+                const label = sentenceRole(clause);
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    className="sentence-clause"
+                    data-label={label}
+                    aria-label={label + " · " + clause.text}
+                    aria-pressed={visible[index] === i}
+                    tabIndex={-1}
+                    {...inspect(i)}
+                  />
+                );
+              })}
+              {!part.text.trim() ? (
+                <span {...marking}>{part.text}</span>
+              ) : (
+                <span
+                  role="button"
+                  tabIndex={part === anchor ? 0 : -1}
+                  ref={part === anchor ? focusTarget : undefined}
+                  aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+                  aria-description={t("使用左右方向键浏览标注")}
+                  className="sentence-fragment"
+                  data-role={sentenceRoleCode(ranges[part.index])}
+                  {...marking}
+                  aria-label={[
+                    part === anchor ? quote : part.text,
+                    sentenceRole(
+                      part === anchor ? selected : ranges[part.index],
+                    ),
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                  {...inspect(part.index)}
+                  onKeyDown={(e) => {
+                    if (
+                      (e.key === "Enter" || e.key === " ") &&
+                      !e.ctrlKey &&
+                      !e.metaKey &&
+                      !e.altKey &&
+                      !e.shiftKey &&
+                      !isComposing(e.nativeEvent)
+                    ) {
+                      e.preventDefault();
+                      setCurrent(part === anchor ? visible[index] : part.index);
+                    }
+                  }}
+                >
+                  {part.text}
+                </span>
+              )}
+            </Fragment>
           );
         })}
       </p>

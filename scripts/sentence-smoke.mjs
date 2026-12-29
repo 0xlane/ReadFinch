@@ -241,6 +241,7 @@ try {
   );
   await move("ArrowRight", "that", "4 / 6");
   await move("ArrowLeft", "that she knows", "3 / 6");
+  await move("Enter", "that she knows", "3 / 6");
   assert.ok(
     await active.evaluate((el) =>
       [
@@ -264,7 +265,32 @@ try {
   await move("End", "knows", "6 / 6");
   await main.keyboard.press("Tab");
   assert.ok(await focused(button("朗读原句")));
+  const objectClause = button("宾语从句 · that she knows");
+  await objectClause.click();
+  await selected("that she knows", "3 / 6");
+  assert.equal(await objectClause.getAttribute("aria-pressed"), "true");
+  await move("ArrowRight", "that", "4 / 6");
+  assert.equal(await objectClause.getAttribute("aria-pressed"), "false");
+  await prev.hover();
+  await objectClause.hover();
+  await selected("that she knows", "3 / 6");
+  await button("断句").click();
+  const phrase = card.locator(".sentence-original");
+  assert.equal(await phrase.locator('[tabindex="0"]').count(), 1);
+  assert.equal(await phrase.textContent(), "They know that she knows.");
+  assert.equal(
+    await phrase.evaluate((el) => {
+      const selection = document.getSelection();
+      selection.selectAllChildren(el);
+      return selection.toString();
+    }),
+    "They know that she knows.",
+  );
   await mode.click();
+  assert.equal(await objectClause.count(), 0);
+  console.log(
+    "Clause labels reach enclosing annotations without changing the source or adding Tab stops",
+  );
   await card.locator(".clause-fold").press("Enter");
   assert.ok(await focused(active));
   await selected("that she knows", "3 / 6");
