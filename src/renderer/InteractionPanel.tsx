@@ -51,6 +51,7 @@ import {
 } from "../shared/notes";
 import { NoteSuggestionCard } from "./NoteSuggestionCard";
 import { Result, Speak, copyableResult } from "./Result";
+import { ResultFind } from "./ResultFind";
 import { snapshotOutput, streamingValues } from "../shared/action-output";
 import { connectedBook } from "../shared/notebases";
 import { Thinking, finishThinking, type ThinkingState } from "./Thinking";
@@ -163,6 +164,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const shortcutAction = useRef<(id: string) => void>(() => {});
   const sessionId = useRef("");
   const content = useRef<HTMLDivElement>(null);
+  const resultArea = useRef<HTMLElement>(null);
+  const findBar = useRef<HTMLDivElement>(null);
   const notices = useRef<HTMLDivElement>(null);
   const defaults = useRef(snapshot.config.defaults);
   defaults.current = snapshot.config.defaults;
@@ -408,6 +411,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           180,
           Math.ceil(
             content.current!.getBoundingClientRect().height +
+              (findBar.current?.offsetHeight ?? 0) +
               (notices.current?.offsetHeight ?? 0) +
               92,
           ),
@@ -418,6 +422,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       });
     });
     observer.observe(content.current);
+    if (findBar.current) observer.observe(findBar.current);
     if (notices.current) observer.observe(notices.current);
     return () => {
       observer.disconnect();
@@ -958,6 +963,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           <ReferenceIcon name="tabler-x" />
         </button>
       </header>
+      <div ref={findBar}>
+        {working && result && (
+          <ResultFind key={thinkingRun} area={resultArea} mac={mac} />
+        )}
+      </div>
       <div className="panel-scroll">
         <div className="rf-body" ref={content}>
           {imageInput.notice && (
@@ -1383,6 +1393,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             <section
               key={"result-" + thinkingRun}
               className="rf-result"
+              ref={resultArea}
               aria-label={t("处理结果")}
             >
               {thinking && <Thinking value={thinking} />}

@@ -1,0 +1,274 @@
+// Run with node --import tsx scripts/find-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+const dir = path.resolve(".local/find-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+let requests = 0,
+  stream;
+const errors = [];
+const server = createServer(async (req, res) => {
+  for await (const _ of req) {
+    /* Read the request before streaming. */
+  }
+  requests++;
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  const delta = (data) =>
+    res.write(
+      "data: " + JSON.stringify({ choices: [{ delta: data }] }) + "\n\n",
+    );
+  delta({ reasoning_content: "Hidden needle reasoning" });
+  const done = () => res.end("data: [DONE]\n\n");
+  if (requests === 1) {
+    delta({
+      content:
+        "First Needle [A+B] 🐦\n" +
+        "A line of text.\n".repeat(80) +
+        "Second needle\n",
+    });
+    stream = () => {
+      delta({ content: "Another line.\n".repeat(60) + "Third NEEDLE." });
+      done();
+    };
+  } else if (requests === 2) {
+    delta({
+      content: JSON.stringify({
+        词条: "serendipity",
+        句中词形: null,
+        音标: null,
+        词性: "noun",
+        释义: "意外发现美好事物的机缘。",
+        句子: null,
+        句子翻译: null,
+        难度: "C1",
+        记忆技巧: null,
+      }),
+    });
+    done();
+  } else {
+    delta({ content: "x ".repeat(20000) });
+    done();
+  }
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+config.defaults.sourceLanguage = "English";
+config.defaults.targetLanguage = "简体中文";
+if ("secondaryLanguage" in config.defaults)
+  config.defaults.secondaryLanguage = "English";
+config.cache.enabled = false;
+config.noteSuggestion.enabled = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) {
+  action.shortcut = "";
+  action.pinned = false;
+}
+Object.assign(config.providers[0], {
+  model: "find",
+  endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  requiresKey: false,
+});
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+let app, panel;
+try {
+  app = await electron.launch({
+    args: [".", "--data-dir=" + dir, "--settings"],
+    env,
+  });
+  app.on("window", (page) =>
+    page.on("pageerror", (e) => errors.push(e.message)),
+  );
+  const main = await app.firstWindow();
+  await main.locator(".settings-content").waitFor();
+  const open = (source, actionId) =>
+    main.evaluate((arg) => window.readfinch.call("panelOpen", arg), {
+      source,
+      actionId,
+    });
+  await open("empty", "translate");
+  panel =
+    app.windows().find((w) => w.url().includes("mode=panel")) ??
+    (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
+  panel.setDefaultTimeout(7000);
+  const button = (name) => panel.getByRole("button", { name, exact: true });
+  const source = panel.getByLabel("原文", { exact: true });
+  const field = panel.getByRole("searchbox", { name: "在结果中查找" });
+  const find = () =>
+    panel.keyboard.press(
+      process.platform === "darwin" ? "Meta+f" : "Control+f",
+    );
+  const status = async (value) => {
+    await panel
+      .locator(".result-find")
+      .getByText(value, { exact: true })
+      .waitFor();
+    assert.ok(await field.evaluate((el) => document.activeElement === el));
+  };
+  const checkVisible = async () => {
+    const measured = await panel.evaluate(() => {
+      const current = CSS.highlights.get("rf-current");
+      const rect = [...current][0].getBoundingClientRect();
+      const view = document
+        .querySelector(".panel-scroll")
+        .getBoundingClientRect();
+      return {
+        visible: rect.top >= view.top && rect.bottom <= view.bottom,
+        y: document.querySelector(".panel-scroll").scrollTop,
+      };
+    });
+    assert.ok(measured.visible, JSON.stringify(measured));
+    return measured.y;
+  };
+  await source.fill("A needle in the original should not be counted.");
+  await source.press("Enter");
+  const result = panel.locator(".rf-translation");
+  await result.filter({ hasText: "Second needle" }).waitFor();
+  await find();
+  await field.fill("needle");
+  await status("1 / 2");
+  await checkVisible();
+  await field.press("Enter");
+  await status("2 / 2");
+  assert.ok((await checkVisible()) > 0);
+  const scroll = panel.locator(".panel-scroll");
+  await scroll.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  stream();
+  await status("2 / 3");
+  assert.equal(
+    await scroll.evaluate((el) => el.scrollTop),
+    0,
+    "Streaming text should not pull the reader back to the active match",
+  );
+  await field.press("F3");
+  await status("3 / 3");
+  assert.ok((await checkVisible()) > 0);
+  await panel.screenshot({ path: path.join(dir, "last.png") });
+  await button("下一处匹配").click();
+  await status("1 / 3");
+  await checkVisible();
+  await field.press("Shift+Enter");
+  await status("3 / 3");
+  await button("上一处匹配").click();
+  await status("2 / 3");
+  await field.dispatchEvent("keydown", { key: "Enter", isComposing: true });
+  await field.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await status("2 / 3");
+  await find();
+  assert.deepEqual(
+    await field.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+    [0, 6],
+  );
+  await field.fill("[A+B] 🐦");
+  await status("1 / 1");
+  await checkVisible();
+  await scroll.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  await field.press("Enter");
+  await checkVisible();
+  await field.fill("not present");
+  await status("无匹配");
+  assert.ok(await button("下一处匹配").isDisabled());
+  await field.press("Escape");
+  await field.waitFor({ state: "hidden" });
+  assert.ok(await result.isVisible());
+  assert.equal(await panel.evaluate(() => CSS.highlights.size), 0);
+  assert.equal(requests, 1);
+  console.log(
+    "Find stays local, tracks streaming text and navigates literal matches in both directions",
+  );
+  await result.evaluate((el) => {
+    const range = new Range();
+    range.setStart(el.firstChild, 6);
+    range.setEnd(el.firstChild, 12);
+    getSelection().removeAllRanges();
+    getSelection().addRange(range);
+  });
+  await find();
+  await status("1 / 3");
+  assert.equal(await field.inputValue(), "Needle");
+  await open("action-test", "dictionary");
+  await source.fill("serendipity");
+  await button("测试「词典」").click();
+  await panel.locator(".definition").filter({ hasText: "机缘" }).waitFor();
+  assert.equal(await field.count(), 0);
+  await find();
+  assert.equal(await field.inputValue(), "");
+  await field.fill("美好事物");
+  await status("1 / 1");
+  await checkVisible();
+  await panel.screenshot({ path: path.join(dir, "dictionary.png") });
+  await button("关闭查找").click();
+  await field.waitFor({ state: "hidden" });
+  assert.equal(await panel.evaluate(() => CSS.highlights.size), 0);
+  assert.equal(requests, 2);
+  console.log(
+    "Selected text seeds the query and each result owns its own find bar, including dictionary cards",
+  );
+  await main.evaluate(() =>
+    window.readfinch.call("setTheme", { theme: "dark" }),
+  );
+  await open("empty", "translate");
+  await source.fill("Repeated characters");
+  await source.press("Enter");
+  await panel.locator(".rf-translation").waitFor();
+  await find();
+  await field.fill("x");
+  await status("1 / 20000");
+  await field.press("Shift+F3");
+  await status("20000 / 20000");
+  assert.ok((await checkVisible()) > 0);
+  const win = await app.browserWindow(panel);
+  await win.evaluate((w) => w.setContentSize(320, 490));
+  await panel.waitForFunction(() => innerWidth < 330);
+  await field.press("Enter");
+  await status("1 / 20000");
+  await checkVisible();
+  await field.press("Shift+Enter");
+  await status("20000 / 20000");
+  await checkVisible();
+  const layout = await panel.locator(".result-find").evaluate((el) => ({
+    width: el.clientWidth,
+    contents: el.scrollWidth,
+    field: el.querySelector("input").getBoundingClientRect().width,
+    ranges: CSS.highlights.get("rf-match").size,
+  }));
+  assert.ok(
+    layout.contents <= layout.width && layout.field > 55,
+    JSON.stringify(layout),
+  );
+  assert.ok(layout.ranges <= 1000);
+  await panel.screenshot({ path: path.join(dir, "narrow-dark.png") });
+  console.log(
+    "Every match stays navigable without a live range per occurrence",
+    layout,
+  );
+  assert.deepEqual(errors, []);
+} catch (error) {
+  if (panel && !panel.isClosed()) {
+    console.error({
+      errors,
+      requests,
+      text: (await panel.locator("body").innerText()).slice(-320),
+    });
+    await panel
+      .screenshot({ path: path.join(dir, "failure.png"), timeout: 2000 })
+      .catch(() => {});
+  }
+  throw error;
+} finally {
+  await app?.close();
+  server.closeAllConnections();
+  server.close();
+}

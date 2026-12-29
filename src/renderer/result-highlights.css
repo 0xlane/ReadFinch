@@ -1,0 +1,8 @@
+::highlight(rf-match) {
+  color: #29200a;
+  background-color: #ffe6a3;
+}
+::highlight(rf-current) {
+  color: white;
+  background-color: #2251b7;
+}
