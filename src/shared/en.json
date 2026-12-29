@@ -475,6 +475,8 @@
   "立即同步": "Sync now",
   "上次成功同步：": "Last successful sync: ",
   "尚未同步": "Not synced yet",
+  "同步记录未关联当前账号，请先选择保留哪一份配置。": "The sync history doesn’t match this account. Choose which settings to keep.",
+  "同步记录未关联当前账号，是否在当前账号中创建远程文件？": "The sync history doesn’t match this account. Create a remote file for this account?",
   "需要选择": "Choose a version",
   "两份配置，都已保留。": "Both configurations have been retained.",
   "这台设备": "This device",

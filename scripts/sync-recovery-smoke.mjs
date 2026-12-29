@@ -165,6 +165,12 @@ try {
   await main.locator(".sync-feedback.success").waitFor();
   assert.deepEqual(requests.slice(6), ["GET", "GET"]);
   assert.ok(await test.evaluate((el) => document.activeElement === el));
+  const elsewhere = await call("saveSync", { ...device, username: "another" });
+  assert.equal(elsewhere.sync.lastSync, undefined);
+  assert.equal(elsewhere.sync.historyUnavailable, false);
+  const original = await call("saveSync", device);
+  assert.equal(original.sync.lastSync, after.sync.lastSync);
+  assert.deepEqual(requests.slice(6), ["GET", "GET"]);
   assert.deepEqual(errors, []);
   console.log(
     "Unreadable history keeps startup available and requires a choice before creating a missing remote file.",

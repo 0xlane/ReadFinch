@@ -48,6 +48,7 @@ import { listConfigBackups, readConfigBackup } from "../core/config-backups";
 import {
   DavSettingsSchema,
   DavSync,
+  davIdentity,
   davUrl,
   type DavSettings,
 } from "../core/sync";
@@ -382,7 +383,10 @@ async function snapshot(): Promise<Snapshot> {
   const baseline = await dav.state();
   let lastSync: string | undefined;
   try {
-    if (baseline.status === "saved" && baseline.endpoint === davUrl(settings))
+    if (
+      baseline.status === "saved" &&
+      baseline.accountId === davIdentity(settings).accountId
+    )
       lastSync = baseline.lastSync;
   } catch {}
   const credentialIds = await configuredCredentialIds(store.config.providers);

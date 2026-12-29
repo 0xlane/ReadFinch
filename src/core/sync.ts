@@ -17,6 +17,11 @@ const Baseline = z.object({
   etag: z.string(),
   lastSync: z.string().datetime(),
   endpoint: z.string().min(1),
+  // Older histories did not identify the account using this endpoint.
+  accountId: z
+    .string()
+    .regex(/^[a-f0-9]{64}$/)
+    .optional(),
 });
 type Remote = { config: Config; etag: string } | null;
 type Conflict = {
@@ -24,8 +29,7 @@ type Conflict = {
   localHash: string;
   remoteHash: string;
   etag: string;
-  remote: Remote;
-  endpoint: string;
+  accountId: string;
 };
 function strong(etag: string | null): etag is string {
   return !!etag && /^"[^"\r\n]+"$/.test(etag);
@@ -55,10 +59,15 @@ export function davUrl(settings: DavSettings) {
     base,
   ).toString();
 }
+export function davIdentity(settings: DavSettings) {
+  const endpoint = davUrl(settings);
+  return { endpoint, accountId: digest([endpoint, settings.username]) };
+}
 export class DavSync {
   private busy = false;
   private connection?: {
     endpoint: string;
+    accountId: string;
     username: string;
     password?: string;
   };
@@ -88,25 +97,25 @@ export class DavSync {
     try {
       // A setting change in another window must never redirect an in-flight write.
       const s = { ...this.settings() };
-      const endpoint = davUrl(s);
+      const identity = davIdentity(s);
       const password = await this.password();
-      this.connection = { endpoint, username: s.username, password };
+      this.connection = { ...identity, username: s.username, password };
       return await operation();
     } finally {
       this.connection = undefined;
       this.busy = false;
     }
   }
-  private get endpoint() {
+  private get active() {
     if (!this.connection) throw Error(t("同步连接尚未建立"));
-    return this.connection.endpoint;
+    return this.connection;
   }
   private async http(
     method: string,
     headers: Record<string, string> = {},
     body?: string,
   ) {
-    const s = this.connection!;
+    const s = this.active;
     const pass = s.password;
     if (s.username && !pass) throw Error(t("请填写 WebDAV 密码或应用密码"));
     let res;
@@ -171,7 +180,8 @@ export class DavSync {
         hash: digest(config),
         etag,
         lastSync: new Date().toISOString(),
-        endpoint: this.endpoint,
+        endpoint: this.active.endpoint,
+        accountId: this.active.accountId,
       }),
     );
   }
@@ -186,8 +196,7 @@ export class DavSync {
       localHash: digest(local),
       remoteHash: remote ? digest(remote.config) : "missing",
       etag: remote?.etag ?? "",
-      remote,
-      endpoint: this.endpoint,
+      accountId: this.active.accountId,
     };
     await this.store.backup("conflict-local", local);
     if (remote) await this.store.backup("conflict-remote", remote.config);
@@ -267,7 +276,7 @@ export class DavSync {
       const remote = await this.read();
       const stored = await this.state();
       const baseline =
-        stored.status === "saved" && stored.endpoint === this.endpoint
+        stored.status === "saved" && stored.endpoint === this.active.endpoint
           ? stored
           : null;
       if (resolution) {
@@ -275,7 +284,7 @@ export class DavSync {
         if (
           !p ||
           p.token !== token ||
-          p.endpoint !== this.endpoint ||
+          p.accountId !== this.active.accountId ||
           p.localHash !== revision ||
           p.remoteHash !== (remote ? digest(remote.config) : "missing") ||
           p.etag !== (remote?.etag ?? "")
@@ -311,6 +320,14 @@ export class DavSync {
           t("首次同步：本机和远程都有配置，请选择保留哪一份。"),
         );
       }
+      if (baseline.accountId !== this.active.accountId)
+        return this.conflict(
+          local,
+          remote,
+          remote
+            ? t("同步记录未关联当前账号，请先选择保留哪一份配置。")
+            : t("同步记录未关联当前账号，是否在当前账号中创建远程文件？"),
+        );
       if (!remote)
         return this.conflict(
           local,

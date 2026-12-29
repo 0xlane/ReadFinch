@@ -6,7 +6,7 @@ import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { ConfigStore, digest } from "../src/core/store";
-import { DavSync, type DavSettings } from "../src/core/sync";
+import { DavSync, davIdentity, type DavSettings } from "../src/core/sync";
 async function setup() {
   let content: string | null = null;
   let version = 0;
@@ -99,12 +99,12 @@ async function setup() {
   const da = new DavSync(
     a,
     () => settings,
-    async () => undefined,
+    async () => (settings.username ? "fixture" : undefined),
   );
   const db = new DavSync(
     b,
     () => settings,
-    async () => undefined,
+    async () => (settings.username ? "fixture" : undefined),
   );
   return {
     a,
@@ -169,6 +169,99 @@ test("an in-flight sync stays bound to its original server when settings change"
     await f.close();
   }
 });
+test("switching WebDAV accounts at the same path requires a fresh choice before transferring changes", async () => {
+  const f = await setup();
+  try {
+    f.settings.username = "device-a";
+    await f.da.sync();
+    const local = f.a.config;
+    local.actions[0].name = "Device A action";
+    await f.a.save(local);
+    const before = f.remote();
+    f.settings.username = "device-b";
+    const next = await f.da.sync();
+    assert.equal(next.status, "conflict");
+    assert.equal(f.remote(), before);
+    assert.equal(f.writes(), 1);
+    assert.equal(f.a.config.actions[0].name, "Device A action");
+    const result = await f.da.sync("remote", next.token);
+    assert.equal(result.status, "synced");
+    assert.equal(f.writes(), 1);
+  } finally {
+    await f.close();
+  }
+});
+
+test("conflict choices only apply to the account where the versions were compared", async () => {
+  const f = await setup();
+  try {
+    f.settings.username = "device-a";
+    await f.da.sync();
+    const local = f.b.config;
+    local.actions[0].name = "Device B action";
+    await f.b.save(local);
+    const first = await f.db.sync();
+    assert.equal(first.status, "conflict");
+    f.settings.username = "device-b";
+    const next = await f.db.sync("local", first.token);
+    assert.equal(next.status, "conflict");
+    assert.notEqual(next.token, first.token);
+    assert.equal(f.writes(), 1);
+    assert.equal((await f.db.sync("local", next.token)).status, "synced");
+    assert.equal(f.writes(), 2);
+  } finally {
+    await f.close();
+  }
+});
+
+test("legacy sync records without an account can be upgraded from equal copies without overwriting either side", async () => {
+  const f = await setup();
+  try {
+    f.settings.username = "device-a";
+    await f.da.sync();
+    const previous = JSON.parse(await readFile(f.da.stateFile, "utf8"));
+    delete previous.accountId;
+    await writeFile(f.da.stateFile, JSON.stringify(previous));
+    const local = f.a.config;
+    local.actions[0].name = "Unsynced";
+    await f.a.save(local);
+    assert.equal((await f.da.sync()).status, "conflict");
+    assert.equal(f.writes(), 1);
+    await f.a.save(JSON.parse(f.remote()!));
+    assert.equal((await f.da.sync()).status, "synced");
+    const current = JSON.parse(await readFile(f.da.stateFile, "utf8"));
+    assert.ok(current.accountId);
+    assert.ok(!JSON.stringify(current).includes("device-a"));
+    assert.equal(f.writes(), 1);
+  } finally {
+    await f.close();
+  }
+});
+
+test("the account is captured when sync starts, including for a missing remote file", async () => {
+  const f = await setup();
+  try {
+    f.settings.username = "first";
+    const first = davIdentity(f.settings);
+    f.onRead(() => {
+      f.settings.username = "second";
+    });
+    assert.equal((await f.da.sync()).status, "synced");
+    const state = await f.da.state();
+    assert.equal(state.status, "saved");
+    assert.equal(state.accountId, first.accountId);
+    f.deleteRemote();
+    const conflict = await f.da.sync();
+    assert.equal(conflict.status, "conflict");
+    assert.equal(conflict.remoteDeleted, true);
+    assert.equal(f.writes(), 1);
+    assert.equal((await f.da.sync("local", conflict.token)).status, "synced");
+    assert.equal(f.writes(), 2);
+  } finally {
+    await f.close();
+  }
+});
+
 test("an unreadable sync record cannot silently recreate a deleted remote file", async () => {
   const f = await setup();
   try {
