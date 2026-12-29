@@ -505,8 +505,35 @@ try {
   await until(() => speech[14].cancelled, "stop preview with a new press");
   assert.equal(speech.length, 15);
   console.log("Holding Enter starts only one narration or voice preview");
+  const sample = async (expected) => {
+    const before = speech.length;
+    await listen.click();
+    await until(() => speech.length === before + 1, "listen to " + expected);
+    assert.equal(speech[before].voice, expected);
+    return speech[before];
+  };
+  const oldVoice = await sample("echo");
+  await voice.click();
+  await voice.fill("nova");
+  await voice.press("Enter");
+  await until(() => oldVoice.cancelled, "stop when choosing another voice");
+  const chineseVoice = await sample("nova");
+  await language.selectOption("en");
+  await until(() => chineseVoice.cancelled, "stop when switching languages");
+  const englishVoice = await sample("alloy");
+  const fallback = main.getByRole("combobox", { name: "兜底音色" });
+  await fallback.click();
+  await fallback.fill("echo");
+  await fallback.press("Enter");
+  await waitForConfig(main, (config) => config.tts.defaultVoice === "api:echo");
+  assert.equal(englishVoice.cancelled, false);
   await speed.fill("19");
   await speed.press("Enter");
+  await until(() => englishVoice.cancelled, "stop the old rate");
+  console.log(
+    "A changed voice, language or speed stops only the affected preview",
+  );
+  const beforeLeaving = speech.length;
   // Leave before the save IPC can return. The edit should still be saved,
   // but must not start a new online reading on an unrelated settings page.
   await listen.evaluate((el) => {
@@ -516,7 +543,7 @@ try {
   await main.locator(".tts-settings").waitFor({ state: "detached" });
   await waitForConfig(main, (config) => config.tts.rate === 19);
   await delay(200);
-  assert.equal(speech.length, 15);
+  assert.equal(speech.length, beforeLeaving);
   console.log(
     "Leaving during a save cancels the pending voice preview without losing the edit",
   );

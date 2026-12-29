@@ -258,6 +258,21 @@ function Dial({
   );
 }
 
+// An in-flight sample belongs to the voice and settings the listener
+// picked. Editing an unrelated rule should leave that sample alone.
+function usePreviewLifetime(
+  key: string,
+  language: string,
+  voice: string,
+  { rate, pitch, volume, onlineProviderId }: SpeechConfig,
+) {
+  const provider = voice.startsWith("api:") ? onlineProviderId : null;
+  useLayoutEffect(
+    () => () => stopSpeaking(key),
+    [key, language, voice, rate, pitch, volume, provider],
+  );
+}
+
 export function SpeechSettings({
   config,
   target,
@@ -331,12 +346,21 @@ export function SpeechSettings({
       ),
     });
   }
-  useEffect(
-    () => () => {
-      stopSpeaking("preview-default");
-      stopSpeaking("preview-language");
-    },
-    [],
+  const fallbackTag = voices.find((v) => v.id === value.defaultVoice)?.lang;
+  const fallbackLanguage =
+    fallbackTag && fallbackTag !== "mul" ? fallbackTag : language;
+  const languageVoice = value.languageVoices[language];
+  usePreviewLifetime(
+    "preview-default",
+    fallbackLanguage,
+    value.defaultVoice,
+    value,
+  );
+  usePreviewLifetime(
+    "preview-language",
+    language,
+    languageVoice || value.defaultVoice,
+    value,
   );
   async function preview(fallback: boolean) {
     const key = fallback ? "preview-default" : "preview-language";
@@ -346,13 +370,8 @@ export function SpeechSettings({
     }
     setError("");
     try {
-      const forced = fallback
-        ? value.defaultVoice
-        : value.languageVoices[language];
-      const lang = fallback
-        ? (voices.find((v) => v.id === forced)?.lang ?? language)
-        : language;
-      const sampleLanguage = speechTag(lang === "mul" ? language : lang);
+      const forced = fallback ? value.defaultVoice : languageVoice;
+      const sampleLanguage = speechTag(fallback ? fallbackLanguage : language);
       const sample =
         examples[sampleLanguage] ??
         examples[sampleLanguage.split("-")[0]] ??
