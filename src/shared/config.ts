@@ -2,6 +2,7 @@ import { defaultSpeech, SpeechConfigSchema } from "./tts";
 import { defaultProxy, ProxySchema } from "./proxy";
 import { ProviderOptionsSchema } from "./provider-options";
 import { iconPosition, legacyIcons } from "./icons";
+import { parseJsonFile } from "./json-file";
 import { z } from "zod";
 import { initialTargetLanguage } from "./languages";
 import { inferredModelKind } from "./model-capabilities";
@@ -762,7 +763,7 @@ export function parseConfig(
   if (typeof raw === "string") {
     if (raw.length > 2_000_000) throw Error("配置文件超过 2 MB");
     try {
-      candidate = JSON.parse(raw);
+      candidate = parseJsonFile(raw);
     } catch {
       throw Error("JSON 格式无效，原配置未修改");
     }

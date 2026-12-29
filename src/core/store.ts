@@ -9,6 +9,7 @@ import {
 import path from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { initialTargetLanguage } from "../shared/languages";
+import { parseJsonFile } from "../shared/json-file";
 import {
   defaultConfig,
   parseConfig,
@@ -44,7 +45,7 @@ export async function atomicWrite(file: string, data: string) {
 }
 export async function readJson<T>(file: string, fallback: T): Promise<T> {
   try {
-    return JSON.parse(await readFile(file, "utf8")) as T;
+    return parseJsonFile(await readFile(file, "utf8")) as T;
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === "ENOENT") return fallback;
     throw Error(
@@ -109,7 +110,7 @@ export class ConfigStore {
       await atomicWrite(this.file, JSON.stringify(this.value, null, 2));
       return;
     }
-    const original = JSON.parse(raw);
+    const original = parseJsonFile(raw);
     if (
       [14, 15, 16].includes(original.schemaVersion) ||
       original.defaults.targetLanguage === "system" ||

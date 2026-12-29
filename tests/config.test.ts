@@ -11,7 +11,35 @@ import {
   promptVariables,
   cleanupLines,
 } from "../src/shared/config";
-import { ConfigStore, digest } from "../src/core/store";
+import { ConfigStore, digest, readJson } from "../src/core/store";
+test("a UTF-8 BOM never resets valid desktop preferences or hides a working backup", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "readfinch-bom-"));
+  const store = new ConfigStore(dir);
+  const config = defaultConfig();
+  config.selection.automatic = false;
+  config.actions[0].prompt += "\nKeep \uFEFF inside the prompt.";
+  config.shortcuts.capture = "";
+  const raw = "\uFEFF" + JSON.stringify(config);
+  assert.deepEqual(parseConfig(raw), config);
+  assert.throws(() => parseConfig("\uFEFF{broken"), /JSON/);
+  await writeFile(store.file, raw);
+  await store.init();
+  assert.deepEqual(store.config, config);
+  assert.equal(store.recovery, undefined);
+  assert.equal(await readFile(store.file, "utf8"), raw);
+  assert.deepEqual(await readdir(dir), ["config.json"]);
+
+  await writeFile(store.file + ".bak", raw);
+  await writeFile(store.file, "{broken");
+  const recovered = new ConfigStore(dir);
+  await recovered.init();
+  assert.ok(recovered.recovery);
+  assert.deepEqual(recovered.config, config);
+  const pause = path.join(dir, "device-toolbar.json");
+  await writeFile(pause, '\uFEFF{"until":12345}');
+  assert.deepEqual(await readJson(pause, { until: 0 }), { until: 12345 });
+});
+
 test("portable round-trip preserves references and stable IDs without duplication", () => {
   const local = defaultConfig();
   local.actions[0].providerId = local.providers[0].id;
