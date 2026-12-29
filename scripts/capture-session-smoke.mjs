@@ -85,6 +85,7 @@ try {
   const button = (name) => panel.getByRole("button", { name, exact: true });
   const source = panel.getByLabel("原文", { exact: true });
   const native = await app.browserWindow(panel);
+  const settings = await app.browserWindow(main);
   const until = async (condition, message) => {
     for (let i = 0; i < 90; i++) {
       if (await condition()) return;
@@ -99,6 +100,7 @@ try {
       if (process.platform === "darwin")
         systemPreferences.getMediaAccessStatus = () => "granted";
       const synthetic = async () => {
+        if (globalThis.failCapture) throw Error("Synthetic capture failure");
         const width = 900,
           height = 630;
         const bitmap = Buffer.alloc(width * height * 4, 0xfa);
@@ -127,8 +129,26 @@ try {
         throw Error("Cannot isolate capture");
     },
   );
-  const capture = async () => {
-    await panel.evaluate(() => window.readfinch.call("capture"));
+  const begin = () => panel.evaluate(() => window.readfinch.call("capture"));
+  const failCapture = async (page) => {
+    await app.evaluate(() => {
+      globalThis.failCapture = true;
+    });
+    try {
+      await page.evaluate(() => window.readfinch.call("capture"));
+    } finally {
+      await app.evaluate(() => {
+        globalThis.failCapture = false;
+      });
+    }
+    const notice = page
+      .getByRole("alert")
+      .filter({ hasText: "截图失败。Synthetic capture failure" });
+    await notice.waitFor({ timeout: 5000 });
+    return notice;
+  };
+  const capture = async (trigger = begin) => {
+    await trigger();
     const match = (w) => !w.isClosed() && w.url().includes("mode=capture");
     const overlay =
       app.windows().find(match) ??
@@ -163,7 +183,23 @@ try {
   await source.fill("Please keep this draft.");
   await source.evaluate((el) => el.setSelectionRange(7, 11, "backward"));
   const initial = (await session()).id;
-  await cancel(await capture());
+  const warning = await failCapture(panel);
+  assert.equal((await session()).id, initial);
+  assert.equal(await source.inputValue(), "Please keep this draft.");
+  assert.ok(await settings.evaluate((win) => win.isVisible()));
+  const retry = await capture(() => button("重试截图").click());
+  await begin();
+  assert.equal(
+    app.windows().filter((w) => w.url().includes("mode=capture")).length,
+    1,
+  );
+  await cancel(retry);
+  await warning.waitFor({ state: "hidden" });
+  assert.ok(await settings.evaluate((win) => win.isVisible()));
+  assert.ok(
+    await source.evaluate((el) => document.activeElement === el),
+    "Retrying a capture should return the keyboard to the draft",
+  );
   assert.equal((await session()).id, initial);
   assert.equal(await source.inputValue(), "Please keep this draft.");
   assert.deepEqual(
@@ -178,6 +214,9 @@ try {
 
   await source.press("Enter");
   await panel.getByText("Reply 1", { exact: true }).waitFor();
+  const streamWarning = await failCapture(panel);
+  await streamWarning.getByRole("button", { name: "关闭通知" }).click();
+  await streamWarning.waitFor({ state: "hidden" });
   await cancel(await capture());
   assert.equal(aborted, 0, "Dismissing a capture must leave the stream open");
   await button("停止").waitFor();
@@ -217,6 +256,21 @@ try {
   assert.equal(requests, 2, "A cloud OCR preview must wait for confirmation");
   console.log(
     "A confirmed crop replaces the unpinned translation only when the preview is ready.",
+  );
+  await panel.evaluate(() =>
+    window.readfinch.call("window", { command: "dismiss" }),
+  );
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", { tab: "ocr" }),
+  );
+  const settingsWarning = await failCapture(main);
+  assert.ok(await settings.evaluate((win) => win.isVisible()));
+  assert.ok(!(await native.evaluate((win) => win.isVisible())));
+  await settingsWarning.getByRole("button", { name: "关闭通知" }).click();
+  await settingsWarning.waitFor({ state: "hidden" });
+  assert.equal(requests, 2);
+  console.log(
+    "Capture failures leave drafts, live requests and settings intact with retry and dismissal in place.",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

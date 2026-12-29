@@ -4,7 +4,7 @@ import { missingProviderKey } from "../shared/headers";
 import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
 import { stopSpeaking } from "./speech";
-import { ReadingNotice, SpeechNotice } from "./ReadingNotice";
+import { CaptureNotice, ReadingNotice, SpeechNotice } from "./ReadingNotice";
 import {
   isComposing,
   readingBlock,
@@ -1777,6 +1777,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           </ReadingNotice>
         )}
         <SpeechNotice />
+        <CaptureNotice />
       </div>
       <footer className="rf-footer">
         {missingSelection ? (

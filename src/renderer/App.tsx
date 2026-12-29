@@ -21,6 +21,7 @@ import {
 import type { SettingsLocation, Snapshot } from "../shared/api";
 import { Settings } from "./Settings";
 import { CaptureOverlay } from "./Capture";
+import { CaptureNotice } from "./ReadingNotice";
 import { InteractionPanel } from "./InteractionPanel";
 import { BrandMark } from "./ui";
 import { useDesktop } from "./useDesktop";
@@ -233,6 +234,7 @@ function SettingsApp({
           navigation={location}
         />
       </main>
+      <CaptureNotice />
     </div>
   );
 }

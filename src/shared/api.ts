@@ -310,6 +310,7 @@ export type EventMap = {
   interaction: Interaction;
   clipboardOpening: number;
   hidden: void;
+  captureError: string;
   speechStop: string;
   nativeStatus: { message: string; state: Snapshot["nativeState"] };
   settings: SettingsLocation;

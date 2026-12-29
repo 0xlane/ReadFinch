@@ -1440,8 +1440,12 @@ function openImage(image: Capture, source: "capture" | "image" | "clipboard") {
 function restoreAfterCapture(cancelled = true) {
   for (const win of captureHidden) {
     if (win.isDestroyed()) continue;
-    if (!cancelled && !panels.get(win)?.pinned) dismissPanel(win);
-    else if (win !== captureReturn || !cancelled) win.showInactive();
+    if (cancelled) {
+      if (win !== captureReturn) win.showInactive();
+    } else if (win !== main) {
+      if (panels.get(win)?.pinned) win.showInactive();
+      else dismissPanel(win);
+    }
   }
   if (cancelled && captureReturn && !captureReturn.isDestroyed())
     macPanels.show(captureReturn);
@@ -1449,22 +1453,25 @@ function restoreAfterCapture(cancelled = true) {
   captureHidden = [];
   watchPanelFocus();
 }
-async function capture() {
-  if (captureBusy) throw Error(t("截图正在进行"));
+async function capture(requester?: BrowserWindow) {
+  if (captureBusy || quitting) return;
   if (!requirePermission("screen")) return;
   shortcutGeneration++;
   captureBusy = true;
-  captureReturn = panel?.isVisible()
-    ? panel
-    : main.isVisible()
-      ? main
-      : undefined;
-  captureHidden = [...panels.keys()].filter((win) => win.isVisible());
+  captureHidden = [main, ...panels.keys()].filter(
+    (win) => win.isVisible() && !win.isMinimized(),
+  );
+  captureReturn =
+    captureHidden.find((win) => win === requester) ??
+    captureHidden.find((win) => win.isFocused()) ??
+    (panel && captureHidden.includes(panel) ? panel : captureHidden[0]);
   native.invalidate();
   hideToolbar();
   // Until a crop is accepted the user can still return to the same session.
-  for (const win of captureHidden) win.hide();
-  main.hide();
+  for (const win of captureHidden) {
+    send(win, "captureError", "");
+    win.hide();
+  }
   try {
     await new Promise((r) => setTimeout(r, 200));
     if (
@@ -1536,8 +1543,13 @@ async function capture() {
       restoreAfterCapture();
     });
   } catch (e) {
-    restoreAfterCapture(false);
-    contextError(e as Error);
+    const origin = captureReturn;
+    activeCapture = null;
+    captureDisplay = undefined;
+    restoreAfterCapture();
+    const message = t("截图失败。{0}", (e as Error).message);
+    if (origin && !origin.isDestroyed()) send(origin, "captureError", message);
+    else contextError(new Error(message));
   } finally {
     if (!overlay) captureBusy = false;
   }
@@ -2676,7 +2688,7 @@ async function handle(
       return;
     }
     case "capture":
-      return capture();
+      return capture(win);
     case "captureData":
       return activeCapture;
     case "captureReady":

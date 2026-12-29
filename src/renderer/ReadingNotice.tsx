@@ -1,5 +1,11 @@
 import { X } from "lucide-react";
-import type { ReactNode } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import { t } from "../shared/i18n";
 import { clearSpeechError, useSpeechStatus } from "./speech";
@@ -11,8 +17,31 @@ export function ReadingNotice({
   children: ReactNode;
   onDismiss: () => void;
 }) {
+  const root = useRef<HTMLDivElement>(null);
+  const previous = useRef<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    const notice = root.current;
+    return () => {
+      if (
+        notice?.contains(document.activeElement) &&
+        previous.current?.isConnected
+      )
+        previous.current.focus({ preventScroll: true });
+    };
+  }, []);
   return (
-    <div className="alert error reading-notice" role="alert">
+    <div
+      className="alert error reading-notice"
+      role="alert"
+      ref={root}
+      onFocus={({ currentTarget, relatedTarget }) => {
+        if (
+          relatedTarget instanceof HTMLElement &&
+          !currentTarget.contains(relatedTarget)
+        )
+          previous.current = relatedTarget;
+      }}
+    >
       <div>{children}</div>
       <button
         className="icon-button"
@@ -23,6 +52,33 @@ export function ReadingNotice({
         <X size={15} />
       </button>
     </div>
+  );
+}
+
+export function CaptureNotice() {
+  const [message, setMessage] = useState("");
+  useEffect(() => {
+    const reset = () => setMessage("");
+    const offError = window.readfinch.on("captureError", setMessage);
+    const offHide = window.readfinch.on("hidden", reset);
+    const offSession = window.readfinch.on("interaction", reset);
+    return () => {
+      offError();
+      offHide();
+      offSession();
+    };
+  }, []);
+  if (!message) return null;
+  return (
+    <ReadingNotice onDismiss={() => setMessage("")}>
+      {message}{" "}
+      <button
+        className="text-button"
+        onClick={() => void window.readfinch.call("capture")}
+      >
+        {t("重试截图")}
+      </button>
+    </ReadingNotice>
   );
 }
 
