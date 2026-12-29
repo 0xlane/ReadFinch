@@ -1,5 +1,6 @@
 import type { Action, Config } from "./config";
 import {
+  alignWritingSystem,
   builtinId,
   definition,
   presetLayout,
@@ -44,7 +45,11 @@ export function localizeBuiltinAction(
         next[key] = desired[key];
     return next;
   }
-  if (!builtinId(action.id) || !action.outputSchema) return action;
+  if (!action.outputSchema) return action;
+  if (!builtinId(action.id)) {
+    const system = alignWritingSystem(action.system, action.outputSchema);
+    return system === action.system ? action : { ...action, system };
+  }
   const kind = action.id,
     desired = definition(kind, locale);
   const variants: Partial<Action>[] = [
@@ -86,6 +91,12 @@ export function localizeBuiltinAction(
   });
   // A custom layout and custom field names stay together; a field ID never changes.
   if (knownLayout) next.layout = presetLayout(kind, next.outputSchema, locale);
+  if (kind === "polish")
+    next.system = alignWritingSystem(
+      next.system,
+      action.outputSchema,
+      next.outputSchema,
+    );
   if (action.sample) {
     const generated = localizedSample(
       kind,

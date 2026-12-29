@@ -10,6 +10,7 @@ import { GripVertical, Pencil, Plus, Trash2, X } from "lucide-react";
 import { t } from "../shared/i18n";
 import type { Action } from "../shared/config";
 import type { LocalNotebase } from "../shared/notebases";
+import { alignWritingSystem } from "../shared/action-templates";
 import { NoteColumnSelect } from "./NoteColumnSelect";
 import { reorderWithArrows } from "./keyboard";
 import {
@@ -251,6 +252,12 @@ export function ActionFields({
     !fields.some((f) => f.id !== draft.id && f.source === "model");
   const needsMapping = remap && mapping === undefined;
   const blocked = !!nameError || typeError || needsMapping;
+  function schemaChange(outputSchema: OutputField[]) {
+    return {
+      outputSchema,
+      system: alignWritingSystem(action.system, fields, outputSchema),
+    };
+  }
   function commit() {
     if (!draft || blocked || layout === null) return;
     const next = {
@@ -275,7 +282,7 @@ export function ActionFields({
       };
     const noteConnection = action.noteConnection;
     update({
-      outputSchema,
+      ...schemaChange(outputSchema),
       sample,
       layout,
       noteConnection:
@@ -555,7 +562,7 @@ export function ActionFields({
                 delete noteLabels[deleting.id];
                 delete mappings[deleting.id];
                 update({
-                  outputSchema: fields.filter((f) => f.id !== deleting.id),
+                  ...schemaChange(fields.filter((f) => f.id !== deleting.id)),
                   sample: action.sample && { ...action.sample, values },
                   noteLabels,
                   noteConnection: action.noteConnection && {

@@ -339,6 +339,39 @@ try {
   console.log(
     "Numbered copies of a full-length command retain their suffix and save.",
   );
+  await btn(main.locator(".command-rail"), "写作改进").click();
+  await copy.click();
+  const writingName = await name.inputValue();
+  const instructions = main.getByLabel("系统提示词", { exact: true });
+  const rename = async (from, to) => {
+    await btn(main, "编辑字段「" + from + "」").click();
+    await editor.getByLabel("字段名", { exact: true }).fill(to);
+    await btn(editor, "保存").click();
+    await editor.waitFor({ state: "detached" });
+    const visible = await instructions.inputValue();
+    await waitForConfig(main, (config) =>
+      config.actions.some(
+        (action) =>
+          action.name === writingName &&
+          action.system === visible &&
+          action.outputSchema.some((field) => field.name === to),
+      ),
+    );
+    return visible;
+  };
+  const named = await rename("改后", "修订正文");
+  assert.match(named, /In "修订正文",/);
+  assert.doesNotMatch(named, /In "改后",/);
+  const quoted = '总评 "一句话"';
+  const twice = await rename("总评", quoted);
+  assert.ok(twice.includes("In " + JSON.stringify(quoted) + ","));
+  assert.match(twice, /In "修订正文",/);
+  const manual = twice + "\nKeep my custom examples.";
+  await instructions.fill(manual);
+  assert.equal(await rename("标注", "编辑意见"), manual);
+  console.log(
+    "A copied writing prompt follows field renames until the user edits its instructions.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   await main
