@@ -1,0 +1,141 @@
+// Run with node --import tsx scripts/notebook-startup-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import { DatabaseSync } from "node:sqlite";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig, parseConfig } from "../src/shared/config.ts";
+import { LocalNotes } from "../src/core/local-notes.ts";
+
+const server = createServer((req, res) => {
+  req.resume();
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  res.end(
+    "data: " +
+      JSON.stringify({ choices: [{ delta: { content: "仍可翻译" } }] }) +
+      "\n\ndata: [DONE]\n\n",
+  );
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+server.unref();
+
+async function check(mode) {
+  const dir = path.resolve(".local/notebook-" + mode + "-" + Date.now());
+  await mkdir(dir, { recursive: true });
+  const config = defaultConfig();
+  config.appearance.language = "zh-CN";
+  config.selection.automatic = false;
+  config.noteSuggestion.enabled = false;
+  config.defaults.sourceLanguage = "English";
+  config.defaults.targetLanguage = "简体中文";
+  for (const key in config.shortcuts) config.shortcuts[key] = "";
+  for (const action of config.actions) action.shortcut = "";
+  Object.assign(config.providers[0], {
+    model: "Offline",
+    requiresKey: false,
+    endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  });
+  const settings = path.join(dir, "config.json");
+  await writeFile(settings, JSON.stringify(parseConfig(config)));
+  const file = path.join(dir, "local-notes.sqlite");
+  let lock, id, app;
+  const errors = [];
+  const env = { ...process.env };
+  delete env.ELECTRON_RUN_AS_NODE;
+  try {
+    if (mode === "locked") {
+      const notes = new LocalNotes(file);
+      id = notes.save({
+        notebook: "旧版文摘",
+        actionId: "translate",
+        actionName: "翻译",
+        format: "markdown",
+        source: "An older paragraph",
+        result: "旧版内容",
+        sourceApp: "Reader",
+        model: "Offline",
+        targetLanguage: "中文",
+      });
+      notes.close();
+      lock = new DatabaseSync(file);
+      lock.exec("BEGIN EXCLUSIVE");
+    } else await writeFile(file, "invalid fixture");
+    app = await electron.launch({
+      args: [".", "--data-dir=" + dir, "--settings"],
+      env,
+      timeout: 12000,
+    });
+    const main = await app.firstWindow({ timeout: 8000 });
+    main.setDefaultTimeout(6000);
+    main.on("pageerror", (e) => errors.push(e.message));
+    await main.locator(".settings-content").waitFor();
+    const call = (method, arg) =>
+      main.evaluate(
+        ([method, arg]) => window.readfinch.call(method, arg),
+        [method, arg],
+      );
+
+    await call("panelOpen", { source: "empty", actionId: "translate" });
+    const isPanel = (w) => w.url().includes("mode=panel");
+    const panel =
+      app.windows().find(isPanel) ??
+      (await app.waitForEvent("window", isPanel));
+    panel.setDefaultTimeout(6000);
+    panel.on("pageerror", (e) => errors.push(e.message));
+    const source = panel.getByLabel("原文", { exact: true });
+    await source.fill("Translation is still available.");
+    await source.press("Enter");
+    await panel.getByText("仍可翻译", { exact: true }).waitFor();
+    await panel
+      .getByRole("button", { name: "保存到本地笔记库", exact: true })
+      .click();
+    const dialog = panel.getByRole("dialog", { name: "创建笔记库？" });
+    await dialog.getByRole("button", { name: "创建并保存" }).click();
+    await dialog.getByRole("alert").waitFor();
+    assert.match(
+      await dialog.getByRole("alert").innerText(),
+      /无法打开本地笔记库/,
+    );
+    await dialog.getByRole("button", { name: "取消" }).click();
+    await dialog.waitFor({ state: "hidden" });
+    assert.deepEqual(
+      (await call("snapshot")).config.localNotebases,
+      config.localNotebases,
+    );
+
+    await call("settingsOpen", { tab: "notes", noteId: id });
+    const retry = main.getByRole("button", { name: "重试", exact: true });
+    await retry.waitFor();
+    await main.screenshot({ path: path.join(dir, "unavailable.png") });
+    if (lock) {
+      lock.close();
+      lock = undefined;
+      await retry.click();
+      await main.getByText("旧版内容", { exact: true }).waitFor();
+      const recovered = await call("noteGet", { id });
+      const books = JSON.parse(await readFile(settings, "utf8")).localNotebases;
+      assert.deepEqual(
+        books.map((b) => b.name),
+        ["旧版文摘"],
+      );
+      assert.equal(recovered.notebaseId, books[0].id);
+      assert.deepEqual((await call("snapshot")).config.localNotebases, books);
+    } else {
+      await retry.click();
+      await retry.waitFor();
+      assert.equal(await readFile(file, "utf8"), "invalid fixture");
+    }
+    assert.deepEqual(errors, []);
+    console.log(mode, "translation and notebook startup checks passed", dir);
+  } finally {
+    lock?.close();
+    await app?.close();
+  }
+}
+try {
+  await check("locked");
+  await check("corrupt");
+} finally {
+  server.close();
+}

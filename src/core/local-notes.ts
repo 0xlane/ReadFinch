@@ -23,8 +23,9 @@ export class LocalNotes {
   private connection?: DatabaseSync;
   constructor(private readonly file: string) {}
   private db() {
-    if (!this.connection) {
-      const db = new DatabaseSync(this.file);
+    if (this.connection) return this.connection;
+    const db = new DatabaseSync(this.file);
+    try {
       db.function(
         "note_contains",
         { deterministic: true, directOnly: true, varargs: true },
@@ -73,6 +74,10 @@ export class LocalNotes {
       if (!columns.some((c) => c.name === "cells"))
         db.exec("ALTER TABLE notes ADD COLUMN cells TEXT");
       this.connection = db;
+    } catch (error) {
+      // A failed schema read must release the handle before the next retry.
+      db.close();
+      throw error;
     }
     return this.connection;
   }

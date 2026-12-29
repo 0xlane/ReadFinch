@@ -810,6 +810,7 @@
   "暂时无法读取这条笔记。": "Couldn’t load this note.",
   "找不到这条笔记，可能已被删除。": "This note couldn’t be found. It may have been deleted.",
   "暂时无法读取笔记列表。": "Couldn’t load the note list.",
+  "无法打开本地笔记库，请检查数据文件后重试。": "Couldn’t open the local notebook. Check the data file and try again.",
   "暂时无法读取第 {0} 页。": "Couldn’t load page {0}.",
   "{0}（{1}）": "{0} ({1})",
   "历史笔记 · {0}": "Past notes · {0}",

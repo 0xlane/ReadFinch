@@ -166,7 +166,9 @@ const store = new ConfigStore(dataDir, canonicalizeBuiltinConfig, () =>
   app.getPreferredSystemLanguages(),
 );
 const saveToolbarEdit = createToolbarEditor(store, configChanged);
-const localNotes = new LocalNotes(path.join(dataDir, "local-notes.sqlite"));
+const notesFile = path.join(dataDir, "local-notes.sqlite");
+const localNotes = new LocalNotes(notesFile);
+let notesInitialization: Promise<void> | undefined;
 const secrets = new Secrets(dataDir);
 const diagnostics = new Diagnostics(path.join(dataDir, "logs"));
 const native = new SelectionService(nativeRoot, {
@@ -1801,6 +1803,7 @@ async function saveActionNotes(
   create = false,
   suggestion?: PendingSuggestion,
 ) {
+  await prepareNotes();
   let config = runtimeConfig();
   const revision = store.revision;
   let action = config.actions.find((a) => a.id === inputs[0]?.actionId);
@@ -2057,6 +2060,7 @@ async function handle(
     case "noteGet":
     case "noteDelete": {
       if (win !== main) throw Error(t("仅设置窗口可操作"));
+      await prepareNotes();
       if (method === "notesList")
         return localNotes.list(
           z
@@ -3001,21 +3005,38 @@ async function handle(
       throw Error(t("不支持的操作"));
   }
 }
+async function initializeNotes() {
+  if (!existsSync(notesFile)) return;
+  const cfg = store.config;
+  const missing = localNotes.legacyBooks(cfg);
+  if (missing.length) {
+    await store.save({
+      ...cfg,
+      localNotebases: [...cfg.localNotebases, ...missing],
+    });
+    if (main) await publishSnapshot();
+  }
+  localNotes.indexLegacyBooks(store.config.localNotebases);
+}
+
+// The list and the linked note can open together. Share one migration, and
+// let the next operation try again after a lock or a failed file read.
+function prepareNotes() {
+  return (notesInitialization ??= initializeNotes().catch(() => {
+    notesInitialization = undefined;
+    localNotes.close();
+    throw Error(t("无法打开本地笔记库，请检查数据文件后重试。"));
+  }));
+}
+
 async function boot() {
   const atLogin = startsInTray(process.argv);
   const firstLaunch = !existsSync(store.file);
   await Promise.all([store.init(), readWindowsDisplayLanguage()]);
   await updates.init();
-  if (existsSync(path.join(dataDir, "local-notes.sqlite"))) {
-    const cfg = store.config,
-      missing = localNotes.legacyBooks(cfg);
-    if (missing.length)
-      await store.save({
-        ...cfg,
-        localNotebases: [...cfg.localNotebases, ...missing],
-      });
-    localNotes.indexLegacyBooks(store.config.localNotebases);
-  }
+  // A notebook error is shown on use. It must not prevent translation,
+  // settings or the tray from starting.
+  await prepareNotes().catch(() => {});
   resultCache.configure(store.config.cache);
   setLocale(interfaceLocale());
   const pause = await readJson(pauseFile, { until: 0 });
@@ -3238,6 +3259,7 @@ app.on("before-quit", () => {
   for (const win of pendingSuggestions.keys()) cancelSuggestion(win);
   jobs.cancelAll();
   updates.stop();
+  localNotes.close();
   native.stop();
   globalShortcut.unregisterAll();
 });
