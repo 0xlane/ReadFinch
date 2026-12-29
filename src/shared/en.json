@@ -317,6 +317,7 @@
   "复制连接和模型设置": "Duplicate connection and model settings",
   "删除此提供商？": "Delete this provider?",
   "删除后的设置": "Settings after deletion",
+  "新的默认提供商": "New default provider",
   "已保存在本机的 API Key 和请求头会保留。": "API keys and request headers already saved on this device will be kept.",
   "未选择文字模型": "No text model selected",
   "确认删除": "Confirm deletion",

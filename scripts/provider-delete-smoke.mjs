@@ -143,6 +143,57 @@ try {
   console.log(
     "Online speech and inherited commands update as previewed. The final text provider is protected",
   );
+
+  await main.evaluate(
+    async ({ primary, speech }) => {
+      const { config, revision } = await window.readfinch.call("snapshot");
+      config.providers.push(
+        { ...primary, id: "blank", name: "Empty", model: "" },
+        { ...primary, id: "locked", name: "Locked", requiresKey: true },
+        speech,
+        { ...primary, id: "disabled", name: "Disabled", enabled: false },
+        primary,
+        { ...primary, id: "other", name: "Other", model: "other-text" },
+      );
+      await window.readfinch.call("saveConfig", { config, revision });
+    },
+    { primary, speech },
+  );
+  await button(backup.name).click();
+  await del.click();
+  const next = dialog.getByRole("combobox", { name: "新的默认提供商" });
+  assert.equal(await next.inputValue(), primary.id);
+  assert.deepEqual(
+    await next
+      .locator("option")
+      .evaluateAll((nodes) => nodes.map((n) => n.value)),
+    [primary.id, "other", "locked"],
+  );
+  await next.selectOption("locked");
+  await dialog.getByText("请为「Locked」填写 API Key。").waitFor();
+  await cancel();
+  assert.equal((await snapshot()).defaults.textProfileId, backup.id);
+  await del.click();
+  await next.selectOption("other");
+  await checkRow("翻译", "Other · other-text");
+  assert.equal(await dialog.locator('[role="status"]').count(), 0);
+  await main.screenshot({ path: path.join(dir, "replacement.png") });
+  await confirm.click();
+  await waitForConfig(main, (cfg) => cfg.defaults.textProfileId === "other");
+  assert.equal(await button("Other").getAttribute("aria-current"), "true");
+  await button(primary.name).click();
+  await del.click();
+  assert.equal(await next.count(), 0);
+  await confirm.click();
+  await waitForConfig(
+    main,
+    (cfg) => !cfg.providers.some((p) => p.id === primary.id),
+  );
+  assert.equal((await snapshot()).defaults.textProfileId, "other");
+  assert.equal(await button("Other").getAttribute("aria-current"), "true");
+  console.log(
+    "Choose a new default before removal. Prefer usable accounts, warn about missing keys and keep unrelated defaults",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   await main.screenshot({ path: path.join(dir, "failure.png") });

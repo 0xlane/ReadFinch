@@ -1139,6 +1139,7 @@ export function Settings({
       {tab === "text" && (
         <Providers
           providerTarget={navigation?.provider}
+          credentialIds={snapshot.credentialIds}
           config={draft}
           directory={directory}
           onChange={setDraft}

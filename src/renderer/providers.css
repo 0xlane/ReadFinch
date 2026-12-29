@@ -504,6 +504,18 @@
 .provider-removal small {
   display: block;
 }
+.provider-removal .field {
+  margin-top: 14px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.provider-removal select {
+  min-width: 0;
+  width: 100%;
+  text-overflow: ellipsis;
+}
+.provider-removal p[role="status"] {
+  color: var(--error);
+}
 .provider-removal h3 {
   margin: 18px 0 8px;
   font-size: 13px;

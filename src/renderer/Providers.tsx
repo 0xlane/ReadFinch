@@ -1,4 +1,5 @@
 import { t } from "../shared/i18n";
+import { missingProviderKey } from "../shared/headers";
 import type { SettingsLocation } from "../shared/api";
 import { RequestHeaders } from "./RequestHeaders";
 import { ProviderProxySettings } from "./ProviderProxySettings";
@@ -42,7 +43,7 @@ import { ProviderIcon, ProviderSwitch } from "./provider-ui";
 import { ProviderModels } from "./ProviderModels";
 import { ProviderCatalog } from "./ProviderCatalog";
 import { FeatureProviders } from "./FeatureProviders";
-import { DeleteProviderDialog } from "./DeleteProviderDialog";
+import { DeleteProviderDialog, type Replacement } from "./DeleteProviderDialog";
 import type { ModelCatalogAccess } from "./ModelPicker";
 
 type ProviderProps = ModelCatalogAccess & {
@@ -54,6 +55,7 @@ type ProviderProps = ModelCatalogAccess & {
   credential: (id: string, action: ReactNode) => ReactNode;
   test: (id: string) => Promise<{ durationMs: number }>;
   credentialVersions: Record<string, number>;
+  credentialIds: readonly string[];
   busy: boolean;
 };
 
@@ -144,13 +146,33 @@ export function Providers(props: ProviderProps) {
     if (id) select(id);
   }
   const remaining = config.providers.filter((p) => p.id !== provider.id);
-  const fallback = remaining.find(
+  const alternatives = remaining.filter(
     (p) => p.enabled && providerCanServe(p, "default"),
   );
-  const replacement =
-    fallback &&
-    (remaining.find((p) => p.id === config.defaults.textProfileId) ?? fallback);
-  function remove() {
+  const configured = alternatives.filter((p) => p.model.trim());
+  const currentDefault = remaining.find(
+    (p) => p.id === config.defaults.textProfileId,
+  );
+  const candidates =
+    currentDefault && alternatives.length
+      ? [currentDefault]
+      : configured.length
+        ? configured
+        : alternatives;
+  const replacements = candidates
+    .map((provider) => ({
+      provider,
+      missingKey: missingProviderKey(
+        provider,
+        props.savedEndpoints[provider.id]?.replace(/\/+$/, "") ===
+          provider.endpoint.replace(/\/+$/, "")
+          ? props.credentialIds
+          : [],
+      ),
+    }))
+    .sort((a, b) => Number(a.missingKey) - Number(b.missingKey));
+  function remove(replacementId: string) {
+    const fallback = candidates.find((p) => p.id === replacementId);
     if (!fallback) return;
     const id = provider.id;
     onChange({
@@ -300,7 +322,7 @@ export function Providers(props: ProviderProps) {
               purposes={purposes}
               copy={copy}
               remove={remove}
-              replacement={replacement}
+              replacements={replacements}
             />
           </div>
         </div>
@@ -325,7 +347,7 @@ function ProviderEditor({
   purposes,
   copy,
   remove,
-  replacement,
+  replacements,
   savedEndpoints,
   credentialVersions,
   ...catalog
@@ -333,8 +355,8 @@ function ProviderEditor({
   provider: TextProfile;
   purposes: ModelPurpose[];
   copy: () => void;
-  remove: () => void;
-  replacement?: TextProfile;
+  remove: (id: string) => void;
+  replacements: Replacement[];
 }) {
   const [advanced, setAdvanced] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -516,20 +538,22 @@ function ProviderEditor({
         </button>
         <button
           className="provider-delete"
-          disabled={!replacement || busy}
+          disabled={!replacements.length || busy}
           aria-haspopup="dialog"
           title={
-            !replacement ? t("至少保留一个启用的文字模型提供商") : undefined
+            !replacements.length
+              ? t("至少保留一个启用的文字模型提供商")
+              : undefined
           }
           onClick={() => setConfirmDelete(true)}
         >
           {t("删除")}
         </button>
       </footer>
-      {confirmDelete && replacement && (
+      {confirmDelete && replacements.length > 0 && (
         <DeleteProviderDialog
           provider={provider}
-          replacement={replacement}
+          replacements={replacements}
           purposes={purposes}
           busy={busy}
           close={() => setConfirmDelete(false)}

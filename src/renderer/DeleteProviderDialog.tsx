@@ -1,24 +1,39 @@
+import { useState } from "react";
 import { getLocale, t } from "../shared/i18n";
 import type { TextProfile } from "../shared/config";
 import type { ModelPurpose } from "../shared/models";
 import { ActionDialog } from "./ActionFields";
 import { ProviderIcon } from "./provider-ui";
 
+export type Replacement = { provider: TextProfile; missingKey: boolean };
+
+function providerLabel(provider: TextProfile) {
+  return (
+    (provider.name || t("未命名提供商")) +
+    " · " +
+    (provider.model.trim() || t("未选择文字模型"))
+  );
+}
+
 export function DeleteProviderDialog({
   provider,
-  replacement,
+  replacements,
   purposes,
   busy,
   close,
   remove,
 }: {
   provider: TextProfile;
-  replacement: TextProfile;
+  replacements: Replacement[];
   purposes: ModelPurpose[];
   busy: boolean;
   close: () => void;
-  remove: () => void;
+  remove: (id: string) => void;
 }) {
+  const [selected, setSelected] = useState(replacements[0].provider.id);
+  const { provider: replacement, missingKey } =
+    replacements.find((item) => item.provider.id === selected) ??
+    replacements[0];
   const changes: [string, string, string][] = [];
   const text: string[] = [];
   const removingDefault = purposes.some(
@@ -41,9 +56,7 @@ export function DeleteProviderDialog({
     changes.unshift([
       "text",
       text.join(getLocale() === "zh-CN" ? "、" : ", "),
-      (replacement.name || t("未命名提供商")) +
-        " · " +
-        (replacement.model || t("未选择文字模型")),
+      providerLabel(replacement),
     ]);
   return (
     <ActionDialog title={t("删除此提供商？")} close={close}>
@@ -55,6 +68,26 @@ export function DeleteProviderDialog({
             {provider.model && <small>{provider.model}</small>}
           </span>
         </strong>
+        {removingDefault && replacements.length > 1 && (
+          <label className="field">
+            {t("新的默认提供商")}
+            <select
+              value={replacement.id}
+              onChange={(event) => setSelected(event.target.value)}
+            >
+              {replacements.map(({ provider }) => (
+                <option key={provider.id} value={provider.id}>
+                  {providerLabel(provider)}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {text.length > 0 && missingKey && (
+          <p role="status">
+            {t("请为「{0}」填写 API Key。", replacement.name)}
+          </p>
+        )}
         {changes.length > 0 && (
           <>
             <h3>{t("删除后的设置")}</h3>
@@ -78,7 +111,7 @@ export function DeleteProviderDialog({
           className="secondary danger"
           disabled={busy}
           onClick={(event) => {
-            if (event.detail <= 1) remove();
+            if (event.detail <= 1) remove(replacement.id);
           }}
         >
           {t("确认删除")}
