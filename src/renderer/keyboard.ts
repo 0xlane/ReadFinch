@@ -95,7 +95,7 @@ export function readingBlock(target: EventTarget | null) {
   if (!(target instanceof Node)) return null;
   const element = target instanceof Element ? target : target.parentElement;
   const passage = element?.closest(
-    ".rf-writing :is(.revision, .writing-marked, .writing-context, .writing-analysis ol, .diff)",
+    ".rf-writing :is(.revision, .writing-marked, .annotation-tip, .writing-context, .writing-analysis ol, .diff)",
   );
   if (passage) return passage;
   const root = target.getRootNode();
@@ -124,7 +124,9 @@ export function selectReadingBlock(
   const block =
     readingBlock(anchor ?? null) ??
     // A reader can Tab into a correction without ever clicking the original.
-    focusedControl()?.closest(".rf-writing .writing-marked") ??
+    focusedControl()?.closest(
+      ".rf-writing :is(.writing-marked, .annotation-tip)",
+    ) ??
     (clicked?.isConnected && !clicked.closest("[hidden], [inert]")
       ? clicked
       : null) ??

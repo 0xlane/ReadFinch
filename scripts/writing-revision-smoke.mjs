@@ -414,11 +414,35 @@ try {
   );
   await panel.keyboard.press("PageDown");
   assert.ok(await tip.evaluate((el) => el.scrollTop > 0));
+  await panel.keyboard.press("PageUp");
+  const start = await tip.locator(".writing-hint span").evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    return { x: rect.left + 1, y: rect.top + 8 };
+  });
+  await panel.mouse.move(start.x, start.y);
+  await panel.mouse.down();
+  await panel.mouse.move(start.x + 115, start.y, { steps: 7 });
+  await panel.mouse.up();
+  const selected = () =>
+    panel.evaluate(() => document.getSelection().toString());
+  assert.match(await selected(), /删掉/);
+  assert.ok(await focused(tip));
+  await panel.keyboard.press("ControlOrMeta+a");
+  const feedback = await selected();
+  assert.match(feedback, /可以删掉重复的描述/);
+  assert.match(feedback, /They follow the road\./);
+  assert.doesNotMatch(feedback, /She goes/);
+  await panel.mouse.move(14, 38);
+  assert.equal(await selected(), feedback);
+  await panel.keyboard.press("Escape");
+  await tip.waitFor({ state: "hidden" });
+  assert.ok(await focused(word.last()));
+  assert.equal(await selected(), "");
   await panel.keyboard.press("Home");
   assert.ok(await focused(word.first()));
   assert.equal(await tip.locator("b").innerText(), "goes");
   console.log(
-    "Keyboard navigation reaches long feedback without losing it under the pointer or outside the window.",
+    "Long feedback stays visible and selectable until Escape returns focus to its phrase.",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

@@ -91,6 +91,8 @@ export function WritingPassage({
         !isComposing(event)
       ) {
         event.preventDefault();
+        if (tip.current?.matches(":focus-within"))
+          anchor.current?.focus({ preventScroll: true });
         close();
       }
     }
@@ -105,7 +107,11 @@ export function WritingPassage({
   function leave(event: PointerEvent) {
     // Scrolling a focused word into view can move both it and its tooltip
     // out from under a stationary pointer. Keep the keyboard hint open.
-    if (anchor.current?.matches(":focus-visible")) return;
+    if (
+      anchor.current?.matches(":focus-visible") ||
+      tip.current?.matches(":focus-within")
+    )
+      return;
     const next = event.relatedTarget;
     if (
       next instanceof Node &&
@@ -187,7 +193,14 @@ export function WritingPassage({
         aria-describedby={part === selected ? id : undefined}
         ref={part === selected ? anchor : undefined}
         onPointerMove={(event) => {
-          if (!event.buttons && part !== selected) setActive(part.start);
+          // Passing another phrase on the way to copy a hint shouldn't
+          // replace a focused note or discard its text selection.
+          if (
+            !event.buttons &&
+            part !== selected &&
+            !tip.current?.matches(":focus-within")
+          )
+            setActive(part.start);
         }}
         onPointerLeave={leave}
         onFocus={() => {
@@ -196,8 +209,10 @@ export function WritingPassage({
         }}
         onClick={() => setActive(part.start)}
         onKeyDown={(event) => navigate(event, part.start)}
-        onBlur={() => {
-          if (part === selected) setActive(undefined);
+        onBlur={(event) => {
+          // Clicking or selecting the note transfers focus to its scroll area.
+          if (part === selected && !tip.current?.contains(event.relatedTarget))
+            setActive(undefined);
         }}
       >
         {part.text}
@@ -219,6 +234,9 @@ export function WritingPassage({
           role="tooltip"
           tabIndex={-1}
           onPointerLeave={leave}
+          onBlur={(event) => {
+            if (event.relatedTarget !== anchor.current) setActive(undefined);
+          }}
         >
           {hints.map((item, index) => (
             <div className="writing-hint" key={index}>
