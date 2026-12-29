@@ -1,0 +1,149 @@
+// Run with node --import tsx scripts/editor-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+const dir = path.resolve(".local/editor-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const requests = [],
+  errors = [];
+const server = createServer(async (req, res) => {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  const { messages } = JSON.parse(raw);
+  requests.push(messages);
+  const content = "Reply " + requests.length;
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  res.end(
+    `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`,
+  );
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+config.defaults.sourceLanguage = "English";
+config.cache.enabled = false;
+config.noteSuggestion.enabled = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) {
+  action.shortcut = "";
+  action.pinned = false;
+}
+config.actions.push({
+  ...config.actions.find((a) => a.id === "translate"),
+  id: "revise",
+  name: "修改措辞",
+  system: "Revise the wording.",
+  prompt: "{{text}}\n{{context}}",
+  pinned: true,
+});
+Object.assign(config.providers[0], {
+  model: "editor",
+  endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  requiresKey: false,
+});
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+let app, panel;
+try {
+  app = await electron.launch({
+    args: [".", "--data-dir=" + dir, "--settings"],
+    env,
+  });
+  app.on("window", (page) =>
+    page.on("pageerror", (e) => errors.push(e.message)),
+  );
+  const main = await app.firstWindow();
+  await main.locator(".settings-content").waitFor();
+  const open = (source, actionId) =>
+    main.evaluate((arg) => window.readfinch.call("panelOpen", arg), {
+      source,
+      actionId,
+    });
+  await open("empty", "translate");
+  panel =
+    app.windows().find((w) => w.url().includes("mode=panel")) ??
+    (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
+  panel.setDefaultTimeout(7000);
+  const button = (name) => panel.getByRole("button", { name, exact: true });
+  const source = panel.getByLabel("原文", { exact: true });
+  const context = panel.locator(".source-supplement textarea");
+  const reply = async (n, action = "revise") => {
+    await panel.getByText("Reply " + n, { exact: true }).waitFor();
+    await button("重新生成").waitFor();
+    assert.equal(requests.length, n);
+    assert.equal(
+      requests.at(-1)[0].content.includes("Revise the wording."),
+      action === "revise",
+      "Active command",
+    );
+  };
+  await source.fill("Original draft");
+  await button("修改措辞").click();
+  await reply(1);
+  await button("展开原文").click();
+  await button("编辑原文").click();
+  await source.fill("Revised draft");
+  await source.press("Enter");
+  await reply(2);
+  assert.match(requests.at(-1)[1].content, /Revised draft/);
+  console.log("Enter after editing repeats the active command");
+
+  await context.fill("More formal");
+  await context.press("Enter");
+  assert.equal(await context.inputValue(), "More formal\n");
+  for (const event of [
+    { isComposing: true },
+    { keyCode: 229 },
+    { repeat: true },
+  ])
+    await context.dispatchEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      ...event,
+    });
+  await context.press("Control+Enter");
+  await reply(3);
+  assert.match(requests.at(-1)[1].content, /More formal/);
+  console.log("Context keeps newlines and Ctrl+Enter submits once outside IME");
+
+  await open("action-test", "revise");
+  await panel.waitForFunction(() =>
+    document.activeElement?.classList.contains("source-editor"),
+  );
+  await source.fill("Test draft");
+  await source.press("Enter");
+  assert.equal(await source.inputValue(), "Test draft\n");
+  await source.press("Meta+Enter");
+  await reply(4);
+  await open("empty", "translate");
+  await source.fill("Translate this");
+  await source.press("Control+Enter");
+  await reply(5, "translate");
+  console.log(
+    "Command test focuses the editor and modified Enter targets the intended action",
+  );
+  assert.deepEqual(errors, []);
+} catch (error) {
+  if (panel && !panel.isClosed()) {
+    console.error({
+      errors,
+      requests: requests.length,
+      text: await panel.locator("body").innerText(),
+    });
+    await panel
+      .screenshot({ path: path.join(dir, "failure.png"), timeout: 2000 })
+      .catch(() => {});
+  }
+  throw error;
+} finally {
+  await app?.close();
+  server.closeAllConnections();
+  server.close();
+}

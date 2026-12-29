@@ -259,7 +259,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     };
   }, []);
   useEffect(() => {
-    if (session?.source === "empty" && editing) sourceEditor.current?.focus();
+    if (
+      editing &&
+      (session?.source === "empty" || session?.source === "action-test")
+    )
+      sourceEditor.current?.focus();
   }, [session?.id, editing]);
   useEffect(() => {
     if (
@@ -370,7 +374,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         ? modelChoice.current.ref
         : undefined;
     const currentProvider =
-      keepChoices && activeAction?.id === action.id ? { providerId } : undefined;
+      keepChoices && activeAction?.id === action.id
+        ? { providerId }
+        : undefined;
     const binding = actionModel(
       cfg,
       action,
@@ -534,6 +540,37 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const choosing = !working;
   const ocrInput = !!image && !working;
   const ocrBusy = running && kind === "ocr";
+  const editorAction = enabled.find(
+    (action) =>
+      action.id === (activeAction?.id ?? session?.actionId ?? "translate"),
+  );
+  const mac = snapshot.platform.startsWith("darwin");
+  const editorShortcut = mac ? "Meta+Enter" : "Control+Enter";
+  const editorHint = editorAction
+    ? actionLabel(editorAction) + (mac ? " · ⌘ Enter" : " · Ctrl+Enter")
+    : undefined;
+  function submitEditor(event: React.KeyboardEvent<HTMLTextAreaElement>) {
+    const quickInput =
+      event.currentTarget === sourceEditor.current &&
+      session?.source === "empty";
+    if (
+      event.key !== "Enter" ||
+      event.shiftKey ||
+      event.altKey ||
+      (!quickInput && !event.ctrlKey && !event.metaKey) ||
+      isComposing(event.nativeEvent)
+    )
+      return;
+    event.preventDefault();
+    if (
+      !event.repeat &&
+      !running &&
+      text.trim() &&
+      editorAction &&
+      session?.id === sessionId.current
+    )
+      void run(editorAction, undefined, undefined, working);
+  }
   const missingSelection =
     session?.source === "selection-unavailable" && !image && !text && !editing;
   const captureShortcut = cfg.shortcuts.capture
@@ -803,6 +840,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 <textarea
                   ref={sourceEditor}
                   className="source-editor"
+                  aria-keyshortcuts={editorShortcut}
+                  title={editorHint}
                   aria-label={t("原文")}
                   placeholder={
                     image
@@ -819,23 +858,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     stop();
                     setText(event.target.value);
                   }}
-                  onKeyDown={(event) => {
-                    if (
-                      session?.source !== "empty" ||
-                      event.key !== "Enter" ||
-                      event.shiftKey ||
-                      event.altKey ||
-                      event.ctrlKey ||
-                      event.metaKey ||
-                      isComposing(event.nativeEvent)
-                    )
-                      return;
-                    event.preventDefault();
-                    const action = enabled.find(
-                      (a) => a.id === (session.actionId ?? "translate"),
-                    );
-                    if (action && text.trim() && !running) void run(action);
-                  }}
+                  onKeyDown={submitEditor}
                   onBlur={() => {
                     if (text && working) setEditing(false);
                   }}
@@ -902,6 +925,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       maxLength={100000}
                       value={context}
                       onChange={(e) => setContext(e.target.value)}
+                      onKeyDown={submitEditor}
+                      aria-keyshortcuts={editorShortcut}
+                      title={editorHint}
                       placeholder={t(
                         "例如术语含义或写作对象，下次生成时使用。",
                       )}

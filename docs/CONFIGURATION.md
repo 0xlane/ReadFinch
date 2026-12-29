@@ -74,6 +74,8 @@ v3 → v4 自动将服务商的原文字模型、视觉模型与各指令覆盖�
 
 macOS 默认使用 `Option+A` 输入翻译、`Option+D` 划词翻译、`Option+Shift+S` 截图 OCR。输入浮窗中 Enter 翻译，Shift+Enter 换行；置顶窗口不会被新请求覆盖。升级会保留自定义快捷键，遇到冲突则保留原有绑定。Windows / Linux 新配置使用 `Alt+A` 输入翻译、`Alt+T` 翻译、`Alt+Shift+D` 词典、`Alt+Shift+W` 润色、`CommandOrControl+Shift+Space` 选区指令菜单。截图与剪贴板入口保持 `CommandOrControl+Shift+2` / `CommandOrControl+Shift+V`。快捷键随配置导出和同步；停用指令释放系统注册，复制指令不复制其快捷键。
 
+编辑原文或补充说明时，按 `Ctrl+Enter`（macOS 上为 `Command+Enter`）运行当前指令。手动输入窗口中，首次按 `Enter` 翻译，编辑原文后按 `Enter` 沿用当前指令。`Shift+Enter` 可换行。在补充说明、OCR 校对和指令测试框中，单按 `Enter` 也可换行。
+
 在设置输入框按组合键录入，Esc 取消本次录入，Backspace/Delete 清空。录入期间暂停应用快捷键，结束或窗口失焦后恢复。冲突按当前系统解释修饰键与别名，保留上次有效设置；其他应用占用组合键时在快捷键区域显示注册失败，不声称该组合键已可用。
 
 导入先校验，再展示数量、映射后的快捷键及目的设备需要补充的凭据。合并按稳定 ID 覆盖同 ID 项，同时保留其他本机项；重复导入不会新增重复指令。替换完整采用导入配置。两种操作都先建立备份，并用配置内容摘要检查预览期间有无其他窗口修改。
