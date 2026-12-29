@@ -124,13 +124,12 @@ export function OcrSettings({
           {t("用样例图片测试")}
         </button>
         <p className="helper">
-          {t("使用应用生成的中英文样例，不读取你的屏幕。")}
           {selected.kind === "openai"
             ? t(
-                "测试图片将发送给「{0}」；接口兼容仍需模型具备图片输入能力。",
+                "测试会向「{0}」发送应用生成的中英文图片，不会截取屏幕。请选用支持图片输入的模型。",
                 selected.name,
               )
-            : t("离线测试不会上传图片。")}
+            : t("测试使用应用生成的中英文图片，不会截取屏幕或上传图片。")}
         </p>
         {result && (
           <div className="ocr-test-result">
