@@ -4,7 +4,12 @@ import { missingProviderKey } from "../shared/headers";
 import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
 import { clearSpeechError, stopSpeaking, useSpeechStatus } from "./speech";
-import { isComposing, isResultCopy } from "./keyboard";
+import {
+  isComposing,
+  readingBlock,
+  readingShortcut,
+  selectReadingBlock,
+} from "./keyboard";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
 import { OcrLineJoin } from "./OcrLineJoin";
@@ -127,6 +132,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [expanded, setExpanded] = useState(false);
   const [sourceOverflows, setSourceOverflows] = useState(false);
   const sourceText = useRef<HTMLParagraphElement>(null);
+  const clickedText = useRef<Element | null>(null);
   const sourceEditor = useRef<HTMLTextAreaElement>(null);
   const [savedNote, setSavedNote] = useState("");
   const narration = useSpeechStatus();
@@ -243,6 +249,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       clipboardOpening = 0;
       stop();
       sessionId.current = value.id;
+      clickedText.current = null;
       setInputProvider(null);
       setPrevious(null);
       setSession(value);
@@ -336,7 +343,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     ];
     void window.readfinch.call("interactionGet").then(receive);
     const key = (event: KeyboardEvent) => {
-      copyByKey(event);
+      readingKey(event);
       if (
         event.key === "Escape" &&
         !event.defaultPrevented &&
@@ -773,13 +780,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         )
       : "";
   }
-  const copyByKey = useEffectEvent((event: KeyboardEvent) => {
-    if (
-      !resultShortcut ||
-      session?.id !== sessionId.current ||
-      !isResultCopy(event, mac)
-    )
-      return;
+  const readingKey = useEffectEvent((event: KeyboardEvent) => {
+    if (session?.id !== sessionId.current) return;
+    const shortcut = readingShortcut(event, mac);
+    if (shortcut === "select" && selectReadingBlock(clickedText.current))
+      event.preventDefault();
+    if (shortcut !== "copy" || !resultShortcut) return;
     const output = resultText();
     if (!output.trim()) return;
     event.preventDefault();
@@ -1063,6 +1069,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         "interaction-shell rf-popover" + (choosing ? " command-launcher" : "")
       }
       data-image-drop={imageInput.dragging}
+      onPointerDownCapture={(event) => {
+        clickedText.current = readingBlock(event.nativeEvent.composedPath()[0]);
+      }}
       {...imageInput.dragHandlers}
     >
       <header className="panel-titlebar rf-header">

@@ -289,7 +289,19 @@ try {
     { repeat: true },
   ])
     assert.ok(await nativeCopy(option));
-  await result.evaluate((el) => getSelection().selectAllChildren(el));
+  for (const options of [
+    { isComposing: true },
+    { shiftKey: true },
+    { altKey: true },
+  ])
+    assert.ok(await nativeCopy({ key: "a", ...options }));
+  await panel.keyboard.press(mac ? "Meta+a" : "Control+a");
+  // Selection.toString() drops a terminal newline in a rendered paragraph.
+  // Inspect the selected DOM range to include that last character.
+  assert.equal(
+    await panel.evaluate(() => getSelection().getRangeAt(0).toString()),
+    longAnswer,
+  );
   assert.ok(await nativeCopy());
   await panel.evaluate(() => getSelection().removeAllRanges());
   await button("展开原文").click();

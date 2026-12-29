@@ -51,6 +51,16 @@ const server = createServer(async (req, res) => {
       }),
     });
     done();
+  } else if (requests === 3) {
+    delta({
+      content: JSON.stringify({
+        场合: "日常表达",
+        标注: "[]",
+        改后: "Small steps make a difference.",
+        总评: "保持主谓一致。",
+      }),
+    });
+    done();
   } else {
     delta({ content: "x ".repeat(20000) });
     done();
@@ -103,6 +113,11 @@ try {
   const button = (name) => panel.getByRole("button", { name, exact: true });
   const source = panel.getByLabel("原文", { exact: true });
   const field = panel.getByRole("searchbox", { name: "在结果中查找" });
+  const mac = process.platform === "darwin";
+  const selectAll = async () => {
+    await panel.keyboard.press(mac ? "Meta+a" : "Control+a");
+    return panel.evaluate(() => getSelection().toString());
+  };
   const find = () =>
     panel.keyboard.press(
       process.platform === "darwin" ? "Meta+f" : "Control+f",
@@ -129,13 +144,24 @@ try {
     assert.ok(measured.visible, JSON.stringify(measured));
     return measured.y;
   };
-  await source.fill("A needle in the original should not be counted.");
+  const original = "A needle in the original should not be counted.";
+  await source.fill(original);
+  await selectAll();
+  assert.deepEqual(
+    await source.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+    [0, original.length],
+  );
   await source.press("Enter");
   const result = panel.locator(".rf-translation");
   await result.filter({ hasText: "Second needle" }).waitFor();
   await find();
   await field.fill("needle");
   await status("1 / 2");
+  await selectAll();
+  assert.deepEqual(
+    await field.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+    [0, 6],
+  );
   await checkVisible();
   await field.press("Enter");
   await status("2 / 2");
@@ -189,6 +215,22 @@ try {
   console.log(
     "Find stays local, tracks streaming text and navigates literal matches in both directions",
   );
+  const translation = await result.textContent();
+  assert.equal(await selectAll(), translation);
+  await panel.locator(".rf-source-text").click();
+  assert.equal(await selectAll(), original);
+  await result.click({ position: { x: 10, y: 10 } });
+  assert.equal(await selectAll(), translation);
+  await button("展开思考").click();
+  await panel.locator(".thinking-content p").click();
+  assert.equal(await selectAll(), "Hidden needle reasoning");
+  await button("收起思考").click();
+  assert.equal(await selectAll(), translation);
+  await panel.evaluate(() => getSelection().removeAllRanges());
+  await panel.locator(".thinking-reveal").waitFor({ state: "hidden" });
+  console.log(
+    "Select all follows the reading area and leaves editors and search in control",
+  );
   await scroll.evaluate((el) => {
     el.scrollTop = el.scrollHeight;
   });
@@ -233,6 +275,12 @@ try {
   await button("测试「词典」").click();
   await panel.locator(".definition").filter({ hasText: "机缘" }).waitFor();
   assert.equal(await field.count(), 0);
+  const card = await selectAll();
+  assert.match(card, /意外发现美好事物的机缘/);
+  assert.equal(card.split("serendipity").length, 2);
+  assert.doesNotMatch(card, /思考|Hidden needle/);
+  await capturePanel(app, panel, path.join(dir, "selected-card.png"));
+  await panel.evaluate(() => getSelection().removeAllRanges());
   await find();
   assert.equal(await field.inputValue(), "");
   await field.fill("美好事物");
@@ -245,6 +293,24 @@ try {
   assert.equal(requests, 2);
   console.log(
     "Selected text seeds the query and each result owns its own find bar, including dictionary cards",
+  );
+  await open(
+    "action-test",
+    config.actions.find((a) => a.format === "writing").id,
+  );
+  const draft = "Small steps makes a difference.";
+  await source.fill(draft);
+  await button("测试「写作改进」").click();
+  await panel.locator(".revision").waitFor();
+  assert.equal(await selectAll(), "Small steps make a difference.");
+  await panel.locator(".writing-marked").click();
+  assert.equal(await selectAll(), draft);
+  await panel.locator(".revision").click();
+  assert.equal(await selectAll(), "Small steps make a difference.");
+  await panel.locator(".writing-show").click();
+  assert.equal(await selectAll(), draft);
+  console.log(
+    "Select all keeps the marked original and the visible revision separate",
   );
   await main.evaluate(() =>
     window.readfinch.call("setTheme", { theme: "dark" }),
