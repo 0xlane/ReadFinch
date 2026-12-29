@@ -450,7 +450,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     refresh = false,
   ) {
     if (running && kind === "ocr") return;
-    action = cfg.actions.find((current) => current.id === action.id) ?? action;
+    // A pinned card can outlive its command. Keep its result and draft
+    // intact if the command was removed or disabled in another window.
+    const current = enabled.find((item) => item.id === action.id);
+    if (!current) return;
+    action = current;
     if (!text.trim()) {
       if (!editing) setEditor({});
       return;
@@ -625,12 +629,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     const action = cfg.actions.find((item) => item.id === id && item.enabled);
     if (action) void run(action);
   };
-  const testAction = cfg.actions.find(
+  const testAction = enabled.find(
     (action) =>
       session?.source === "action-test" && action.id === session.actionId,
   );
-  const noteAction = cfg.actions.find((a) => a.id === activeAction?.id);
-  const destination = noteAction && connectedBook(cfg, noteAction);
+  const currentCommand = cfg.actions.find((a) => a.id === activeAction?.id);
+  const destination = currentCommand && connectedBook(cfg, currentCommand);
   const translationWrite = useRef(Promise.resolve());
   function rememberTranslation(
     preference:
@@ -685,10 +689,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
   }
   const working = !!activeAction && kind === "text";
+  const inactive = working && !currentCommand?.enabled;
   // Editing the draft leaves the current stream alone until an explicit
   // update. run() cancels the old job before submitting the revised draft.
   const canSubmitDraft =
-    !!text.trim() && (!running || (working && draftChanged));
+    !inactive && !!text.trim() && (!running || (working && draftChanged));
   const waitingForContent =
     working &&
     running &&
@@ -857,7 +862,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     editSource();
   }
   const setupIssue =
-    phase === "setup" && !configured
+    phase === "setup" && !configured && !inactive
       ? !provider
         ? t("先配置此指令使用的文字模型，即可开始处理。")
         : missingKey
@@ -913,7 +918,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const resultNotice = working && phase !== "setup";
   const jobNotice = (
     <>
-      {working && phase === "setup" && configured && (
+      {working && !inactive && phase === "setup" && configured && (
         <div className="source-changes">
           <span role="status">{t("「{0}」已配置。", provider.name)}</span>
           <button
@@ -929,7 +934,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       {(setupIssue || error) && (
         <div className="panel-error" role="alert">
           <p>{setupIssue || t(error)}</p>
-          {working && !configured ? (
+          {working && !inactive && !configured ? (
             <button
               className="text-button"
               onClick={() =>
@@ -946,7 +951,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               <ArrowUpRight size={14} />
             </button>
           ) : (
-            phase === "error" && (
+            phase === "error" &&
+            !inactive && (
               <button className="text-button" onClick={regenerate}>
                 <RotateCcw size={14} />
                 {t("重试")}
@@ -1563,7 +1569,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       text={resultText()}
                     />
                   )}
-                  {phase === "done" && noteDraft.current && (
+                  {phase === "done" && currentCommand && noteDraft.current && (
                     <button
                       className={
                         "icon-button note-bookmark" +
@@ -1588,7 +1594,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                           });
                           return;
                         }
-                        if (noteAction && !noteAction.noteConnection)
+                        if (!currentCommand.noteConnection)
                           setConfirmBook(true);
                         else await saveResult();
                       }}
@@ -1628,7 +1634,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     )}
                 </div>
               )}
-              {confirmBook && !hasEdits && (
+              {confirmBook && currentCommand && !hasEdits && (
                 <CreateNotebookDialog
                   description={t(
                     "按「{0}」的输出字段创建本地笔记库，并保存这次结果。",
@@ -1660,6 +1666,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         </div>
       </div>
       <div className="rf-notices" ref={notices}>
+        {inactive && (
+          <p className="panel-note" role="status">
+            {t("此指令已停用或删除。点击左上角的指令名称可切换指令。")}
+            {phase === "setup" && restoreButton}
+          </p>
+        )}
         {resultNotice && !hasEdits && jobNotice}
         {copyError && (
           <PanelNotice onDismiss={resetCopy}>
@@ -1722,6 +1734,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           <ProviderSelect
             config={cfg}
             value={providerId}
+            disabled={inactive}
             label={t("文字提供商")}
             showModel={false}
             purpose={"action:" + (activeAction?.id ?? "")}
@@ -1776,7 +1789,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               className="icon-button"
               aria-label={ocrInput ? t("重新识别") : t("重新生成")}
               title={ocrInput ? t("重新识别") : t("重新生成")}
-              disabled={!ocrInput && (!text || !activeAction)}
+              disabled={!ocrInput && !canSubmitDraft}
               onClick={regenerate}
             >
               <ReferenceIcon name="tabler-refresh" />

@@ -501,6 +501,7 @@
   "凭据字段无效": "Invalid credential field",
   "服务地址已改变，请重新输入 API Key": "The endpoint changed. Enter the API key again.",
   "指令不存在或已停用": "Command missing or disabled",
+  "此指令已停用或删除。点击左上角的指令名称可切换指令。": "This command was disabled or deleted. Click the command name at the top left to switch.",
   "文字服务不存在": "Text provider not found",
   "此 API 提供商已停用，请选择其他模型": "This provider is disabled. Choose another provider.",
   "服务不存在": "Provider not found",

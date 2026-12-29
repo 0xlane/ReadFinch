@@ -492,6 +492,55 @@ try {
   console.log(
     "Only choosing a command interrupts the stream, including in a narrow panel",
   );
+  await button("保持浮窗").click();
+  const setCommand = (state) =>
+    main.evaluate(async (state) => {
+      const { config, revision } = await window.readfinch.call("snapshot");
+      config.noteSuggestion.enabled = false;
+      config.noteSuggestion.actionId = "dictionary";
+      if (state === "deleted")
+        config.actions = config.actions.filter((a) => a.id !== "revise");
+      else
+        config.actions.find((a) => a.id === "revise").enabled =
+          state === "enabled";
+      await window.readfinch.call("saveConfig", { config, revision });
+    }, state);
+  const service = panel.getByLabel("文字提供商", { exact: true });
+  const finalReply = panel.getByText("Reply " + (previous + 6), {
+    exact: true,
+  });
+  await setCommand("disabled");
+  const inactive = panel.getByText(/此指令已停用或删除/);
+  await inactive.waitFor();
+  assert.ok(await service.isDisabled());
+  assert.ok(await button("重新生成").isDisabled());
+  await finalReply.waitFor();
+  await button("复制结果").click();
+  assert.equal(
+    await app.evaluate(() => globalThis.writes.at(-1)),
+    "Reply " + (previous + 6),
+  );
+  await button("编辑原文").click();
+  await source.fill("Keep this input");
+  await source.press("Control+Enter");
+  assert.ok(await button("更新结果").isDisabled());
+  await setCommand("enabled");
+  await inactive.waitFor({ state: "detached" });
+  assert.ok(await button("更新结果").isEnabled());
+  await source.press("Escape");
+  await setCommand("deleted");
+  await inactive.waitFor();
+  assert.equal(await button("保存到本地笔记库").count(), 0);
+  await finalReply.waitFor();
+  assert.equal(requests.length, previous + 6);
+  await change.click();
+  await translate.click();
+  await reply(previous + 7, "translate");
+  assert.ok(await service.isEnabled());
+  assert.equal(await inactive.count(), 0);
+  console.log(
+    "Disabled or deleted commands leave pinned results readable and allow switching to a working command",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   if (panel && !panel.isClosed()) {

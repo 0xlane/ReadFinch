@@ -9,6 +9,7 @@ export function ProviderSelect({
   config,
   value,
   label,
+  disabled,
   emptyLabel,
   onChange,
   vision = false,
@@ -18,6 +19,7 @@ export function ProviderSelect({
   config: Config;
   value: string | null;
   label: string;
+  disabled?: boolean;
   emptyLabel?: string;
   vision?: boolean;
   purpose?: string;
@@ -42,6 +44,7 @@ export function ProviderSelect({
       )}
       <select
         aria-label={label}
+        disabled={disabled}
         value={selected?.id ?? ""}
         title={selected ? optionLabel(selected) : emptyLabel}
         onChange={(e) => onChange(e.target.value || null)}
