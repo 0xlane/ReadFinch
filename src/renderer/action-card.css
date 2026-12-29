@@ -1,5 +1,6 @@
 @import "./result-highlights.css";
 @import "./writing-hint.css";
+@import "./writing-compare.css";
 
 :host {
   display: block;

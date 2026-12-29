@@ -1,0 +1,20 @@
+.rf-writing .diff[data-lines="true"] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.diff[data-lines="true"] :is(ins, del) {
+  display: block;
+  position: relative;
+  padding: 0.2em 0.5em;
+  padding-inline-start: 1.5em;
+  text-decoration: none;
+}
+.diff[data-lines="true"] :is(ins, del)::before {
+  content: "+";
+  position: absolute;
+  inset-inline-start: 0.45em;
+  font-weight: 600;
+}
+.diff[data-lines="true"] del::before {
+  content: "−";
+}

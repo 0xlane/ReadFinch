@@ -389,6 +389,8 @@
   "改后版本与原文相同": "The revision matches the original",
   "显示改后版本": "Show revision",
   "查看修改对比": "Compare changes",
+  "按段落查看修改对比": "Compare paragraphs",
+  "改动较多，无法逐词对比。": "This revision has too many changes for a word-by-word comparison.",
   "划词工具栏": "Selection toolbar",
   "关闭划词工具栏": "Close selection toolbar",
   "停用划词工具栏": "Disable selection toolbar",

@@ -116,6 +116,45 @@ try {
       }
     }
   }
+  const oldParagraph = "The first draft uses this expression. ".repeat(180);
+  const newParagraph = "A clearer version describes the idea directly. ".repeat(
+    180,
+  );
+  const before = "Opening\n" + oldParagraph + "\nClosing";
+  const after = "Opening\n" + newParagraph + "\nClosing";
+  await page.evaluate(
+    (args) => window.showResult(...args),
+    [before, after, true],
+  );
+  await page.getByText("按段落查看修改对比", { exact: true }).click();
+  await page.locator(".diff ins").waitFor();
+  assert.equal(await page.locator(".revision").textContent(), after);
+  for (const [skip, expected] of [
+    ["INS", before],
+    ["DEL", after],
+  ]) {
+    const reconstructed = await page.locator(".diff").evaluate(
+      (el, skip) =>
+        [...el.children]
+          .filter((part) => part.tagName !== skip)
+          .map((part) => part.textContent)
+          .join(""),
+      skip,
+    );
+    assert.equal(reconstructed, expected);
+  }
+  await page.evaluate(
+    (args) => window.showResult(...args),
+    [oldParagraph, newParagraph, true, "en"],
+  );
+  assert.equal(await page.locator(".revision").textContent(), newParagraph);
+  assert.equal(await page.locator(".diff").count(), 0);
+  await page
+    .getByText(/too many changes for a word-by-word comparison/)
+    .waitFor();
+  console.log(
+    "Large revisions show an exact paragraph comparison or explain why it is unavailable",
+  );
   await page.evaluate(
     (text) =>
       window.showResult(text, text.replace("Help me", "Please help me"), true),
