@@ -403,9 +403,10 @@ export function Settings({
             revision: imported.revision,
           }),
         );
+        // The snapshot can change the UI language on the next render.
         return imported.backup
-          ? t("配置已恢复，之前的配置已备份。")
-          : t("配置导入成功，旧配置已备份");
+          ? "配置已恢复，之前的配置已备份。"
+          : "配置导入成功，旧配置已备份";
       } finally {
         setImported(null);
       }
@@ -1509,7 +1510,7 @@ export function Settings({
               className={"alert " + (fileNotice.error ? "error" : "success")}
               role={fileNotice.error ? "alert" : "status"}
             >
-              {fileNotice.text}
+              {fileNotice.error ? fileNotice.text : t(fileNotice.text)}
             </div>
           )}
           {imported && imported.revision === snapshot.revision && (

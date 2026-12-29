@@ -549,7 +549,7 @@
   "合并会保留 {0} 个仅在本机的项目，替换会移除它们。": "Merge keeps local-only items ({0}). Replace removes them.",
   "两种方式都会先备份，再采用文件中的设置和同 ID 的项目。本机凭据和已收藏的笔记不受影响。": "Both options back up your settings first, then use the imported settings and items with matching IDs. Local credentials and saved notes are kept.",
   "合并：相同 ID 使用导入值，保留其他项目。替换：完整采用导入内容，并创建恢复备份。系统快捷键占用情况将在应用后检测。": "Merge uses imported values for matching IDs. Replace backs up the existing configuration first. Shortcuts are checked after applying.",
-  "配置导入成功，旧配置已备份": "Configuration imported and backed up",
+  "配置导入成功，旧配置已备份": "Settings imported. Your previous settings were backed up.",
   "合并配置": "Merge configurations",
   "备份并替换": "Back up and replace",
   "本机存储与恢复": "Local storage and recovery",

@@ -510,7 +510,7 @@ await run(
     console.log(
       "Restoring unchanged settings cannot create duplicate recovery points.",
     );
-    const changes = make("Current");
+    const changes = make("Current", "en");
     changes.appearance.fontSize = 22;
     changes.appearance.theme = "dark";
     changes.defaults.targetLanguage = "日本語";
@@ -538,6 +538,18 @@ await run(
     assert.equal(after.appearance.fontSize, 22);
     assert.equal(after.appearance.theme, "dark");
     assert.equal(after.defaults.targetLanguage, "日本語");
+    await main
+      .getByText("Settings restored. Your previous settings were backed up.")
+      .waitFor();
+    assert.equal(await main.locator("html").getAttribute("lang"), "en");
+    await rows
+      .filter({ hasText: "Before restore" })
+      .first()
+      .getByRole("button")
+      .click();
+    await review.getByRole("button", { name: "Back up and restore" }).click();
+    await main.getByText("配置已恢复，之前的配置已备份。").waitFor();
+    assert.equal(await main.locator("html").getAttribute("lang"), "zh-CN");
     console.log(
       "Target language, theme and font size are previewed without mislabeling localized example changes.",
     );
