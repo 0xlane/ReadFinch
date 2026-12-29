@@ -3,6 +3,8 @@
 }
 .writing-annotation[aria-describedby] {
   anchor-name: --writing-word;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-radius: 0.15em;
 }
 .annotation-tip:popover-open {
   position: fixed;
@@ -29,8 +31,18 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.annotation-tip > * {
+.writing-hint > :is(span, b) {
   display: block;
+}
+.writing-hint + .writing-hint {
+  margin-top: 0.45em;
+  padding-top: 0.45em;
+  border-top: 1px solid var(--line);
+}
+.writing-hint small {
+  margin-inline-start: 0.55em;
+  color: var(--muted);
+  font-size: 0.9em;
 }
 .annotation-tip b {
   color: var(--accent);

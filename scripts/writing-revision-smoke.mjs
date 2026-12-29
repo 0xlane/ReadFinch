@@ -308,6 +308,56 @@ try {
   console.log(
     "Whitespace suggestions are visible and a typeset equivalent is not a correction.",
   );
+  const overlapping = "It is a good choice.";
+  revision = "It is a reliable option.";
+  annotations = [
+    {
+      text: "a good choice",
+      type: "clarity",
+      fix: "a reliable option",
+      note: "说明具体优点。",
+    },
+    { text: "good", type: "good", note: "用词常见。" },
+    {
+      text: "good",
+      type: "word choice",
+      fix: "reliable",
+      note: "说明它很可靠。",
+    },
+  ];
+  await select(9, overlapping);
+  await details.nth(2).waitFor();
+  await button("重新生成").waitFor();
+  const inner = word.filter({ hasText: /^good$/ });
+  await inner.hover();
+  await tip.waitFor();
+  assert.match(await inner.getAttribute("class"), /error/);
+  assert.deepEqual(await tip.locator("strong").allTextContents(), [
+    "用词",
+    "亮点",
+    "清晰",
+  ]);
+  assert.deepEqual(await tip.locator("b").allTextContents(), [
+    "reliable",
+    "a reliable option",
+  ]);
+  await word.last().hover();
+  assert.equal(await tip.locator("strong").innerText(), "清晰");
+  await inner.focus();
+  await panel.keyboard.press("ControlOrMeta+a");
+  assert.equal(
+    await panel.evaluate(() => window.getSelection().toString()),
+    overlapping,
+  );
+  await panel.evaluate(() => window.getSelection().removeAllRanges());
+  await button("藏答案").click();
+  await inner.focus();
+  await tip.waitFor();
+  assert.equal(await tip.locator("strong").count(), 3);
+  assert.doesNotMatch(await tip.innerText(), /说明|用词常见|reliable|option/);
+  console.log(
+    "Overlapping feedback stays reachable without duplicating the passage or revealing answers.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   if (panel && !panel.isClosed()) {

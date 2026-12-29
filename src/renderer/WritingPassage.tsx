@@ -1,11 +1,13 @@
 import {
   useId,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent,
 } from "react";
 import {
+  annotationSegments,
   writingLabel,
   type Annotation,
   type locateAnnotations,
@@ -51,7 +53,27 @@ export function WritingPassage({
   const tip = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState<number>();
-  const item = ranges.find((mark) => mark.start === active);
+  // A sentence-level suggestion may surround a more specific correction.
+  // Start with the shortest applicable quote and keep every enclosing note.
+  const { marks, parts } = useMemo(() => {
+    const priority = ({ tier }: Annotation) =>
+      tier === "error" ? 0 : tier === "good" ? 2 : 1;
+    const marks = [...ranges].sort(
+      (a, b) => a.text.length - b.text.length || priority(a) - priority(b),
+    );
+    return { marks, parts: annotationSegments(source, marks) };
+  }, [source, ranges]);
+  const selected = parts.find(
+    (part) => part.start === active && part.index >= 0,
+  );
+  const hints = selected
+    ? marks.filter(
+        (mark) => mark.start <= selected.start && mark.end >= selected.end,
+      )
+    : [];
+  useLayoutEffect(() => {
+    if (tip.current) tip.current.scrollTop = 0;
+  }, [active]);
 
   // A streamed card can move its React slot into a new shadow tree. A
   // detached popover automatically closes, even if focus returns to the word.
@@ -90,14 +112,12 @@ export function WritingPassage({
     setActive(undefined);
   }
 
-  const parts: React.ReactNode[] = [];
-  let cursor = 0;
-  for (const mark of ranges) {
-    if (mark.start < cursor) continue;
-    parts.push(source.slice(cursor, mark.start));
-    parts.push(
+  const passage = parts.map((part) => {
+    if (part.index < 0 || !part.text.trim()) return part.text;
+    const mark = marks[part.index];
+    return (
       <span
-        key={mark.start}
+        key={part.start}
         role="button"
         tabIndex={0}
         className={
@@ -108,14 +128,14 @@ export function WritingPassage({
               ? "error"
               : "awkward")
         }
-        aria-describedby={mark === item ? id : undefined}
-        ref={mark === item ? anchor : undefined}
+        aria-describedby={part === selected ? id : undefined}
+        ref={part === selected ? anchor : undefined}
         onPointerEnter={(event) => {
-          if (!event.buttons) setActive(mark.start);
+          if (!event.buttons) setActive(part.start);
         }}
         onPointerLeave={leave}
-        onFocus={() => setActive(mark.start)}
-        onClick={() => setActive(mark.start)}
+        onFocus={() => setActive(part.start)}
+        onClick={() => setActive(part.start)}
         onKeyDown={(event) => {
           if (
             (event.key === "Enter" || event.key === " ") &&
@@ -126,23 +146,21 @@ export function WritingPassage({
             !isComposing(event.nativeEvent)
           ) {
             event.preventDefault();
-            setActive(mark.start);
+            setActive(part.start);
           }
         }}
         onBlur={() => {
-          if (mark === item) setActive(undefined);
+          if (part === selected) setActive(undefined);
         }}
       >
-        {mark.text}
-      </span>,
+        {part.text}
+      </span>
     );
-    cursor = mark.end;
-  }
-  parts.push(source.slice(cursor));
+  });
   return (
     <>
-      <div className="writing-marked">{parts}</div>
-      {item && (
+      <div className="writing-marked">{passage}</div>
+      {!!hints.length && (
         <div
           id={id}
           ref={tip}
@@ -151,9 +169,14 @@ export function WritingPassage({
           role="tooltip"
           onPointerLeave={leave}
         >
-          <strong>{writingLabel(item) || t("修改建议")}</strong>
-          {!hideFixes && item.note && <span>{item.note}</span>}
-          {!hideFixes && <WritingFix item={item} />}
+          {hints.map((item, index) => (
+            <div className="writing-hint" key={index}>
+              <strong>{writingLabel(item) || t("修改建议")}</strong>
+              {hints.length > 1 && <small>{item.text}</small>}
+              {!hideFixes && item.note && <span>{item.note}</span>}
+              {!hideFixes && <WritingFix item={item} />}
+            </div>
+          ))}
         </div>
       )}
     </>
