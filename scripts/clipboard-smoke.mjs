@@ -39,6 +39,13 @@ config.providers.push({
   requiresKey: false,
 });
 config.defaults.ocrProfileId = "ocr-fixture";
+config.providers.push({
+  ...config.providers.at(-1),
+  id: "alternate",
+  name: "Alternate OCR",
+  model: "alternate",
+});
+config.cache.enabled = false;
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -320,12 +327,27 @@ try {
   await recognize.waitFor();
   assert.equal(requests.length, 0);
   await panel.screenshot({ path: path.join(dir, "preview.png") });
+  const again = panel.getByRole("button", { name: "重新识别", exact: true });
+  const method = panel.getByLabel("识别方式", { exact: true });
+  assert.equal(await again.count(), 0);
+  await method.selectOption("alternate");
+  await panel.getByText("点击识别后，将原图发送到「Alternate OCR」").waitFor();
+  assert.equal(requests.length, 0);
+  assert.equal(await again.count(), 0);
   await recognize.click();
   await panel.waitForFunction(
     () => document.querySelector(".source-editor")?.value === "OCR test result",
   );
   assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, "alternate");
   assert.match(JSON.stringify(requests[0]), /data:image\/png;base64,/);
+  await method.selectOption("ocr-fixture");
+  await panel.getByText("使用「OCR fixture」识别原图").waitFor();
+  await again.waitFor();
+  assert.deepEqual(
+    requests.map((value) => value.model),
+    ["alternate", "ocr-fixture"],
+  );
   await main.evaluate(async () => {
     const { config, revision } = await window.readfinch.call("snapshot");
     config.defaults.ocrProfileId = "ocr-offline";
@@ -338,7 +360,18 @@ try {
     null,
     { timeout: 30000 },
   );
-  assert.equal(requests.length, 1);
+  assert.equal(requests.length, 2);
+  await source.fill("Manual correction");
+  await method.selectOption("alternate");
+  await recognize.waitFor();
+  await panel.getByText("点击识别后，将原图发送到「Alternate OCR」").waitFor();
+  assert.equal(await source.inputValue(), "Manual correction");
+  assert.equal(await again.count(), 0);
+  assert.equal(requests.length, 2);
+  await recognize.click();
+  await again.waitFor();
+  assert.equal(requests.length, 3);
+  assert.equal(requests.at(-1).model, "alternate");
   assert.deepEqual(errors, []);
   console.log(
     "Clipboard image uses local OCR automatically and remote OCR only after confirmation",

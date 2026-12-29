@@ -61,6 +61,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [ocrProfile, setOcrProfile] = useState(
     snapshot.config.defaults.ocrProfileId,
   );
+  const [startedOcrProfile, setStartedOcrProfile] = useState("");
   const [activeAction, setActiveAction] = useState<Action | null>(null);
   const [result, setResult] = useState("");
   const [thinking, setThinking] = useState<ThinkingSnapshot | null>(null);
@@ -186,6 +187,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setTarget(defaults.current.targetLanguage);
       setSourceLanguage(defaults.current.sourceLanguage);
       setOcrProfile(defaults.current.ocrProfileId);
+      setStartedOcrProfile("");
       setActiveAction(null);
       setProviderId(defaults.current.textProfileId);
       modelChoice.current = undefined;
@@ -467,6 +469,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   async function recognize(refresh = false, profileId = ocrProfile) {
     if (!image) return;
     stop();
+    setStartedOcrProfile(profileId);
     setKind("ocr");
     setActiveAction(null);
     setText("");
@@ -571,6 +574,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const choosing = !working;
   const ocrInput = !!image && !working;
   const ocrBusy = running && kind === "ocr";
+  const ocrPreview = ocrInput && !ocrBusy && startedOcrProfile !== ocrProfile;
   const editorAction = enabled.find(
     (action) =>
       action.id === (activeAction?.id ?? session?.actionId ?? "translate"),
@@ -846,16 +850,16 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                         {selectedOcr?.kind === "offline"
                           ? t("在此设备上识别")
                           : t(
-                              phase === "idle"
+                              ocrPreview
                                 ? "点击识别后，将原图发送到「{0}」"
                                 : "使用「{0}」识别原图",
                               selectedOcr?.name ?? "所选识别服务",
                             )}
-                        {text.trim() && confidence !== undefined
+                        {!ocrPreview && text.trim() && confidence !== undefined
                           ? t(" · 置信度 {0}%", Math.round(confidence))
                           : ""}
                       </p>
-                      {!ocrBusy && phase === "idle" && (
+                      {ocrPreview && (
                         <button
                           className="secondary ocr-start"
                           onClick={() => void recognize()}
@@ -864,7 +868,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                           {t("识别文字")}
                         </button>
                       )}
-                      {phase === "done" && !text.trim() && (
+                      {!ocrPreview && phase === "done" && !text.trim() && (
                         <div className="ocr-empty" role="status">
                           {t(
                             "没有识别到文字。试试缩小范围，或放大原画面后重新框选。",
@@ -1360,9 +1364,23 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             value={ocrProfile}
             onChange={(event) => {
               const id = event.target.value;
-              if (id === ocrProfile) return;
+              const next = availableOcr.find((item) => item.id === id);
+              if (!next || id === ocrProfile) return;
               setOcrProfile(id);
-              void recognize(false, id);
+              // Choosing a destination for a local image is still a preview.
+              // Keep quick switching once online recognition has started.
+              if (
+                next.kind === "offline" ||
+                (selectedOcr?.kind === "openai" &&
+                  startedOcrProfile === ocrProfile)
+              ) {
+                void recognize(false, id);
+              } else {
+                stop();
+                setStartedOcrProfile("");
+                setPhase("idle");
+                setError("");
+              }
             }}
           >
             {availableOcr.map((item) => (
@@ -1422,6 +1440,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           </button>
         ) : (
           !missingSelection &&
+          !ocrPreview &&
           (ocrInput || working) && (
             <button
               className="icon-button"
