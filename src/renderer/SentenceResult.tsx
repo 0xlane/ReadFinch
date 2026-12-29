@@ -17,8 +17,6 @@ export function SentenceResult({
     [chunks, setChunks] = useState(false);
   const ranges = locateAnnotations(source, marks);
   if (!ranges.length) return <p className="sentence-original">{source}</p>;
-  const index = Math.min(current, ranges.length - 1);
-  const selected = ranges[index];
   const modifiers = ranges.filter(
     (r) =>
       r.form === "clause" ||
@@ -42,6 +40,27 @@ export function SentenceResult({
           other.text.length > r.text.length,
       ),
   );
+  // Keep the full index while folded so reopening can restore the reader's
+  // place. The inspector and its navigation only count visible annotations.
+  const parts = annotationSegments(source, ranges).map((part) => ({
+    ...part,
+    fold: collapsed.find((r) => r.start <= part.start && r.end > part.start),
+  }));
+  const kept = parts.filter((part) => !part.fold && part.text.trim());
+  const all = ranges.map((_, i) => i);
+  const main = all.filter((i) =>
+    kept.some(
+      (part) => part.start >= ranges[i].start && part.end <= ranges[i].end,
+    ),
+  );
+  const canFold = main.length > 0 && main.length < all.length;
+  const folded = skeleton && canFold;
+  const visible = folded ? main : all;
+  const index = Math.max(
+    0,
+    visible.findLastIndex((i) => i <= current),
+  );
+  const selected = ranges[visible[index]];
   const breaks = new Set(
     ranges
       .filter(
@@ -56,8 +75,8 @@ export function SentenceResult({
       <div className="sentence-modes">
         <button
           type="button"
-          disabled={!collapsed.length}
-          aria-pressed={skeleton}
+          disabled={!canFold}
+          aria-pressed={folded}
           onClick={() => setSkeleton(!skeleton)}
         >
           {t("只看主干")}
@@ -72,10 +91,8 @@ export function SentenceResult({
         </button>
       </div>
       <p className="sentence-original">
-        {annotationSegments(source, ranges).map((part) => {
-          const hidden =
-            skeleton &&
-            collapsed.find((r) => r.start <= part.start && r.end > part.start);
+        {parts.map((part) => {
+          const hidden = folded && part.fold;
           if (hidden)
             return part.start === hidden.start ? (
               <button
@@ -106,7 +123,16 @@ export function SentenceResult({
               aria-label={[part.text, sentenceRole(ranges[part.index])]
                 .filter(Boolean)
                 .join(" · ")}
-              onPointerEnter={() => setCurrent(part.index)}
+              onPointerMove={(event) => {
+                // Expanding a clause can put its first word under a still
+                // pointer. Keep the whole clause selected until the user moves.
+                if (
+                  !event.buttons &&
+                  (event.movementX || event.movementY) &&
+                  current !== part.index
+                )
+                  setCurrent(part.index);
+              }}
               onFocus={() => setCurrent(part.index)}
               onClick={() => setCurrent(part.index)}
               onKeyDown={(e) => {
@@ -130,18 +156,18 @@ export function SentenceResult({
               type="button"
               aria-label={t("上一处标注")}
               disabled={index === 0}
-              onClick={() => setCurrent(index - 1)}
+              onClick={() => setCurrent(visible[index - 1])}
             >
               <ChevronLeft size={15} />
             </button>
             <small>
-              {index + 1} / {ranges.length}
+              {index + 1} / {visible.length}
             </small>
             <button
               type="button"
               aria-label={t("下一处标注")}
-              disabled={index === ranges.length - 1}
-              onClick={() => setCurrent(index + 1)}
+              disabled={index === visible.length - 1}
+              onClick={() => setCurrent(visible[index + 1])}
             >
               <ChevronRight size={15} />
             </button>

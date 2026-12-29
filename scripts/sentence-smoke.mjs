@@ -1,0 +1,140 @@
+// Run with node --import tsx scripts/sentence-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+const dir = path.resolve(".local/sentence-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+const sentence = config.actions.find((a) => a.id === "sentence");
+function example(id, selection, marks) {
+  config.actions.push({
+    ...sentence,
+    id,
+    pinned: false,
+    name: id,
+    sample: {
+      selection,
+      targetLanguage: "简体中文",
+      values: {
+        "sentence-analysis-annotations": JSON.stringify(marks),
+        "sentence-analysis-translation": "",
+      },
+    },
+  });
+}
+example("nested", "The birds that arrived early sang.", [
+  { text: "The birds", type: "subject" },
+  { text: "that arrived early", type: "attributive", form: "clause" },
+  { text: "that", type: "subject" },
+  { text: "arrived", type: "predicate" },
+  { text: "early", type: "adverbial" },
+  { text: "sang", type: "predicate" },
+]);
+example("fragment", "When she arrived", [
+  { text: "When she arrived", type: "adverbial", form: "clause" },
+  { text: "she", type: "subject" },
+  { text: "arrived", type: "predicate" },
+]);
+example("covered", "Where she went and why", [
+  { text: "Where she went and why", type: "subject" },
+  { text: "Where she went", type: "subject", form: "clause" },
+  { text: "and why", type: "subject", form: "clause" },
+]);
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await electron.launch({
+  args: [".", "--settings", "--data-dir=" + dir],
+  env,
+});
+const main = await app.firstWindow();
+main.setDefaultTimeout(5000);
+const errors = [];
+main.on("pageerror", (error) => errors.push(error.message));
+const card = main.locator(".layout-preview .sentence-analysis");
+const button = (name) => card.getByRole("button", { name, exact: true });
+const mode = button("只看主干");
+const prev = button("上一处标注");
+const next = button("下一处标注");
+const open = async (actionId, phrase) => {
+  await main.evaluate(
+    (actionId) =>
+      window.readfinch.call("settingsOpen", { tab: "actions", actionId }),
+    actionId,
+  );
+  await card
+    .locator(".sentence-original")
+    .filter({ hasText: phrase })
+    .waitFor();
+};
+async function selected(text, position) {
+  assert.equal(await card.locator(".sentence-quote").textContent(), text);
+  assert.equal(await card.locator(".sentence-nav small").innerText(), position);
+  assert.ok(
+    await card.locator('.sentence-fragment[data-selected="true"]').count(),
+    "The inspector should point to visible text",
+  );
+}
+try {
+  await main.locator(".settings-content").waitFor();
+  await open("sentence", "Small observations");
+  await next.click();
+  await selected("carefully recorded", "2 / 3");
+  await mode.click();
+  await selected("Small observations", "1 / 2");
+  assert.ok(await prev.isDisabled());
+  await mode.click();
+  await selected("carefully recorded", "2 / 3");
+  await mode.click();
+  await next.click();
+  await selected("can lead to", "2 / 2");
+  assert.ok(await next.isDisabled());
+  await card.locator(".clause-fold").click();
+  await selected("carefully recorded", "2 / 3");
+  console.log(
+    "Main-clause navigation skips hidden modifiers and restores the current phrase",
+  );
+
+  await open("nested", "The birds");
+  await card.getByText("arrived", { exact: true }).click();
+  await selected("arrived", "4 / 6");
+  await mode.click();
+  await selected("The birds", "1 / 2");
+  assert.equal(await card.locator(".clause-fold").count(), 1);
+  await next.click();
+  await selected("sang", "2 / 2");
+  await prev.click();
+  await selected("The birds", "1 / 2");
+  await card.locator(".clause-fold").click();
+  await selected("that arrived early", "2 / 6");
+  await card.getByText("early", { exact: true }).hover();
+  await selected("early", "5 / 6");
+  await open("fragment", "When she arrived");
+  assert.ok(await mode.isDisabled());
+  await selected("When she arrived", "1 / 3");
+  await open("covered", "Where she went");
+  assert.ok(
+    await mode.isDisabled(),
+    "Adjacent clauses leave no visible anchor",
+  );
+  await selected("Where she went and why", "1 / 3");
+  console.log(
+    "Nested annotations collapse together and an isolated clause remains readable",
+  );
+  assert.deepEqual(errors, []);
+} catch (error) {
+  await main
+    .screenshot({ path: path.join(dir, "failure.png") })
+    .catch(() => {});
+  throw error;
+} finally {
+  await app.close();
+}
