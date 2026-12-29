@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef } from "react";
 
+// Resizing the list while reading a section below it must not scroll the page.
+const withinList = { block: "nearest", container: "nearest" } as const;
+
 // A sticky list starts below the settings heading. Its full height only
 // becomes available once the heading has scrolled out of the way.
 export function useSettingsRail(
@@ -28,13 +31,11 @@ export function useSettingsRail(
       // don't jump back if the user has scrolled away to browse other rows.
       const bottom = item?.getBoundingClientRect().bottom;
       list.style.setProperty("--rail-height", room + "px");
-      if (reveal) item?.scrollIntoView({ block: "nearest" });
-      else if (
-        bottom &&
-        bottom <= bounds.bottom + 1 &&
-        bottom > bounds.top + room
+      if (
+        reveal ||
+        (bottom && bottom <= bounds.bottom + 1 && bottom > bounds.top + room)
       )
-        list.scrollTop += bottom - bounds.top - room + 4;
+        item?.scrollIntoView(withinList);
     };
     // Settings resets its scroll position on navigation.
     const reveal = () => fit(true);

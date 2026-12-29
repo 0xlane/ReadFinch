@@ -65,8 +65,10 @@
   display: grid;
   align-content: start;
   gap: 15px;
-  max-height: calc(100vh - 78px);
+  max-height: min(calc(100vh - 78px), var(--rail-height, 100vh));
   overflow-y: auto;
+  overflow-anchor: none;
+  scroll-padding-block: 12px 4px;
   padding: 2px 2px 6px;
   margin: -2px;
 }
@@ -203,6 +205,9 @@
 .provider-form-column,
 .provider-editor {
   min-width: 0;
+}
+.provider-form-column {
+  scroll-margin-block-start: 14px;
 }
 .provider-editor {
   display: flex;

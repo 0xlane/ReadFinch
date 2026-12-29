@@ -17,6 +17,12 @@ for (const action of config.actions) action.shortcut = "";
 Object.assign(config.providers[0], {
   endpoint: "http://127.0.0.1:1/v1",
 });
+for (let i = 1; i <= 20; i++)
+  config.providers.push({
+    ...config.providers[0],
+    id: "account-" + i,
+    name: "Account " + i,
+  });
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 
 const env = { ...process.env };
@@ -52,8 +58,37 @@ async function language(value) {
   await main.locator('html[lang="' + value + '"]').waitFor();
   await go("text");
 }
+async function visibleAccount(name) {
+  await main.waitForFunction((name) => {
+    const current = document.querySelector(
+      '.provider-select[aria-current="true"]',
+    );
+    if (current?.ariaLabel !== name) return false;
+    const list = current.closest(".provider-list").getBoundingClientRect();
+    const row = current.parentElement.getBoundingClientRect();
+    return (
+      row.top >= Math.max(44, list.top - 1) &&
+      row.bottom <= Math.min(innerHeight, list.bottom + 1)
+    );
+  }, name);
+}
+async function selectedField(selector) {
+  await main.waitForFunction((selector) => {
+    const el = document.querySelector(selector);
+    if (!el || document.activeElement !== el) return false;
+    const { top, bottom } = el.getBoundingClientRect();
+    return (
+      top >= 44 &&
+      bottom <= innerHeight &&
+      el.selectionStart === 0 &&
+      el.selectionEnd === el.value.length
+    );
+  }, selector);
+}
 try {
   await main.locator(".settings-content").waitFor();
+  const native = await app.browserWindow(main);
+  await native.evaluate((win) => win.setContentSize(760, 560));
   await go("text");
   await main.getByText("1 feature", { exact: true }).waitFor();
   assert.equal(await field("Description").inputValue(), "OpenAI models");
@@ -66,17 +101,38 @@ try {
   );
   await addGoogle();
   assert.equal(await field("Name").inputValue(), "Google Translate");
+  await visibleAccount("Google Translate");
+  await selectedField("#provider-name");
   assert.equal(
     await field("Description").inputValue(),
     "Text translation service",
   );
   await addGoogle();
   assert.equal(await field("Name").inputValue(), "Google Translate 2");
-  await waitForConfig(main, (c) => c.providers.length === 3);
+  await waitForConfig(
+    main,
+    (c) => c.providers.length === config.providers.length + 2,
+  );
   await button("Google Translate").click();
   await button("Copy").click();
   await button("Google Translate Copy").waitFor();
   assert.equal(await field("Name").inputValue(), "Google Translate Copy");
+  await visibleAccount("Google Translate Copy");
+  await selectedField("#provider-name");
+  await go("general");
+  await main
+    .getByRole("combobox", { name: "Interface language", exact: true })
+    .waitFor();
+  await go("text");
+  await visibleAccount("Google Translate Copy");
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", {
+      tab: "text",
+      provider: { id: "account-1", field: "model" },
+    }),
+  );
+  await visibleAccount("Account 1");
+  await selectedField(".provider-model-control .model-anchor input");
   console.log(
     "Catalog, account form, duplicate names, assignment count and disable hint use the current language",
   );
@@ -134,6 +190,32 @@ try {
   await button("Copy").click();
   await button(prefix + " Copy").waitFor();
   assert.equal(await field("Name").inputValue(), prefix + " Copy");
+  for (const [preset, selector] of [
+    ["custom", "#provider-endpoint"],
+    ["openai", "#provider-key"],
+  ]) {
+    await button("Add provider").click();
+    await main
+      .getByRole("dialog")
+      .locator('[data-provider-preset="' + preset + '"]')
+      .click();
+    await selectedField(selector);
+    await visibleAccount(await field("Name").inputValue());
+  }
+  const height = await main.locator(".settings-content").evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return window.innerHeight;
+  });
+  await native.evaluate((win) => win.setContentSize(805, 600));
+  await main.waitForFunction((old) => window.innerHeight !== old, height);
+  assert.ok(
+    await main
+      .locator(".settings-content")
+      .evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight < 80),
+  );
+  console.log(
+    "New, copied, restored and linked accounts remain visible without pulling readers away from feature assignments.",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Language changes preserve all stored provider fields, including user text that matches unrelated UI labels",

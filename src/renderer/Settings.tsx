@@ -1163,6 +1163,7 @@ export function Settings({
         <Providers
           onDraftChange={setProviderDraft}
           providerTarget={navigation?.provider}
+          providerRequest={navigation?.request}
           credentialIds={snapshot.credentialIds}
           config={draft}
           directory={directory}

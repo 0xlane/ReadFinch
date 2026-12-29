@@ -29,6 +29,7 @@ import {
 } from "../shared/models";
 import {
   providerPreset,
+  isCustomProvider,
   isTranslationOnly,
   requiresApiKey,
 } from "../shared/provider-presets";
@@ -45,6 +46,7 @@ import {
 import { ProviderIcon, ProviderSwitch } from "./provider-ui";
 import { ProviderModels } from "./ProviderModels";
 import { ProviderCatalog } from "./ProviderCatalog";
+import { useSettingsRail } from "./useSettingsRail";
 import { FeatureProviders } from "./FeatureProviders";
 import { ProviderChangeDialog, type Replacement } from "./ProviderChangeDialog";
 import type { ModelCatalogAccess } from "./ModelPicker";
@@ -52,6 +54,7 @@ import type { ModelCatalogAccess } from "./ModelPicker";
 type ProviderProps = ModelCatalogAccess & {
   onDraftChange: (pending: boolean) => void;
   providerTarget?: SettingsLocation["provider"];
+  providerRequest?: number;
   config: Config;
   onChange: (config: Config) => void;
   savedEndpoints: Record<string, string>;
@@ -117,6 +120,19 @@ export function Providers(props: ProviderProps) {
     config.providers.find((p) => p.id === selected) ??
     config.providers.find((p) => p.id === config.defaults.textProfileId) ??
     config.providers[0];
+  const list = useSettingsRail(provider.id, props.providerRequest);
+  const newField = useRef<"name" | "key" | "endpoint" | null>(null);
+  useLayoutEffect(() => {
+    const field = newField.current;
+    if (!field) return;
+    newField.current = null;
+    const input = form.current?.querySelector<HTMLInputElement>(
+      "#provider-" + field,
+    );
+    input?.focus({ preventScroll: true });
+    if (field !== "key") input?.select();
+    input?.scrollIntoView({ block: "nearest" });
+  }, [provider.id]);
   useEffect(() => {
     try {
       localStorage.setItem(lastProviderKey, provider.id);
@@ -128,6 +144,17 @@ export function Providers(props: ProviderProps) {
   function select(id: string) {
     setSelected(id);
     setNotice("");
+  }
+  function edit(id: string) {
+    const editor = form.current;
+    const page = editor?.closest(".settings-content");
+    if (
+      editor &&
+      page &&
+      editor.getBoundingClientRect().top < page.getBoundingClientRect().top
+    )
+      editor.scrollIntoView({ block: "start" });
+    select(id);
   }
   function closeCatalog() {
     setAdding(false);
@@ -148,12 +175,19 @@ export function Providers(props: ProviderProps) {
     )
       next.name = providerPreset(preset).name + " " + n;
     onChange({ ...config, providers: [...config.providers, next] });
-    select(next.id);
-    closeCatalog();
+    newField.current = isCustomProvider(next.preset)
+      ? "endpoint"
+      : requiresApiKey(next)
+        ? "key"
+        : "name";
+    setAdding(false);
+    edit(next.id);
   }
   async function copy() {
     const id = await props.duplicate(provider.id);
-    if (id) select(id);
+    if (!id || form.current?.dataset.providerId !== provider.id) return;
+    newField.current = "name";
+    edit(id);
   }
   const remaining = config.providers.filter((p) => p.id !== provider.id);
   const alternatives = remaining.filter(
@@ -238,7 +272,11 @@ export function Providers(props: ProviderProps) {
           </p>
         </div>
         <div className="provider-layout">
-          <nav className="provider-list" aria-label={t("已添加的提供商")}>
+          <nav
+            className="provider-list"
+            ref={list}
+            aria-label={t("已添加的提供商")}
+          >
             <button
               className="provider-add"
               ref={addButton}
@@ -269,7 +307,7 @@ export function Providers(props: ProviderProps) {
                     title={name}
                     aria-label={name}
                     aria-current={item.id === provider.id ? "true" : undefined}
-                    onClick={() => select(item.id)}
+                    onClick={() => edit(item.id)}
                   >
                     <ProviderIcon preset={item.preset} />
                     <span className="provider-list-name">
@@ -444,6 +482,7 @@ function ProviderEditor({
       )}
       <Field label={t("名称")}>
         <input
+          id="provider-name"
           value={providerName(provider)}
           maxLength={80}
           onChange={(e) => change({ name: e.target.value })}
@@ -472,6 +511,7 @@ function ProviderEditor({
         }
       >
         <input
+          id="provider-endpoint"
           type="url"
           aria-label={t("API 基础地址")}
           value={provider.endpoint}
