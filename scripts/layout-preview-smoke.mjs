@@ -21,6 +21,7 @@ config.actions.push({
   name: "预览测试",
   format: "markdown",
   pinned: false,
+  noteLabels: { score: "熟悉度" },
   outputSchema: [
     {
       id: "selected",
@@ -155,12 +156,18 @@ async function checkScopedRename() {
   await btn(main, "编辑字段「词义」").click();
   const editor = dialog("编辑输出字段");
   const name = editor.getByLabel("字段名", { exact: true });
+  await name.fill("熟悉度");
+  await name.press("Enter");
+  assert.ok(await btn(editor, "保存").isDisabled());
+  assert.equal(await name.getAttribute("aria-invalid"), "true");
+  assert.match(await editor.getByRole("alert").innerText(), /熟悉度.*分数/);
   await name.fill("item");
   assert.ok(await btn(editor, "保存").isDisabled());
   assert.match(await editor.getByRole("alert").innerText(), /item.*局部变量/);
   await name.press("Enter");
   assert.ok(await editor.isVisible());
   await name.fill("说明");
+  assert.equal(await name.getAttribute("aria-invalid"), null);
   await btn(editor, "保存").click();
   await waitForConfig(
     main,

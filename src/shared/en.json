@@ -858,6 +858,7 @@
   "未插入变量。此处最多可输入 {0} 个字符，请缩短文字或选中要替换的内容。": "Variable not inserted. This field allows up to {0} characters. Shorten the text or select some to replace.",
   "此名称已被版式保留": "This name is reserved by the layout engine",
   "已有同名字段": "A field with this name already exists",
+  "「{0}」已用作「{1}」的笔记字段名，请换一个名字。": "“{0}” is already the notebook field name for “{1}”. Choose a different name.",
   "字段名和 ID 必须唯一": "Field names and IDs must be unique",
   "至少保留一个由 AI 生成的字段": "Keep at least one model-generated field",
   "原文字段必须是字符串": "A selection field must be a string",

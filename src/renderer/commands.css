@@ -261,6 +261,7 @@
 .form-error,
 .layout-warning {
   color: var(--error) !important;
+  overflow-wrap: anywhere;
 }
 .command-editor > .command-footer {
   padding: 12px 16px;
@@ -626,7 +627,7 @@
   min-width: 0;
   width: 100%;
 }
-.notebook-mapping :is(select, input)[aria-invalid="true"] {
+:is(.notebook-mapping, .action-dialog) :is(select, input)[aria-invalid="true"] {
   border-color: var(--error);
 }
 .book-map-line .form-error {

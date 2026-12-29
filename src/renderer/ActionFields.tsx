@@ -184,6 +184,7 @@ export function ActionFields({
   update: (changes: Partial<Action>) => void;
 }) {
   const fields = action.outputSchema!;
+  const nameId = useId();
   const [draft, setDraft] = useState<OutputField | null>(null),
     [deleting, setDeleting] = useState<OutputField | null>(null);
   const [mapping, setMapping] = useState<string | null>();
@@ -214,16 +215,22 @@ export function ActionFields({
         : action.layout,
     [action.layout, before, name, refs],
   );
-  function validate(field: OutputField) {
+  function validateName(field: OutputField) {
     const error = fieldNameError(name);
     if (error) return error;
     if (fields.some((f) => f.id !== field.id && f.name === name))
       return t("已有同名字段");
-    if (
-      field.source === "selection" &&
-      !fields.some((f) => f.id !== field.id && f.source === "model")
-    )
-      return t("至少保留一个由 AI 生成的字段");
+    // Migrated commands can still have separate notebook field names.
+    const labels = action.noteLabels;
+    if (labels && !labels[field.id]) {
+      const conflict = fields.find((f) => labels[f.id] === name);
+      if (conflict)
+        return t(
+          "「{0}」已用作「{1}」的笔记字段名，请换一个名字。",
+          name,
+          conflict.name,
+        );
+    }
     if (layout === null)
       return t(
         "「{0}」与版式中的局部变量同名。请换一个字段名或先修改版式。",
@@ -236,10 +243,15 @@ export function ActionFields({
       );
     return "";
   }
-  const validation = draft && validate(draft);
+  const nameError = draft && validateName(draft);
+  const showNameError = !!(nameError && (draft?.name || before));
+  const typeError =
+    draft?.source === "selection" &&
+    !fields.some((f) => f.id !== draft.id && f.source === "model");
   const needsMapping = remap && mapping === undefined;
+  const blocked = !!nameError || typeError || needsMapping;
   function commit() {
-    if (!draft || validation || needsMapping || layout === null) return;
+    if (!draft || blocked || layout === null) return;
     const next = {
       ...draft,
       name,
@@ -412,20 +424,36 @@ export function ActionFields({
               commit();
             }}
           >
-            <label className="field">
-              {t("字段名")}
+            <div className="field">
+              <label htmlFor={nameId}>{t("字段名")}</label>
               <input
+                id={nameId}
                 data-initial-focus
+                aria-invalid={showNameError || undefined}
+                aria-describedby={showNameError ? nameId + "-error" : undefined}
                 maxLength={80}
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 placeholder={t("字段名")}
               />
-            </label>
+              {showNameError && (
+                <small
+                  role="alert"
+                  className="form-error"
+                  id={nameId + "-error"}
+                >
+                  {nameError}
+                </small>
+              )}
+            </div>
             <label className="field">
               {t("字段类型")}
               <select
                 aria-label={t("字段类型")}
+                aria-invalid={typeError || undefined}
+                aria-describedby={
+                  typeError ? nameId + "-type-error" : undefined
+                }
                 value={draft.source === "selection" ? "selection" : draft.type}
                 onChange={(e) => {
                   setMapping(undefined);
@@ -442,6 +470,15 @@ export function ActionFields({
                 <option value="selection">{t("选中的文字")}</option>
               </select>
             </label>
+            {typeError && (
+              <small
+                role="alert"
+                className="form-error"
+                id={nameId + "-type-error"}
+              >
+                {t("至少保留一个由 AI 生成的字段")}
+              </small>
+            )}
             {remap && book && (
               <label className="field">
                 {t("笔记库字段")}
@@ -468,11 +505,6 @@ export function ActionFields({
                 change={(description) => setDraft({ ...draft, description })}
               />
             )}
-            {validation && (draft.name || before) && (
-              <small role="alert" className="form-error">
-                {validation}
-              </small>
-            )}
             <footer>
               <button
                 type="button"
@@ -481,11 +513,7 @@ export function ActionFields({
               >
                 {t("取消")}
               </button>
-              <button
-                className="primary"
-                disabled={!!validation || needsMapping}
-                type="submit"
-              >
+              <button className="primary" disabled={blocked} type="submit">
                 {t("保存")}
               </button>
             </footer>
