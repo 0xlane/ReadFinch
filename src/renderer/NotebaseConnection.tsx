@@ -160,7 +160,7 @@ export function NotebaseConnection({
           <label className="field">
             <span>{t("笔记库名称")}</span>
             <input
-              autoFocus
+              data-initial-focus
               maxLength={80}
               aria-label={t("笔记库名称")}
               value={name}

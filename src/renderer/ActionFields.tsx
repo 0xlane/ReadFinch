@@ -32,7 +32,12 @@ export function ActionDialog({
   // Close while the trigger is still connected so Chromium can restore focus.
   useLayoutEffect(() => {
     const node = dialog.current!;
+    // React's autoFocus fires before a modal is visible. Give Chromium the
+    // intended target before showModal runs its focusing steps.
+    const initial = node.querySelector<HTMLElement>("[data-initial-focus]");
+    if (initial) initial.autofocus = true;
     node.showModal();
+    if (initial instanceof HTMLInputElement) initial.select();
     return () => node.close();
   }, []);
   return (
@@ -44,7 +49,8 @@ export function ActionDialog({
         if (
           event.repeat &&
           event.key === "Enter" &&
-          event.target instanceof HTMLButtonElement
+          (event.target instanceof HTMLButtonElement ||
+            event.target instanceof HTMLInputElement)
         )
           event.preventDefault();
       }}
@@ -396,7 +402,7 @@ export function ActionFields({
             <label className="field">
               {t("字段名")}
               <input
-                autoFocus
+                data-initial-focus
                 maxLength={80}
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}

@@ -83,6 +83,22 @@ async function checkInsertion(field, key, start, end, keyboard = false) {
   assert.equal(await field.inputValue(), updated);
   return updated;
 }
+async function checkDialogFocus(trigger, title, target) {
+  const opener = btn(main, trigger);
+  await opener.press("Enter");
+  const modal = dialog(title);
+  await modal.waitFor();
+  assert.ok(
+    await target(modal).evaluate((el) => document.activeElement === el),
+    title,
+  );
+  await main.keyboard.press("Escape");
+  await modal.waitFor({ state: "detached" });
+  assert.ok(
+    await opener.evaluate((el) => document.activeElement === el),
+    trigger,
+  );
+}
 try {
   await main.locator(".settings-content").waitFor();
   await main.evaluate(
@@ -91,6 +107,21 @@ try {
     id,
   );
   await area.waitFor();
+  await checkDialogFocus("添加 AI 指令", "添加指令", (d) => btn(d, "词典"));
+  await checkDialogFocus("添加字段", "添加输出字段", (d) =>
+    d.getByLabel("字段名", { exact: true }),
+  );
+  await checkDialogFocus("示例数据", "示例数据", (d) =>
+    d.getByLabel("选中的文字", { exact: true }),
+  );
+  await main.getByRole("tab", { name: "笔记库", exact: true }).click();
+  await checkDialogFocus("新建笔记库", "新建笔记库", (d) =>
+    d.getByLabel("笔记库名称", { exact: true }),
+  );
+  await main.getByRole("tab", { name: "配置", exact: true }).click();
+  console.log(
+    "Keyboard-opened dialogs focus the first task and Escape restores the trigger.",
+  );
   const max = await area.evaluate((el) => el.maxLength);
   const full = "x".repeat(max - 6);
   await area.fill(full);
@@ -117,6 +148,16 @@ try {
   );
   await btn(main, "编辑字段「释义」").click();
   const editor = dialog("编辑输出字段");
+  assert.deepEqual(
+    await editor
+      .getByLabel("字段名", { exact: true })
+      .evaluate((el) => [
+        document.activeElement === el,
+        el.selectionStart,
+        el.selectionEnd,
+      ]),
+    [true, 0, 2],
+  );
   const description = await checkInsertion(
     main.getByLabel("描述", { exact: true }),
     "sourceLanguage",

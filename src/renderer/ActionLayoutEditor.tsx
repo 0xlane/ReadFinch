@@ -193,6 +193,7 @@ function Preview({
             <label className="field">
               {t("选中的文字")}
               <textarea
+                data-initial-focus
                 aria-label={t("选中的文字")}
                 maxLength={6000}
                 rows={2}

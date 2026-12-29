@@ -523,6 +523,7 @@ export function Actions({
               {templateIds.map((k) => (
                 <button
                   key={k}
+                  data-initial-focus={k === templateIds[0] || undefined}
                   aria-label={t(templateInfo[k].name)}
                   onClick={() => create(k)}
                 >
