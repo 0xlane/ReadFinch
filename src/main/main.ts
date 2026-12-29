@@ -196,6 +196,7 @@ let resumeTimer: ReturnType<typeof setTimeout> | undefined;
 const pauseFile = path.join(dataDir, "device-toolbar.json");
 type PanelState = {
   interaction: Interaction;
+  lastSuggestions?: PendingSuggestion;
   pinned: boolean;
   placedByUser: boolean;
   placement: PanelPlacement;
@@ -392,9 +393,17 @@ function requirePermission(permission: "accessibility" | "screen") {
   return false;
 }
 async function configChanged() {
+  const bindingKey = panels.size
+    ? suggestionBinding(runtimeConfig())?.key
+    : undefined;
   for (const [win, run] of pendingSuggestions)
-    if (suggestionBinding(runtimeConfig())?.key !== run.bindingKey)
-      cancelSuggestion(win);
+    if (bindingKey !== run.bindingKey) cancelSuggestion(win);
+  for (const state of panels.values())
+    if (
+      state.lastSuggestions &&
+      state.lastSuggestions.bindingKey !== bindingKey
+    )
+      state.lastSuggestions = undefined;
   resultCache.configure(store.config.cache);
   setLocale(interfaceLocale());
   for (const win of BrowserWindow.getAllWindows()) win.setTitle(t("伴读雀"));
@@ -435,6 +444,8 @@ function applyTheme() {
 }
 function cancelWindowJobs(win: BrowserWindow | undefined) {
   if (!win || win.isDestroyed()) return;
+  const state = panels.get(win);
+  if (state) state.lastSuggestions = undefined;
   cancelSuggestion(win);
   for (const [id, owner] of owners)
     if (owner === win.webContents.id) {
@@ -1547,6 +1558,10 @@ function publishSuggestions(run: PendingSuggestion) {
   const cfg = store.config,
     action = cfg.actions.find((a) => a.id === run.notes[0].note.actionId);
   if (!action) return;
+  // A failed regeneration can restore this completed translation. Retain
+  // only its published notes, scoped to this panel and its current session.
+  const state = panels.get(run.win);
+  if (state) state.lastSuggestions = run;
   send(run.win, "noteSuggestions", {
     id: run.id,
     notebook: connectedBook(cfg, action)?.name ?? action.name,
@@ -1650,6 +1665,13 @@ async function beginJob(
   };
   void operation(controller.signal, stream)
     .then(() => {
+      const state = panels.get(win);
+      if (
+        state?.lastSuggestions &&
+        state.lastSuggestions.id !== id &&
+        jobs.active(id, controller)
+      )
+        state.lastSuggestions = undefined;
       flush();
       emit({ status: "done" });
     })
@@ -1940,6 +1962,19 @@ async function handle(
         .strictObject({ note: NoteInputSchema, create: z.boolean().optional() })
         .parse(arg);
       return (await saveActionNotes([note], create))[0];
+    }
+    case "restoreSuggestions": {
+      const run = panels.get(win)?.lastSuggestions;
+      if (
+        !run ||
+        run.id !== jobId.parse(arg.id) ||
+        pendingSuggestions.has(win) ||
+        suggestionBinding(runtimeConfig())?.key !== run.bindingKey
+      )
+        return;
+      pendingSuggestions.set(win, run);
+      publishSuggestions(run);
+      return;
     }
     case "saveSuggestions": {
       if (!panels.has(win)) throw Error(t("仅可从结果窗口保存笔记"));

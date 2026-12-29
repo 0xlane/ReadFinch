@@ -141,7 +141,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     result: string;
     thinking: ThinkingState | null;
     note: Omit<NoteInput, "result">;
-    suggestions: SuggestionCardData | null;
+    suggestionId?: string;
     savedNote: string;
   } | null>(null);
   const [showImage, setShowImage] = useState(true);
@@ -512,7 +512,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         result,
         thinking,
         note: noteDraft.current,
-        suggestions,
+        suggestionId: suggestions?.id,
         savedNote,
       });
     }
@@ -871,7 +871,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setResult(previous.result);
     setThinking(previous.thinking);
     setThinkingRun(session.id);
-    setSuggestions(previous.suggestions);
+    if (previous.suggestionId) {
+      resultRun.current = previous.suggestionId;
+      void window.readfinch.call("restoreSuggestions", {
+        id: previous.suggestionId,
+      });
+    }
     noteDraft.current = previous.note;
     setSavedNote(previous.savedNote);
     setPrevious(null);

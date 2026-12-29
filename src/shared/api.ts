@@ -126,6 +126,7 @@ export type CallMap = {
   updatePreference: { arg: { automatic: boolean }; result: UpdateState };
   openProjectLink: { arg: { link: ProjectLink }; result: void };
   saveNote: { arg: { note: NoteInput; create?: boolean }; result: string };
+  restoreSuggestions: { arg: { id: string }; result: void };
   saveSuggestions: {
     arg: { id: string; indexes: number[]; create?: boolean };
     result: string[];

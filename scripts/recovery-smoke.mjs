@@ -13,11 +13,22 @@ const longAnswer = "一行未完成的长译文。\n".repeat(140);
 const requests = [],
   errors = [];
 let next = "interrupt";
+let hints = 0;
 const server = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
-  requests.push(JSON.parse(raw));
+  const body = JSON.parse(raw);
   res.writeHead(200, { "content-type": "text/event-stream" });
+  if (body.messages[0].content.startsWith("Suggest vocabulary notes")) {
+    const content = JSON.stringify({
+      notes: [{ term: "flower", summary: "花", result: "Meaning " + ++hints }],
+    });
+    res.end(
+      `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`,
+    );
+    return;
+  }
+  requests.push(body);
   const content =
     next === "success" ? "Complete " + requests.length : longAnswer;
   res.write(
@@ -290,6 +301,82 @@ try {
   assert.equal(await app.evaluate(() => globalThis.copies.length), 1);
   console.log(
     "Keyboard copy works from the top of a long result and respects selections, drafts, partial answers and IME",
+  );
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.actions.push({
+      ...config.actions.find((a) => a.id === "translate"),
+      id: "word",
+      name: "单词记录",
+      noteConnection: undefined,
+      shortcut: "",
+    });
+    config.noteSuggestion.enabled = true;
+    config.noteSuggestion.actionId = "word";
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  next = "success";
+  await open("empty", "translate");
+  await source.fill("This flower is red.");
+  await source.press("Enter");
+  const card = panel.getByRole("region", { name: "猜你想存" });
+  const flower = card.getByRole("checkbox", { name: "flower" });
+  await flower.waitFor();
+  assert.equal(hints, 1);
+  next = "interrupt";
+  await button("重新生成").click();
+  await failure.waitFor();
+  const count = requests.length;
+  const hintCount = hints;
+  await restore.click();
+  await flower.waitFor();
+  await card.getByRole("button", { name: "保存", exact: true }).click();
+  await button("创建并保存").click();
+  const success = card.getByRole("button", { name: "已保存", exact: true });
+  await success.or(panel.getByRole("alert")).first().waitFor();
+  assert.ok(
+    await success.isVisible(),
+    "The restored suggestion must still save",
+  );
+  const restoredNote = await main.evaluate(async () => {
+    const list = await window.readfinch.call("notesList", {
+      search: "flower",
+      notebook: "",
+      offset: 0,
+    });
+    return window.readfinch.call("noteGet", { id: list.notes[0].id });
+  });
+  assert.equal(restoredNote.source, "flower");
+  assert.equal(restoredNote.result, "Meaning 1");
+  assert.equal(requests.length, count);
+  assert.equal(hints, hintCount);
+  console.log(
+    "Recovered suggestions save the original note without rerunning the translation",
+  );
+  next = "hold";
+  await button("重新生成").click();
+  await result.filter({ hasText: "一行未完成" }).waitFor();
+  await button("停止").click();
+  await restore.click();
+  await flower.waitFor();
+  next = "interrupt";
+  await button("重新生成").click();
+  await failure.waitFor();
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.noteSuggestion.actionId = "dictionary";
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  await restore.click();
+  await panel.getByText("Complete " + (count - 1), { exact: true }).waitFor();
+  await panel.evaluate(() => window.readfinch.call("interactionGet"));
+  assert.equal(
+    await card.count(),
+    0,
+    "A different note command invalidates old recommendations",
+  );
+  console.log(
+    "Stopped retries recover suggestions only while the original command is still assigned",
   );
   assert.deepEqual(errors, []);
 } catch (error) {
