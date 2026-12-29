@@ -717,6 +717,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           ? t("请为「{0}」填写 API Key。", provider.name)
           : t("请为「{0}」选择文字模型。", provider.name)
       : "";
+  const resultNotice = working && phase !== "setup";
   const jobNotice = (
     <>
       {working && phase === "setup" && configured && (
@@ -1473,10 +1474,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             suggestions && (
               <NoteSuggestionCard key={suggestions.id} data={suggestions} />
             )}
-          {!ocrInput && jobNotice}
+          {!ocrInput && !resultNotice && jobNotice}
         </div>
       </div>
       <div className="rf-notices" ref={notices}>
+        {resultNotice && !hasEdits && jobNotice}
         {copyError && (
           <PanelNotice onDismiss={resetCopy}>
             {t("复制失败，请重试")}

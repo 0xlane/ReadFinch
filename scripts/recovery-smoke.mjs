@@ -1,0 +1,149 @@
+// Run with node --import tsx scripts/recovery-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+const dir = path.resolve(".local/recovery-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const longAnswer = "一行未完成的长译文。\n".repeat(140);
+const requests = [],
+  errors = [];
+let next = "interrupt";
+const server = createServer(async (req, res) => {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  requests.push(JSON.parse(raw));
+  res.writeHead(200, { "content-type": "text/event-stream" });
+  const content =
+    next === "success" ? "Complete " + requests.length : longAnswer;
+  res.write(
+    `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
+  );
+  if (next !== "hold") res.end(next === "success" ? "data: [DONE]\n\n" : "");
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+config.defaults.sourceLanguage = "English";
+config.defaults.targetLanguage = "简体中文";
+if ("secondaryLanguage" in config.defaults)
+  config.defaults.secondaryLanguage = "English";
+config.cache.enabled = false;
+config.noteSuggestion.enabled = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) {
+  action.shortcut = "";
+  action.pinned = false;
+}
+Object.assign(config.providers[0], {
+  model: "recovery",
+  endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  requiresKey: false,
+});
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+let app, panel;
+try {
+  app = await electron.launch({
+    args: [".", "--data-dir=" + dir, "--settings"],
+    env,
+  });
+  app.on("window", (page) =>
+    page.on("pageerror", (e) => errors.push(e.message)),
+  );
+  const main = await app.firstWindow();
+  await main.locator(".settings-content").waitFor();
+  const open = (source, actionId) =>
+    main.evaluate((arg) => window.readfinch.call("panelOpen", arg), {
+      source,
+      actionId,
+    });
+  await open("empty", "translate");
+  panel =
+    app.windows().find((w) => w.url().includes("mode=panel")) ??
+    (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
+  panel.setDefaultTimeout(7000);
+  const button = (name) => panel.getByRole("button", { name, exact: true });
+  const source = panel.getByLabel("原文", { exact: true });
+  const context = panel.locator(".source-supplement textarea");
+  const result = panel.locator(".rf-translation");
+  const assertInView = async (locator) => {
+    await locator.waitFor();
+    await panel.waitForFunction(() => innerHeight > 360);
+    const bounds = await locator.evaluate((el) => {
+      const { top, bottom } = el.getBoundingClientRect();
+      return {
+        top,
+        bottom,
+        footer: document.querySelector(".rf-footer").getBoundingClientRect()
+          .top,
+      };
+    });
+    assert.ok(
+      bounds.top >= 0 && bounds.bottom <= bounds.footer,
+      JSON.stringify(bounds),
+    );
+  };
+  await source.fill("Long article");
+  await source.press("Enter");
+  const failure = panel.locator(".panel-error");
+  await failure.filter({ hasText: "连接中断" }).waitFor();
+  assert.equal((await result.textContent()).trim(), longAnswer.trim());
+  assert.equal(await button("保存到本地笔记库").count(), 0);
+  await assertInView(failure);
+  await assertInView(button("重试"));
+  assert.equal(
+    await panel.locator(".panel-scroll").evaluate((el) => el.scrollTop),
+    0,
+  );
+  await panel.screenshot({ path: path.join(dir, "interrupted.png") });
+  await button("展开原文").click();
+  await context.fill("Draft");
+  await button("更新结果").waitFor();
+  assert.equal(await button("重试").count(), 0);
+  await context.fill("");
+  next = "hold";
+  await button("重试").click();
+  await result.filter({ hasText: "一行未完成" }).waitFor();
+  await button("停止").click();
+  const stopped = panel.locator(".panel-note").filter({ hasText: "已停止" });
+  await assertInView(stopped);
+  assert.equal(await button("保存到本地笔记库").count(), 0);
+  await context.fill("Edit after stopping");
+  await button("更新结果").waitFor();
+  assert.equal(await panel.getByText(/已生成的内容仍可复制/).count(), 0);
+  await context.fill("");
+  await stopped.waitFor();
+  next = "success";
+  await button("重新生成").click();
+  await panel.getByText("Complete 3", { exact: true }).waitFor();
+  assert.equal(await stopped.count(), 0);
+  assert.equal(await failure.count(), 0);
+  assert.equal(requests.length, 3);
+  console.log(
+    "Interrupted or stopped output stays visibly marked and only unchanged input offers a retry",
+  );
+  assert.deepEqual(errors, []);
+} catch (error) {
+  if (panel && !panel.isClosed()) {
+    console.error({
+      errors,
+      requests: requests.length,
+      text: (await panel.locator("body").innerText()).slice(-320),
+    });
+    await panel
+      .screenshot({ path: path.join(dir, "failure.png"), timeout: 2000 })
+      .catch(() => {});
+  }
+  throw error;
+} finally {
+  await app?.close();
+  server.closeAllConnections();
+  server.close();
+}
