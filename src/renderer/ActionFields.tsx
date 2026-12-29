@@ -1,4 +1,10 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import {
+  useLayoutEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { GripVertical, Pencil, Plus, Trash2, X } from "lucide-react";
 import { t } from "../shared/i18n";
 import type { Action } from "../shared/config";
@@ -19,7 +25,8 @@ export function ActionDialog({
 }) {
   const dialog = useRef<HTMLDialogElement>(null),
     id = useId();
-  useEffect(() => {
+  // Close while the trigger is still connected so Chromium can restore focus.
+  useLayoutEffect(() => {
     const node = dialog.current!;
     node.showModal();
     return () => node.close();
@@ -29,6 +36,14 @@ export function ActionDialog({
       className="action-dialog"
       aria-labelledby={id}
       ref={dialog}
+      onKeyDown={(event) => {
+        if (
+          event.repeat &&
+          event.key === "Enter" &&
+          event.target instanceof HTMLButtonElement
+        )
+          event.preventDefault();
+      }}
       onCancel={(e) => {
         e.preventDefault();
         close();

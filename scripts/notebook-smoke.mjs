@@ -129,6 +129,41 @@ try {
   await main.locator(".note-detail").getByText("Passage 12").waitFor();
   assert.equal(await rows.count(), 1);
   console.log("Find, replace query, clear and IME-safe Enter passed");
+
+  const remove = main.getByRole("button", { name: "删除笔记", exact: true });
+  const dialog = main.getByRole("dialog", { name: "删除笔记？" });
+  const confirm = dialog.getByRole("button", { name: "确认删除" });
+  const getNote = (id) =>
+    main.evaluate((id) => window.readfinch.call("noteGet", { id }), id);
+  await remove.dblclick();
+  assert.ok(await getNote(ids[12]), "A double click must not delete a note");
+  if (await dialog.isVisible()) await main.keyboard.press("Escape");
+  await remove.focus();
+  await main.keyboard.down("Enter");
+  await dialog.waitFor();
+  await main.keyboard.down("Enter");
+  await main.keyboard.up("Enter");
+  assert.ok(await getNote(ids[12]), "Holding Enter must not confirm deletion");
+  assert.ok(await dialog.isVisible());
+  assert.match(await dialog.innerText(), /Été à Paris/);
+  assert.match(await dialog.innerText(), /Reading/);
+  assert.ok(await confirm.evaluate((el) => el !== document.activeElement));
+  await main.keyboard.press(find);
+  assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)));
+  await main.screenshot({ path: path.join(dir, "delete-note.png") });
+  await main.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.ok(await remove.evaluate((el) => el === document.activeElement));
+  await remove.click();
+  await dialog.getByRole("button", { name: "取消" }).click();
+  assert.ok(await getNote(ids[12]));
+  assert.equal(await search.inputValue(), "été");
+  await remove.click();
+  await confirm.click();
+  await main.getByRole("heading", { name: "没有匹配的笔记" }).waitFor();
+  assert.equal(await getNote(ids[12]), null);
+  assert.ok(await getNote(ids[11]));
+  console.log("Only an explicit confirmation deletes the named note");
   assert.deepEqual(errors, []);
 } catch (error) {
   await main.screenshot({ path: path.join(dir, "failure.png") });

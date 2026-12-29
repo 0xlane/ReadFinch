@@ -708,6 +708,8 @@
   "共 {0} 条笔记": "{0} notes",
   "保存的结果": "Saved result",
   "删除笔记": "Delete note",
+  "删除笔记？": "Delete note?",
+  "将从「{0}」中删除这条笔记，删除后无法撤销。": "This will delete the note from “{0}”. You can’t undo this.",
   "上一页": "Previous page",
   "下一页": "Next page",
   "没有匹配的笔记": "No matching notes",

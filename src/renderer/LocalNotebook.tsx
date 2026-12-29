@@ -11,10 +11,16 @@ import {
   Trash2,
 } from "lucide-react";
 import { t } from "../shared/i18n";
-import { NOTE_PAGE_SIZE, type LocalNote, type NotePage } from "../shared/notes";
+import {
+  NOTE_PAGE_SIZE,
+  type LocalNote,
+  type NotePage,
+  type NoteSummary,
+} from "../shared/notes";
 import type { LocalNotebase } from "../shared/notebases";
 import { currentShortcutPlatform, formatShortcut } from "../shared/shortcuts";
 import { isComposing } from "./keyboard";
+import { ActionDialog } from "./ActionFields";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { Result, copyableResult } from "./Result";
 
@@ -40,7 +46,7 @@ export function LocalNotebook({
   const [note, setNote] = useState<LocalNote | null>(null);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
-  const [confirming, setConfirming] = useState(false);
+  const [confirming, setConfirming] = useState<NoteSummary | null>(null);
   const { copy, copied, copyError } = useCopyFeedback(selected);
   const page = useRef<HTMLDivElement>(null);
   const reveal = useRef<"page" | "note" | "link" | null>(
@@ -182,7 +188,6 @@ export function LocalNotebook({
   useEffect(() => {
     let current = true;
     setNote(null);
-    setConfirming(false);
     if (selected)
       void window.readfinch
         .call("noteGet", { id: selected })
@@ -337,33 +342,13 @@ export function LocalNotebook({
                           {copied ? t("已复制") : t("复制结果")}
                         </button>
                         <span className="grow" />
-                        {confirming && (
-                          <button
-                            className="text-button"
-                            onClick={() => setConfirming(false)}
-                          >
-                            {t("取消")}
-                          </button>
-                        )}
                         <button
                           className="text-button danger"
-                          onClick={async () => {
-                            if (!confirming) {
-                              setConfirming(true);
-                              return;
-                            }
-                            try {
-                              await window.readfinch.call("noteDelete", {
-                                id: n.id,
-                              });
-                              setSelected("");
-                            } catch (e) {
-                              setError((e as Error).message);
-                            }
-                          }}
+                          aria-haspopup="dialog"
+                          onClick={() => setConfirming(n)}
                         >
                           <Trash2 size={14} />
-                          {confirming ? t("确认删除") : t("删除笔记")}
+                          {t("删除笔记")}
                         </button>
                       </footer>
                     </div>
@@ -414,6 +399,69 @@ export function LocalNotebook({
             </p>
           </div>
         ))}
+      {confirming && (
+        <DeleteNoteDialog
+          note={confirming}
+          close={() => setConfirming(null)}
+          deleted={() => {
+            setConfirming(null);
+            setSelected("");
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function DeleteNoteDialog({
+  note,
+  close,
+  deleted,
+}: {
+  note: NoteSummary;
+  close: () => void;
+  deleted: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function remove() {
+    setBusy(true);
+    setError("");
+    try {
+      await window.readfinch.call("noteDelete", { id: note.id });
+      deleted();
+    } catch (e) {
+      setBusy(false);
+      setError((e as Error).message);
+    }
+  }
+  return (
+    <ActionDialog title={t("删除笔记？")} close={() => !busy && close()}>
+      <p className="note-delete-preview" dir="auto">
+        {note.source}
+      </p>
+      <p className="note-delete-warning">
+        {t("将从「{0}」中删除这条笔记，删除后无法撤销。", t(note.notebook))}
+      </p>
+      {error && (
+        <p className="alert error" role="alert">
+          {error}
+        </p>
+      )}
+      <footer>
+        <button className="secondary" disabled={busy} onClick={close}>
+          {t("取消")}
+        </button>
+        <button
+          className="secondary danger"
+          disabled={busy}
+          onClick={(event) => {
+            if (event.detail <= 1) void remove();
+          }}
+        >
+          {t("确认删除")}
+        </button>
+      </footer>
+    </ActionDialog>
   );
 }

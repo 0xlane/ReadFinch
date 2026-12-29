@@ -528,6 +528,17 @@
   margin: 16px 0;
   overflow-wrap: anywhere;
 }
+.note-delete-preview,
+.note-delete-warning {
+  overflow-wrap: anywhere;
+  margin: 0 0 12px;
+}
+.note-delete-preview {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--subtle);
+  font-weight: 500;
+}
 .notes-pagination {
   display: flex;
   gap: 8px;
