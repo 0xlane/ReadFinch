@@ -1,6 +1,5 @@
 import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import {
-  useEffect,
   useEffectEvent,
   useLayoutEffect,
   useRef,
@@ -91,7 +90,8 @@ export function ResultFind({
       move(event.shiftKey ? -1 : 1);
     }
   });
-  useEffect(() => {
+  // The first painted answer must already accept the Find shortcut.
+  useLayoutEffect(() => {
     function key(event: KeyboardEvent) {
       onKey(event);
     }

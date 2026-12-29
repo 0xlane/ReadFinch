@@ -362,9 +362,32 @@ try {
   );
   await open("empty", "translate");
   await source.fill("Repeated characters");
+  // Trigger Find on the first render of the answer. Polling the UI before
+  // pressing the shortcut would miss a gap between paint and subscription.
+  await panel.evaluate((mac) => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector(".rf-translation")?.textContent) return;
+      observer.disconnect();
+      document.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "f",
+          ctrlKey: !mac,
+          metaKey: mac,
+          cancelable: true,
+          bubbles: true,
+        }),
+      );
+    });
+    observer.observe(document.body, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
+  }, mac);
   await source.press("Enter");
   await panel.locator(".rf-translation").waitFor();
-  await find();
+  await field.waitFor();
+  assert.ok(await field.evaluate((el) => document.activeElement === el));
   await field.fill("x");
   await status("1 / 20000");
   await field.press("Shift+F3");
