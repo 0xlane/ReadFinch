@@ -7,6 +7,7 @@ import {
   onlineProsody,
   onlineVoices,
   speechChunks,
+  speechLanguageKeys,
   systemProsody,
   voiceForLanguage,
 } from "../src/shared/tts";
@@ -62,6 +63,16 @@ test("voice routing follows exact, script, base-language and explicit fallback b
     voiceForLanguage(onlineVoices(cfg), defaultSpeech(), "und"),
     undefined,
   );
+});
+test("speech previews follow regional, script and base rules without duplicates", () => {
+  const keys = (tag: string) => speechLanguageKeys(new Intl.Locale(tag));
+  assert.deepEqual(keys("zh-TW"), ["zh-TW", "zh-Hant", "zh"]);
+  assert.deepEqual(keys("zh-HK"), ["zh-HK", "zh-Hant", "zh"]);
+  assert.deepEqual(keys("zh-SG"), ["zh-SG", "zh-Hans", "zh"]);
+  assert.deepEqual(keys("zh-Hant"), ["zh-Hant", "zh"]);
+  assert.deepEqual(keys("zh"), ["zh"]);
+  assert.deepEqual(keys("en-GB"), ["en-GB", "en"]);
+  assert.deepEqual(keys("und"), ["und"]);
 });
 test("voice failures point to the assignment that supplied the voice", () => {
   const config = defaultSpeech();

@@ -78,7 +78,11 @@ config.providers.push({
 });
 config.tts.onlineProviderId = "speech-fixture";
 config.tts.defaultVoice = "api:alloy";
-config.tts.languageVoices = { en: "api:alloy", zh: "api:nova" };
+config.tts.languageVoices = {
+  en: "api:alloy",
+  zh: "api:nova",
+  "zh-TW": "api:onyx",
+};
 config.tts.volume = -100;
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const notes = new LocalNotes(path.join(dir, "local-notes.sqlite"));
@@ -518,8 +522,29 @@ try {
   await voice.press("Enter");
   await until(() => oldVoice.cancelled, "stop when choosing another voice");
   const chineseVoice = await sample("nova");
-  await language.selectOption("en");
+  await language.selectOption("zh-Hant");
   await until(() => chineseVoice.cancelled, "stop when switching languages");
+  assert.equal(await voice.inputValue(), "沿用中文音色 · nova");
+  const inherited = await sample("nova");
+  assert.match(inherited.input, /歡迎使用伴讀雀/);
+  await language.selectOption("zh-TW");
+  await until(() => inherited.cancelled, "stop the inherited sample");
+  const regional = await sample("onyx");
+  assert.equal(regional.input, inherited.input);
+  await button(main.locator(".tts-voice-line"), "重置").click();
+  await until(() => regional.cancelled, "reset the regional assignment");
+  assert.equal(await voice.inputValue(), "沿用中文音色 · nova");
+  await waitForConfig(
+    main,
+    (config) =>
+      !config.tts.languageVoices["zh-TW"] &&
+      !config.tts.languageVoices["zh-Hant"] &&
+      config.tts.languageVoices.zh === "api:nova",
+  );
+  console.log(
+    "Regional previews match the script and name the voice inherited after reset",
+  );
+  await language.selectOption("en");
   const englishVoice = await sample("alloy");
   const fallback = main.getByRole("combobox", { name: "兜底音色" });
   await fallback.click();

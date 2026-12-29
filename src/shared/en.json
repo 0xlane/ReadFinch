@@ -1028,6 +1028,7 @@
   "语言音色": "Language voice",
   "兜底音色": "Fallback voice",
   "使用兜底语音": "Use fallback voice",
+  "沿用{0}音色 · {1}": "Use {0} voice · {1}",
   "兜底语音": "Fallback voice",
   "没有单独指定音色时使用。自动模式会匹配本机语言。": "Used for languages without a voice override. Automatic selection matches a voice on this device.",
   "自动匹配系统语音": "Match a system voice automatically",

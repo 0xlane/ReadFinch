@@ -137,6 +137,14 @@ export function speechTag(language: string) {
     return "und";
   }
 }
+// A preview should use the same script and language as the actual reader.
+export function speechLanguageKeys(locale: Intl.Locale) {
+  const keys = new Set([locale.baseName]);
+  if (locale.language === "zh" && locale.baseName !== "zh")
+    keys.add("zh-" + locale.maximize().script);
+  if (locale.language) keys.add(locale.language);
+  return [...keys];
+}
 export function voiceForLanguage(
   voices: VoiceChoice[],
   settings: SpeechConfig,
@@ -145,11 +153,7 @@ export function voiceForLanguage(
   const tag = speechTag(language);
   const locale = new Intl.Locale(tag);
   const base = locale.language;
-  const languageKeys = [tag];
-  if (base === "zh" && tag !== base)
-    languageKeys.push("zh-" + locale.maximize().script);
-  languageKeys.push(base);
-  for (const key of languageKeys) {
+  for (const key of speechLanguageKeys(locale)) {
     const chosen = voices.find((v) => v.id === settings.languageVoices[key]);
     // A regional tag can use a script or base-language assignment. Settings
     // should open that existing rule instead of creating a narrower override.

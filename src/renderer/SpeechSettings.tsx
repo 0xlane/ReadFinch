@@ -21,7 +21,9 @@ import { guardToggleKey, isComposing } from "./keyboard";
 import {
   OnlineVoiceIdSchema,
   onlineVoices,
+  speechLanguageKeys,
   speechTag,
+  voiceForLanguage,
   type SpeechConfig,
   type VoiceChoice,
 } from "../shared/tts";
@@ -350,6 +352,16 @@ export function SpeechSettings({
   const fallbackLanguage =
     fallbackTag && fallbackTag !== "mul" ? fallbackTag : language;
   const languageVoice = value.languageVoices[language];
+  // The first option removes the exact rule. Show the broader assignment
+  // it will reveal, even while a regional override is still selected.
+  const broader = { ...value.languageVoices };
+  delete broader[language];
+  const parent = voiceForLanguage(
+    voices,
+    { ...value, languageVoices: broader },
+    language,
+  );
+  const inherited = parent?.assignedLanguage ? parent : undefined;
   usePreviewLifetime(
     "preview-default",
     fallbackLanguage,
@@ -359,7 +371,7 @@ export function SpeechSettings({
   usePreviewLifetime(
     "preview-language",
     language,
-    languageVoice || value.defaultVoice,
+    languageVoice || inherited?.id || value.defaultVoice,
     value,
   );
   async function preview(fallback: boolean) {
@@ -373,8 +385,9 @@ export function SpeechSettings({
       const forced = fallback ? value.defaultVoice : languageVoice;
       const sampleLanguage = speechTag(fallback ? fallbackLanguage : language);
       const sample =
-        examples[sampleLanguage] ??
-        examples[sampleLanguage.split("-")[0]] ??
+        speechLanguageKeys(new Intl.Locale(sampleLanguage))
+          .map((tag) => examples[tag])
+          .find(Boolean) ??
         new Intl.DisplayNames([sampleLanguage], { type: "language" }).of(
           sampleLanguage,
         ) ??
@@ -438,7 +451,15 @@ export function SpeechSettings({
               label={t("语言音色")}
               voices={voices}
               value={value.languageVoices[language] ?? ""}
-              empty={t("使用兜底语音")}
+              empty={
+                inherited?.assignedLanguage
+                  ? t(
+                      "沿用{0}音色 · {1}",
+                      names.of(inherited.assignedLanguage),
+                      inherited.name,
+                    )
+                  : t("使用兜底语音")
+              }
               change={bind}
             />
             {playButton(false)}
