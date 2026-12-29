@@ -127,6 +127,81 @@ test("annotations can still target parts of words and scripts without spaces", (
   assert.equal(phrase.start, 10);
 });
 
+test("typeset quotes match without substituting model text into the original", () => {
+  const source =
+    "The editor’s notes on the cafe\u0301\u00a0menu didn’t\nmatch the co\u00adpy.";
+  const ranges = locateAnnotations(source, [
+    { text: "The editor's notes" },
+    { text: "on the café menu", head: "editor's notes" },
+    { text: "didn't match", fix: "do not match" },
+    { text: "the copy" },
+  ]);
+  assert.deepEqual(
+    ranges.map((r) => r.text),
+    [
+      "The editor’s notes",
+      "on the cafe\u0301\u00a0menu",
+      "didn’t\nmatch",
+      "the co\u00adpy",
+    ],
+  );
+  for (const r of ranges) assert.equal(source.slice(r.start, r.end), r.text);
+  assert.equal(ranges[2].replacement, "do not match");
+  assert.deepEqual(locateHead(source, ranges[1]), { start: 4, end: 18 });
+  assert.equal(
+    annotationSegments(source, ranges)
+      .map((part) => part.text)
+      .join(""),
+    source,
+  );
+});
+
+test("quote offsets and occurrence numbers survive folded typography and invisible breaks", () => {
+  const source = '🐦  \u200b“I’m  ready”\u200b —\r\n\t"I\'m ready" and co‑op.';
+  const ranges = locateAnnotations(source, [
+    { text: '"I\'m ready"' },
+    { text: "“I’m ready”", occurrence: 2 },
+    { text: "I'm ready", occurrence: 2 },
+    { text: "co-op" },
+    { text: "\u00ad\u200b" },
+    { text: "I am ready" },
+  ]);
+  assert.deepEqual(
+    ranges.map((r) => r.text),
+    ["“I’m  ready”", '"I\'m ready"', "I'm ready", "co‑op"],
+  );
+  for (const r of ranges) assert.equal(source.slice(r.start, r.end), r.text);
+  const adjacent = locateAnnotations("“a”\u200b“b”", [
+    { text: '"a"' },
+    { text: '"b"' },
+  ]);
+  assert.deepEqual(
+    adjacent.map(({ start, end }) => [start, end]),
+    [
+      [0, 3],
+      [4, 7],
+    ],
+  );
+  assert.deepEqual(locateAnnotations("👨‍👩", [{ text: "👨👩" }]), []);
+});
+
+test("a linked phrase uses the original coordinates after repeated line breaks", () => {
+  const prefix = "birds\r\n".repeat(2000);
+  const source = prefix + "blue\r\nbirds\u200b that fly";
+  const [modifier] = locateAnnotations(source, [
+    { text: "that fly", head: "blue birds" },
+  ]);
+  assert.deepEqual(locateHead(source, modifier), {
+    start: prefix.length,
+    end: prefix.length + 11,
+  });
+  const [numbered] = locateAnnotations(source, [
+    { text: "birds", occurrence: 2000 },
+  ]);
+  assert.equal(numbered.start, prefix.length - 7);
+  assert.equal(numbered.text, "birds");
+});
+
 test("a modifier points to the nearest complete word or phrase outside its own span", () => {
   function linked(source: string, text: string, head: string) {
     const [mark] = locateAnnotations(source, [{ text, head }]);

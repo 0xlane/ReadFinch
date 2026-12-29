@@ -1,3 +1,4 @@
+import { annotationQuote, annotationSource } from "./annotation-text";
 import { t } from "./i18n";
 
 export interface Annotation {
@@ -103,12 +104,16 @@ function quoteFinder(source: string) {
 
 export function locateAnnotations(source: string, value: unknown) {
   const ranges: (Annotation & { start: number; end: number })[] = [];
+  const items = readItems(value);
+  if (!items.length) return ranges;
   const nextOccurrence = new Map<string, number>();
-  const find = quoteFinder(source);
-  for (const entry of readItems(value).slice(0, 100)) {
+  const { text, original } = annotationSource(source);
+  const find = quoteFinder(text);
+  for (const entry of items.slice(0, 100)) {
     if (!entry || typeof entry !== "object" || !("text" in entry)) continue;
-    const quote = entry.text;
-    if (typeof quote !== "string" || !quote.trim()) continue;
+    if (typeof entry.text !== "string") continue;
+    const quote = annotationQuote(entry.text);
+    if (!quote) continue;
     const occurrence = "occurrence" in entry ? entry.occurrence : undefined;
     const positions = find(quote);
     if (!positions.length) continue;
@@ -120,10 +125,10 @@ export function locateAnnotations(source: string, value: unknown) {
       occurrence > 0
         ? occurrence - 1
         : (nextOccurrence.get(quote) ?? 0) % positions.length;
-    const start = positions[index];
-    if (start === undefined) continue;
-    const end = start + quote.length;
-    const item: Annotation = { text: quote };
+    const offset = positions[index];
+    if (offset === undefined) continue;
+    const { start, end } = original(offset, offset + quote.length);
+    const item: Annotation = { text: source.slice(start, end) };
     for (const key of [
       "role",
       "note",
@@ -160,21 +165,23 @@ export function locateHead(
   source: string,
   mark: { start: number; end: number; head?: string },
 ) {
-  const head = mark.head?.trim();
+  const head = mark.head && annotationQuote(mark.head);
   if (!head) return;
-  const segments = words.segment(source);
+  const { text, original } = annotationSource(source);
+  const segments = words.segment(text);
   let nearest: { start: number; end: number } | undefined;
-  for (let from = 0; from < source.length;) {
-    const start = source.indexOf(head, from);
-    if (start < 0) break;
-    const end = start + head.length;
-    const word = segments.containing(start)!;
+  for (let from = 0; from < text.length;) {
+    const offset = text.indexOf(head, from);
+    if (offset < 0) break;
+    const limit = offset + head.length;
+    const word = segments.containing(offset)!;
     from = word.index + word.segment.length;
     if (
-      word.index !== start ||
-      (end < source.length && segments.containing(end)?.index !== end)
+      word.index !== offset ||
+      (limit < text.length && segments.containing(limit)?.index !== limit)
     )
       continue;
+    const { start, end } = original(offset, limit);
     if (end <= mark.start) nearest = { start, end };
     else if (start >= mark.end) {
       if (!nearest || start - mark.end < mark.start - nearest.end)
