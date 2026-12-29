@@ -207,10 +207,13 @@ export function ActionFields({
         : undefined,
     [action.layout, before],
   );
-  const layout =
-    before && action.layout && name && before.name !== name
-      ? renameLayoutField(action.layout, before.name, name, refs)
-      : action.layout;
+  const layout = useMemo(
+    () =>
+      before && action.layout && name && before.name !== name
+        ? renameLayoutField(action.layout, before.name, name, refs)
+        : action.layout,
+    [action.layout, before, name, refs],
+  );
   function validate(field: OutputField) {
     const error = fieldNameError(name);
     if (error) return error;
@@ -221,6 +224,11 @@ export function ActionFields({
       !fields.some((f) => f.id !== field.id && f.source === "model")
     )
       return t("至少保留一个由 AI 生成的字段");
+    if (layout === null)
+      return t(
+        "「{0}」与版式中的局部变量同名。请换一个字段名或先修改版式。",
+        name,
+      );
     if (layout && layout.length > MAX_LAYOUT_LENGTH)
       return t(
         "改名后版式会超过 {0} 个字符，请缩短字段名或版式。",
@@ -231,7 +239,7 @@ export function ActionFields({
   const validation = draft && validate(draft);
   const needsMapping = remap && mapping === undefined;
   function commit() {
-    if (!draft || validation || needsMapping) return;
+    if (!draft || validation || needsMapping || layout === null) return;
     const next = {
       ...draft,
       name,

@@ -152,6 +152,37 @@ test("layout renames respect loop and assignment scope, filters and comments", (
   const partial = "{{ Word }}{% if";
   assert.equal(renameLayoutField(partial, "Word", "changed"), partial);
 });
+test("renames detect shadowing only where the replacement stops reading the field", () => {
+  const loop = "{% for item in ctx.fields %}{{ item.name }}{% endfor %}";
+  assert.equal(
+    renameLayoutField(loop + "{{ Word }}", "Word", "item"),
+    loop + '{{ ["item"] }}',
+  );
+  assert.equal(
+    renameLayoutField("{% assign item = Word %}{{ item }}", "Word", "item"),
+    '{% assign item = ["item"] %}{{ item }}',
+  );
+  const source =
+    '{% for item in ctx.fields %}{{ item.value | default: ["Word"] }}{% endfor %}{{ Word }}';
+  assert.equal(renameLayoutField(source, "Word", "item"), null);
+  assert.equal(
+    renameLayoutField("{% assign item = 1 %}{{ Word }}", "Word", "item"),
+    null,
+  );
+  const view = noteOutput(
+    {
+      ...command,
+      outputSchema: [{ ...fields[1], name: "Word" }],
+      layout: source,
+      noteLabels: { gloss: "item" },
+    },
+    "source",
+    '{"Word":"book"}',
+  );
+  assert.equal(view.outputView?.layout, source);
+  assert.equal(view.outputView?.outputSchema[0].name, "Word");
+  assert.deepEqual(JSON.parse(view.result), { Word: "book" });
+});
 test("note column renames swap field names once without changing filters or loop variables", () => {
   const view = noteOutput(
     {

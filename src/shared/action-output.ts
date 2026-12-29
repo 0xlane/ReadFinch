@@ -230,7 +230,19 @@ export function renameLayoutFields(
     result += layout.slice(offset, start) + fieldExpression(next);
     offset = end;
   }
-  return result + layout.slice(offset);
+  if (!offset) return layout;
+  result += layout.slice(offset);
+  // A global inside a loop can become a local read after the rename. The
+  // number of global reads must stay constant, even for simultaneous swaps.
+  // Skip re-parsing while typing names that cannot occur in this layout.
+  if (
+    result.length <= MAX_LAYOUT_LENGTH &&
+    layout.includes("{%") &&
+    Array.from(names.values()).some((name) => layout.includes(name)) &&
+    layoutFieldReferences(result).length !== refs.length
+  )
+    return null;
+  return result;
 }
 
 export function renameLayoutField(

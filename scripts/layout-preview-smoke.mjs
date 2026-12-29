@@ -139,7 +139,7 @@ async function checkLayoutLimit() {
 }
 async function checkScopedRename() {
   const loop = "{% for 词义 in ctx.fields %}<i>{{ 词义.name }}</i>{% endfor %}";
-  const lookup = "<p>{{ 缺省 | default: 词义 }}</p>";
+  const lookup = "{% assign item = 1 %}<p>{{ 缺省 | default: 词义 }}</p>";
   await edit();
   const code = studio.getByRole("textbox", {
     name: "HTML + Liquid",
@@ -154,13 +154,19 @@ async function checkScopedRename() {
   await btn(studio, "关闭").click();
   await btn(main, "编辑字段「词义」").click();
   const editor = dialog("编辑输出字段");
-  await editor.getByLabel("字段名", { exact: true }).fill("说明");
+  const name = editor.getByLabel("字段名", { exact: true });
+  await name.fill("item");
+  assert.ok(await btn(editor, "保存").isDisabled());
+  assert.match(await editor.getByRole("alert").innerText(), /item.*局部变量/);
+  await name.press("Enter");
+  assert.ok(await editor.isVisible());
+  await name.fill("说明");
   await btn(editor, "保存").click();
   await waitForConfig(
     main,
     (c) =>
       c.actions.find((a) => a.id === "preview-test")?.layout ===
-      loop + '<p>{{ 缺省 | default: ["说明"] }}</p>',
+      loop + '{% assign item = 1 %}<p>{{ 缺省 | default: ["说明"] }}</p>',
   );
   assert.equal(await preview.locator(".layout-warning").count(), 0);
   assert.deepEqual(await preview.locator(".action-card i").allTextContents(), [

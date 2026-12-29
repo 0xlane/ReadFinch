@@ -889,6 +889,7 @@
   "替换当前版式？": "Replace this layout?",
   "替换": "Replace",
   "版式输出过长": "Layout output is too long.",
+  "「{0}」与版式中的局部变量同名。请换一个字段名或先修改版式。": "“{0}” conflicts with a local variable in the layout. Choose another field name or edit the layout first.",
   "改名后版式会超过 {0} 个字符，请缩短字段名或版式。": "Renaming this field would exceed the {0}-character layout limit. Shorten the name or the layout.",
   "版式最多可包含 {0} 个字符，已保留原内容。": "Layouts can contain up to {0} characters. Your previous content was kept.",
   "版式无法显示，已使用字段列表。": "This layout could not render. Showing fields instead.",

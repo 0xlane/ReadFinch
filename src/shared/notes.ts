@@ -89,9 +89,10 @@ export function noteOutput(
       ),
     ),
   );
-  // Long column labels can push a valid card past the storage limit. Keep
-  // its original schema and JSON together. The mapped cells are independent.
+  // A column label may shadow a variable or exceed the storage limit. Keep
+  // the original schema and JSON together. The mapped cells are independent.
   const keepOriginal =
+    layout === null ||
     (layout?.length ?? 0) > MAX_LAYOUT_LENGTH ||
     result.length > MAX_NOTE_RESULT_LENGTH;
   return {
