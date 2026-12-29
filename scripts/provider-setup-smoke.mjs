@@ -11,6 +11,7 @@ await mkdir(dir, { recursive: true });
 console.log(dir);
 const requests = [];
 let usedCustomAuth = false;
+let usedEditedKey = false;
 const server = createServer(async (req, res) => {
   if (req.method === "GET") {
     res
@@ -21,6 +22,7 @@ const server = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   requests.push(JSON.parse(raw));
+  usedEditedKey = req.headers.authorization === "Bearer local-test-updated";
   usedCustomAuth = req.headers.authorization === "Bearer local-header-fixture";
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end(
@@ -180,15 +182,26 @@ try {
   assert.equal(await back.count(), 0);
   await setKey("local-test-fixture");
   await run.waitFor();
-  await closeSettings();
-  assert.equal(await visible(), true);
-  await button(panel, "取消置顶").click();
-  assert.equal(requests.length, 0);
+  // Only leaving settings can flush this edit. A pinned panel can send the
+  // next request before the usual 650 ms debounce has elapsed.
+  const start = Date.now();
+  await main.clock.install({ time: start });
+  await main.clock.pauseAt(start + 5000);
+  try {
+    await main.locator("#provider-key").fill("local-test-updated");
+    await closeSettings();
+    assert.equal(await visible(), true);
+    await button(panel, "取消置顶").click();
+    assert.equal(requests.length, 0);
+    await run.click();
+    await panel.getByText("Fixture translation").waitFor();
+    assert.ok(usedEditedKey, "The first request must use the edited API key");
+  } finally {
+    await main.clock.resume();
+  }
   console.log(
-    "Pinned panels stay open and react to credential removal and replacement",
+    "Pinned panels stay open and immediately use the updated credential",
   );
-  await run.click();
-  await panel.getByText("Fixture translation").waitFor();
   assert.equal(requests.length, 1);
   assert.equal(requests[0].model, second.model);
   assert.ok(JSON.stringify(requests[0].messages).includes(draft));

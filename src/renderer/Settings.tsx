@@ -66,6 +66,24 @@ const cacheDurations = [
   [1440, "24 小时"],
 ] as const;
 
+// A pinned panel or another application can use these settings immediately.
+// A tray close may skip DOM blur or fire both blur and the native hide event.
+function saveAfterEdit(save: () => void, delay: number) {
+  function flush() {
+    cancel();
+    save();
+  }
+  const timer = setTimeout(flush, delay);
+  const off = window.readfinch.on("hidden", flush);
+  window.addEventListener("blur", flush);
+  function cancel() {
+    clearTimeout(timer);
+    off();
+    window.removeEventListener("blur", flush);
+  }
+  return cancel;
+}
+
 function ExcludedAppsInput({
   apps,
   target,
@@ -300,18 +318,7 @@ export function Settings({
       return;
     }
     setAutoState("待保存…");
-    const timer = setTimeout(savePending, 400);
-    // Switching applications can leave the textarea focused. Apply pending
-    // selection rules before the user starts reading in the next window.
-    const flush = () => {
-      clearTimeout(timer);
-      savePending();
-    };
-    window.addEventListener("blur", flush);
-    return () => {
-      clearTimeout(timer);
-      window.removeEventListener("blur", flush);
-    };
+    return saveAfterEdit(savePending, 400);
   }, [draft, snapshot.revision, dirty]);
   useEffect(() => {
     const pending = Object.entries(keys)
@@ -319,7 +326,7 @@ export function Settings({
       .map(([id, value]) => [id, value, keyScopes.current[id]] as const);
     if (!pending.length) return;
     setAutoState("待保存…");
-    const timer = setTimeout(
+    return saveAfterEdit(
       () =>
         void (async () => {
           await save();
@@ -342,7 +349,6 @@ export function Settings({
         }),
       650,
     );
-    return () => clearTimeout(timer);
   }, [keys]);
   async function credential(id: string) {
     const value = latest.current.keys[id] ?? "";
@@ -441,7 +447,7 @@ export function Settings({
   useEffect(() => {
     if (!syncDirty) return;
     setAutoState("待保存…");
-    const timer = setTimeout(
+    return saveAfterEdit(
       () =>
         void saveDav().catch((error) => {
           setAutoState("待完善");
@@ -449,7 +455,6 @@ export function Settings({
         }),
       500,
     );
-    return () => clearTimeout(timer);
   }, [sync, syncDirty]);
   const modelCatalog = {
     catalogs,
