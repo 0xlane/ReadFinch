@@ -31,7 +31,7 @@ import { ProviderSwitch } from "./provider-ui";
 import { ActionDialog, ActionFields, TextTokens } from "./ActionFields";
 import { ActionLayoutEditor } from "./ActionLayoutEditor";
 import { ActionAIHelper } from "./ActionAIHelper";
-import { isComposing } from "./keyboard";
+import { reorderWithArrows } from "./keyboard";
 import { useSettingsRail } from "./useSettingsRail";
 import "./commands.css";
 
@@ -175,6 +175,7 @@ export function Actions({
             tabIndex={0}
             role="button"
             aria-label={t("移动指令「{0}」", actionLabel(a))}
+            aria-keyshortcuts="ArrowUp ArrowDown"
             title={t("拖动或使用上下方向键排序")}
             onDragStart={(e) => {
               dragging.current = a.id;
@@ -182,25 +183,13 @@ export function Actions({
               e.dataTransfer.effectAllowed = "move";
             }}
             onDragEnd={() => (dragging.current = "")}
-            onKeyDown={(e) => {
-              if (isComposing(e.nativeEvent)) return;
-              if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-                e.preventDefault();
+            onKeyDown={(e) =>
+              reorderWithArrows(e, (step) => {
                 const list = items.filter((i) => !builtinId(i.id)),
-                  other =
-                    list[
-                      list.findIndex((i) => i.id === a.id) +
-                        (e.key === "ArrowUp" ? -1 : 1)
-                    ];
-                if (!other) return;
-                const handle = e.currentTarget;
-                move(a.id, other.id);
-                requestAnimationFrame(() => {
-                  if (document.activeElement === handle)
-                    handle.parentElement?.scrollIntoView({ block: "nearest" });
-                });
-              }
-            }}
+                  other = list[list.findIndex((i) => i.id === a.id) + step];
+                if (other) move(a.id, other.id);
+              })
+            }
           >
             <GripVertical size={14} />
           </span>

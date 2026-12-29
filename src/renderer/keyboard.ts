@@ -6,6 +6,29 @@ export function isComposing(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
 }
 
+export function reorderWithArrows(
+  event: ReactKeyboardEvent<HTMLElement>,
+  move: (step: -1 | 1) => void,
+) {
+  if (
+    (event.key !== "ArrowUp" && event.key !== "ArrowDown") ||
+    isComposing(event.nativeEvent) ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+  event.preventDefault();
+  const handle = event.currentTarget;
+  move(event.key === "ArrowUp" ? -1 : 1);
+  // React retains focus on a keyed handle even after moving it off screen.
+  requestAnimationFrame(() => {
+    if (document.activeElement === handle)
+      handle.parentElement?.scrollIntoView({ block: "nearest" });
+  });
+}
+
 // Native buttons turn held Enter into repeated clicks. A toggle that
 // starts a request should react once until the key is released.
 export function guardToggleKey(event: ReactKeyboardEvent<HTMLButtonElement>) {

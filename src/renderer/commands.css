@@ -57,8 +57,10 @@
   cursor: grab;
   flex: none;
 }
-.command-grip:focus-visible {
+.command-grip:focus-visible,
+.field-grip:focus-visible {
   outline: 2px solid var(--accent);
+  outline-offset: 1px;
   border-radius: 3px;
 }
 .command-editor .command-tabs {
@@ -208,6 +210,7 @@
 }
 .schema-row {
   display: flex;
+  scroll-margin-block: 8px;
   gap: 8px;
   align-items: center;
   min-width: 0;

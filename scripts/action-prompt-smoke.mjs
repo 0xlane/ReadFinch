@@ -46,6 +46,14 @@ for (let i = 1; i <= 24; i++)
     id: "entry-" + i,
     name: "指令 " + i,
   });
+originalAction.outputSchema = [
+  ...originalAction.outputSchema,
+  ...Array.from({ length: 16 }, (_, i) => ({
+    ...originalAction.outputSchema[0],
+    id: "field-" + i,
+    name: "字段 " + i,
+  })),
+];
 config.appearance.theme = "light";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
@@ -150,6 +158,7 @@ try {
   await grip.focus();
   await grip.dispatchEvent("keydown", { key: "ArrowDown", isComposing: true });
   await grip.dispatchEvent("keydown", { key: "ArrowDown", keyCode: 229 });
+  await grip.dispatchEvent("keydown", { key: "ArrowDown", shiftKey: true });
   for (let i = 0; i < 16; i++) await main.keyboard.press("ArrowDown");
   await waitForConfig(
     main,
@@ -263,6 +272,38 @@ try {
   });
   console.log(
     "Dragging a command or field over editor text never inserts internal IDs, and dropping on a row still reorders it.",
+  );
+  await body.focus();
+  for (const flags of [
+    { isComposing: true },
+    { keyCode: 229 },
+    { ctrlKey: true },
+  ])
+    await body.dispatchEvent("keydown", { key: "ArrowDown", ...flags });
+  for (const [key, steps, index] of [
+    ["ArrowDown", 14, 15],
+    ["ArrowUp", 15, 0],
+  ]) {
+    for (let i = 0; i < steps; i++) await main.keyboard.press(key);
+    await waitForConfig(
+      main,
+      (c) =>
+        c.actions.find((a) => a.id === id)?.outputSchema[index]?.id === "body",
+    );
+    assert.ok(
+      await body.evaluate((el) => {
+        const row = el.closest(".schema-row").getBoundingClientRect();
+        const view = el.closest(".settings-content").getBoundingClientRect();
+        return (
+          document.activeElement === el &&
+          row.top >= view.top &&
+          row.bottom <= view.bottom
+        );
+      }),
+    );
+  }
+  console.log(
+    "Only unmodified arrows move fields and each moved row stays fully visible.",
   );
   const original = "A".repeat(74) + "🐦雀名测试";
   await name.fill(original);

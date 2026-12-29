@@ -11,6 +11,7 @@ import { t } from "../shared/i18n";
 import type { Action } from "../shared/config";
 import type { LocalNotebase } from "../shared/notebases";
 import { NoteColumnSelect } from "./NoteColumnSelect";
+import { reorderWithArrows } from "./keyboard";
 import {
   fieldNameError,
   layoutFieldReferences,
@@ -346,6 +347,7 @@ export function ActionFields({
                 draggable
                 title={t("拖动或使用上下方向键排序")}
                 aria-label={t("移动字段「{0}」", f.name)}
+                aria-keyshortcuts="ArrowUp ArrowDown"
                 onDragStart={(e) => {
                   dragging.current = f.id;
                   e.dataTransfer.effectAllowed = "move";
@@ -354,12 +356,9 @@ export function ActionFields({
                   dragging.current = "";
                   setDragOver("");
                 }}
-                onKeyDown={(e) => {
-                  if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-                    e.preventDefault();
-                    move(f.id, i + (e.key === "ArrowUp" ? -1 : 1));
-                  }
-                }}
+                onKeyDown={(e) =>
+                  reorderWithArrows(e, (step) => move(f.id, i + step))
+                }
               >
                 <GripVertical size={15} />
               </span>
