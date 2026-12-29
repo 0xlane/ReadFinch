@@ -299,7 +299,10 @@ function credentialScope(id: string, providers = store.config.providers) {
       : undefined;
   return profile?.endpoint.replace(/\/+$/, "") ?? "missing";
 }
-const owners = new Map<string, number>();
+const owners = new Map<
+  string,
+  { webContentsId: number; kind: JobEvent["kind"] }
+>();
 async function credentials(provider: { id: string; endpoint: string }) {
   const scope = provider.endpoint.replace(/\/+$/, "");
   const [key, raw] = await Promise.all([
@@ -515,7 +518,7 @@ function cancelWindowJobs(win: BrowserWindow | undefined) {
   if (state) state.lastSuggestions = undefined;
   cancelSuggestion(win);
   for (const [id, owner] of owners)
-    if (owner === win.webContents.id) {
+    if (owner.webContentsId === win.webContents.id) {
       jobs.cancel(id);
       owners.delete(id);
     }
@@ -765,7 +768,7 @@ function createWindow(
     windows.delete(win);
     cancelSuggestion(win);
     for (const [id, owner] of owners)
-      if (owner === ownerId) {
+      if (owner.webContentsId === ownerId) {
         jobs.cancel(id);
         owners.delete(id);
       }
@@ -1787,7 +1790,8 @@ async function beginJob(
   jobId.parse(id);
   const controller = jobs.begin(id);
   cancelSuggestion(win);
-  owners.set(id, win.webContents.id);
+  const owner = { webContentsId: win.webContents.id, kind };
+  owners.set(id, owner);
   const emit = (event: Partial<JobEvent>) => {
     if (jobs.active(id, controller))
       send(win, "job", { id, kind, status: "streaming", ...event });
@@ -1838,24 +1842,29 @@ async function beginJob(
     .finally(() => {
       clearTimeout(timer);
       jobs.finish(id, controller);
-      owners.delete(id);
+      if (owners.get(id) === owner) owners.delete(id);
     });
 }
 async function recognize(
   win: BrowserWindow,
   id: string,
   profileId: string,
-  dataUrl: string,
+  source: string | (() => Promise<string>),
   refresh = false,
 ) {
   const profile = ocrProfiles(store.config).find((p) => p.id === profileId);
   if (!profile) throw Error(t("OCR 服务不存在"));
   if (
-    !/^data:image\/(png|jpeg|webp);base64,/.test(dataUrl) ||
-    dataUrl.length > 32_000_000
+    typeof source === "string" &&
+    (!/^data:image\/(png|jpeg|webp);base64,/.test(source) ||
+      source.length > 32_000_000)
   )
     throw Error(t("图片格式或大小无效"));
   await beginJob(win, id, "ocr", async (signal, emit) => {
+    // Rendering the sample takes time. Register the job before it starts
+    // so a stopped test cannot send the image after a provider switch.
+    const dataUrl = typeof source === "string" ? source : await source();
+    signal.throwIfAborted();
     if (profile.kind === "offline") {
       const image = nativeImage.createFromDataURL(dataUrl);
       const size = image.getSize();
@@ -2726,10 +2735,11 @@ async function handle(
     case "cancel": {
       const id = jobId.parse(arg.id);
       if (panels.has(win)) cancelSuggestion(win, id);
-      if (owners.get(id) === win.webContents.id) {
+      const owner = owners.get(id);
+      if (owner?.webContentsId === win.webContents.id) {
         jobs.cancel(id);
         owners.delete(id);
-        send(win, "job", { id, kind: "text", status: "cancelled" });
+        send(win, "job", { id, kind: owner.kind, status: "cancelled" });
       }
       return;
     }
@@ -2833,7 +2843,7 @@ async function handle(
         win,
         jobId.parse(arg.id),
         z.string().parse(arg.profileId),
-        await visionTestImage(),
+        visionTestImage,
         true,
       );
     case "imageInput": {
