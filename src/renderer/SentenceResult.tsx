@@ -2,6 +2,7 @@ import {
   Fragment,
   type PointerEvent,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -73,7 +74,10 @@ export function SentenceResult({
       inline: "nearest",
     });
   });
-  const ranges = locateAnnotations(source, marks);
+  const ranges = useMemo(
+    () => locateAnnotations(source, marks),
+    [source, marks],
+  );
   if (!ranges.length) return <p className="sentence-original">{source}</p>;
   const modifiers = ranges.filter(isSentenceModifier);
   const collapsed = modifiers.filter(

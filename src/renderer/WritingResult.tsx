@@ -46,8 +46,12 @@ export function WritingResult({
   }, [source, revision, pending]);
   const revisedParts = comparison?.byLine ? undefined : comparison?.parts;
   const summary = string(data.explanation || data.summary);
-  const ranges = locateAnnotations(source, data.annotations).sort(
-    (a, b) => a.start - b.start,
+  const ranges = useMemo(
+    () =>
+      locateAnnotations(source, data.annotations).sort(
+        (a, b) => a.start - b.start,
+      ),
+    [source, data.annotations],
   );
   const canPractice = !unchanged || ranges.some((mark) => mark.tier !== "good");
   const hideFixes = canPractice && studyMode;

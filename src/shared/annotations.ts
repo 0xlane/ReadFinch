@@ -65,28 +65,63 @@ function readItems(value: unknown): unknown[] {
   }
 }
 
+// "he" in "The" should not count as the first pronoun. Keep offsets in
+// UTF-16, and leave scripts that routinely omit spaces free to match inside
+// a run of characters.
+function wordInteriors(source: string) {
+  const wordRun =
+    /(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}])[\p{L}\p{M}\p{N}]){2,}/gu;
+  const inside = new Uint8Array(source.length);
+  for (const match of source.matchAll(wordRun))
+    inside.fill(1, match.index + 1, match.index + match[0].length);
+  return inside;
+}
+
+function quoteFinder(source: string) {
+  let inside: Uint8Array | undefined;
+  const matches = new Map<string, number[]>();
+  return (quote: string) => {
+    const known = matches.get(quote);
+    if (known) return known;
+    const whole: number[] = [],
+      fragments: number[] = [];
+    for (
+      let at = source.indexOf(quote);
+      at >= 0;
+      at = source.indexOf(quote, at + quote.length)
+    ) {
+      inside ??= wordInteriors(source);
+      if (inside[at] || inside[at + quote.length]) fragments.push(at);
+      else whole.push(at);
+    }
+    // Writing feedback can deliberately target a suffix or part of a word.
+    const positions = whole.length ? whole : fragments;
+    matches.set(quote, positions);
+    return positions;
+  };
+}
+
 export function locateAnnotations(source: string, value: unknown) {
   const ranges: (Annotation & { start: number; end: number })[] = [];
   const nextOccurrence = new Map<string, number>();
+  const find = quoteFinder(source);
   for (const entry of readItems(value).slice(0, 100)) {
     if (!entry || typeof entry !== "object" || !("text" in entry)) continue;
     const quote = entry.text;
     if (typeof quote !== "string" || !quote.trim()) continue;
     const occurrence = "occurrence" in entry ? entry.occurrence : undefined;
-    let start = source.indexOf(quote, nextOccurrence.get(quote) ?? 0);
-    if (
+    const positions = find(quote);
+    if (!positions.length) continue;
+    // Several roles can describe a single literal span. Only cycle through
+    // matches for implicit repeats, never for an explicit out-of-range index.
+    const index =
       typeof occurrence === "number" &&
       Number.isInteger(occurrence) &&
       occurrence > 0
-    ) {
-      start = source.indexOf(quote);
-      for (let n = 1; start >= 0 && n < occurrence; n++)
-        start = source.indexOf(quote, start + quote.length);
-    } else if (start < 0 && nextOccurrence.has(quote)) {
-      // Several roles can describe a single literal span.
-      start = source.indexOf(quote);
-    }
-    if (start < 0) continue;
+        ? occurrence - 1
+        : (nextOccurrence.get(quote) ?? 0) % positions.length;
+    const start = positions[index];
+    if (start === undefined) continue;
     const end = start + quote.length;
     const item: Annotation = { text: quote };
     for (const key of [
@@ -112,7 +147,7 @@ export function locateAnnotations(source: string, value: unknown) {
       if (category) item.tier = category[2];
     }
     ranges.push({ ...item, start, end });
-    nextOccurrence.set(quote, end);
+    nextOccurrence.set(quote, index + 1);
   }
   return ranges;
 }

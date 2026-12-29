@@ -87,6 +87,46 @@ test("nested, out-of-order and repeated literal annotations remain individually 
   assert.deepEqual(locateAnnotations(source, "invalid"), []);
 });
 
+test("pronouns and numbered repeats skip occurrences inside other words", () => {
+  const source = "The editor said he knew he could help.";
+  const repeated = locateAnnotations(source, [
+    { text: "The editor" },
+    { text: "he" },
+    { text: "he" },
+    { text: "he", occurrence: 2 },
+    { text: "he", occurrence: 3 },
+    { text: "he" },
+  ]);
+  assert.deepEqual(
+    repeated.map((mark) => mark.start),
+    [0, 16, 24, 24, 16],
+  );
+  assert.equal(annotationSegments(source, repeated)[0].text, "The editor");
+  const [verb] = locateAnnotations("He knows I know.", [{ text: "know" }]);
+  assert.equal(verb.start, 11);
+  const [contracted] = locateAnnotations("The day he’ll come.", [
+    { text: "he" },
+  ]);
+  assert.equal(contracted.start, 8);
+  const [word] = locateAnnotations("déjà là, à côté", [{ text: "à" }]);
+  assert.equal(word.start, 9);
+});
+
+test("annotations can still target parts of words and scripts without spaces", () => {
+  const [suffix] = locateAnnotations("He walkes.", [{ text: "es", fix: "s" }]);
+  assert.deepEqual([suffix.start, suffix.end, suffix.replacement], [7, 9, "s"]);
+  const [han] = locateAnnotations("🐦读书时看书，书。", [
+    { text: "书", occurrence: 2 },
+  ]);
+  assert.equal(han.start, 6);
+  const [kana] = locateAnnotations("あなたとわたし、た。", [{ text: "た" }]);
+  assert.equal(kana.start, 2);
+  const [phrase] = locateAnnotations("They said he’d go, then he’d go.", [
+    { text: "he’d go" },
+  ]);
+  assert.equal(phrase.start, 10);
+});
+
 test("a modifier points to the nearest complete word or phrase outside its own span", () => {
   function linked(source: string, text: string, head: string) {
     const [mark] = locateAnnotations(source, [{ text, head }]);
