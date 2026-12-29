@@ -1,0 +1,214 @@
+// Run with node --import tsx scripts/command-notes-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+import { waitForConfig } from "./wait-for-config.mjs";
+
+const dir = path.resolve(".local/notemap-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+config.actions.push({
+  ...config.actions.find((a) => a.id === "dictionary"),
+  id: "notes-test",
+  name: "映射测试",
+  format: "markdown",
+  pinned: false,
+  outputSchema: [
+    {
+      id: "selected",
+      name: "原文",
+      type: "string",
+      source: "selection",
+      description: "",
+    },
+    {
+      id: "body",
+      name: "释义",
+      type: "string",
+      source: "model",
+      description: "Meaning",
+    },
+    {
+      id: "score",
+      name: "分数",
+      type: "number",
+      source: "model",
+      description: "Score",
+    },
+  ],
+  sample: undefined,
+  layout: undefined,
+});
+const initial = config.actions.at(-1);
+
+initial.noteConnection = {
+  providerId: "local",
+  notebaseId: "test",
+  mappings: { selected: "original", body: "meaning", score: "rating" },
+};
+config.localNotebases.push({
+  id: "test",
+  name: "练习册",
+  columns: [
+    { id: "original", name: "原文", type: "string" },
+    { id: "meaning", name: "解释", type: "string" },
+    { id: "rating", name: "评分", type: "number" },
+    { id: "comment", name: "评语", type: "string" },
+  ],
+});
+config.noteSuggestion.enabled = false;
+const server = createServer(async (req, res) => {
+  let raw = "";
+  for await (const chunk of req) raw += chunk;
+  const schema = JSON.parse(raw).response_format.json_schema.schema;
+  const values = Object.fromEntries(
+    schema.required.map((key) => [
+      key,
+      key === "分数"
+        ? schema.properties[key].type.includes("number")
+          ? 0
+          : "不错"
+        : "新的含义",
+    ]),
+  );
+  res.writeHead(200, { "Content-Type": "text/event-stream" });
+  res.end(
+    "data: " +
+      JSON.stringify({
+        choices: [{ delta: { content: JSON.stringify(values) } }],
+      }) +
+      "\n\ndata: [DONE]\n\n",
+  );
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+server.unref();
+Object.assign(config.providers[0], {
+  model: "notes-fixture",
+  endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
+  requiresKey: false,
+});
+
+config.appearance.theme = "light";
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await electron.launch({
+  args: [".", "--settings", "--data-dir=" + dir],
+  env,
+});
+const main = await app.firstWindow();
+main.setDefaultTimeout(5000);
+const errors = [];
+main.on("pageerror", (error) => errors.push(error.message));
+app.on("window", (page) => page.on("pageerror", (e) => errors.push(e.message)));
+const btn = (page, name) => page.getByRole("button", { name, exact: true });
+const dialog = (name) => main.getByRole("dialog", { name, exact: true });
+const call = (method, arg) =>
+  main.evaluate(({ method, arg }) => window.readfinch.call(method, arg), {
+    method,
+    arg,
+  });
+const current = (c) => c.actions.find((a) => a.id === initial.id);
+const tab = (name) => main.getByRole("tab", { name, exact: true });
+const testSave = async (text) => {
+  await call("panelOpen", { source: "action-test", actionId: initial.id });
+  const isPanel = (w) => w.url().includes("mode=panel");
+  const panel =
+    app.windows().find(isPanel) ?? (await app.waitForEvent("window", isPanel));
+  panel.setDefaultTimeout(5000);
+  await panel.getByLabel("原文", { exact: true }).fill(text);
+  await btn(panel, "测试「映射测试」").click();
+  await btn(panel, "保存到本地笔记库").click();
+  const view = btn(panel, "在笔记库中查看");
+
+  await view.click();
+  await main.locator(".note-detail").waitFor();
+  const list = await call("notesList", {
+    search: text,
+    notebook: "练习册",
+    offset: 0,
+  });
+  assert.equal(list.total, 1);
+  const note = await call("noteGet", { id: list.notes[0].id });
+
+  await call("settingsOpen", { tab: "actions", actionId: initial.id });
+  await main.locator(".output-fields").waitFor();
+  return note;
+};
+try {
+  await main.locator(".settings-content").waitFor();
+  await call("settingsOpen", { tab: "actions", actionId: initial.id });
+  await main.locator(".output-fields").waitFor();
+  const first = await testSave("First sentence");
+  const del = btn(main, "删除字段「分数」");
+  await del.click();
+  const confirm = dialog("删除输出字段？");
+  assert.match(await confirm.innerText(), /笔记库映射/);
+  await btn(confirm, "取消").click();
+  assert.equal(await main.locator(".schema-row").count(), 3);
+  await del.click();
+  await btn(confirm, "删除").click();
+  await waitForConfig(main, (c) => current(c)?.outputSchema.length === 2);
+  const updated = (await call("snapshot")).config;
+  assert.deepEqual(current(updated).noteConnection.mappings, {
+    selected: "original",
+    body: "meaning",
+  });
+  assert.deepEqual(updated.localNotebases, config.localNotebases);
+  await tab("笔记库").click();
+  assert.equal(
+    await main.getByText("指令字段已删除", { exact: true }).count(),
+    0,
+  );
+  await tab("配置").click();
+  const next = await testSave("Second sentence");
+  assert.deepEqual(next.cells, {
+    original: "Second sentence",
+    meaning: "新的含义",
+  });
+  assert.deepEqual(first.cells, {
+    ...next.cells,
+    original: "First sentence",
+    rating: 0,
+  });
+  assert.deepEqual(
+    (await call("noteGet", { id: first.id })).cells,
+    first.cells,
+  );
+  console.log(
+    "Removing a mapped field keeps older notes intact and newer results save without repairs.",
+  );
+  await tab("笔记库").click();
+  await main
+    .getByLabel("映射字段「释义」", { exact: true })
+    .selectOption("!skip");
+  await tab("配置").click();
+  await btn(main, "删除字段「原文」").click();
+  assert.match(await confirm.innerText(), /重新映射字段/);
+  await btn(confirm, "取消").click();
+  await waitForConfig(
+    main,
+    (c) => current(c)?.noteConnection?.mappings.body === null,
+  );
+  const afterCancel = current((await call("snapshot")).config);
+  assert.equal(afterCancel.noteConnection.mappings.selected, "original");
+  assert.equal(afterCancel.outputSchema.length, 2);
+  assert.deepEqual(errors, []);
+} catch (error) {
+  await main
+    .screenshot({ path: path.join(dir, "failure.png") })
+    .catch(() => {});
+  throw error;
+} finally {
+  await app.close();
+  server.closeAllConnections();
+  server.close();
+}

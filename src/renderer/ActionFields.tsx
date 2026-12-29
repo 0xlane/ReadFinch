@@ -428,6 +428,23 @@ export function ActionFields({
           close={() => setDeleting(null)}
         >
           <p>{t("将从本指令移除「{0}」。", deleting.name)}</p>
+          {action.noteConnection?.mappings[deleting.id] && (
+            <>
+              <p className="hint">
+                {t(
+                  "同时移除此字段的笔记库映射。笔记库的列和已保存的笔记不受影响。",
+                )}
+              </p>
+              {!fields.some(
+                (f) =>
+                  f.id !== deleting.id && action.noteConnection?.mappings[f.id],
+              ) && (
+                <p className="form-error">
+                  {t("删除后需在「笔记库」中重新映射字段，才能保存新笔记。")}
+                </p>
+              )}
+            </>
+          )}
           <footer>
             <button className="secondary" onClick={() => setDeleting(null)}>
               {t("取消")}
@@ -436,13 +453,19 @@ export function ActionFields({
               className="secondary danger"
               onClick={() => {
                 const values = { ...action.sample?.values },
-                  noteLabels = { ...action.noteLabels };
+                  noteLabels = { ...action.noteLabels },
+                  mappings = { ...action.noteConnection?.mappings };
                 delete values[deleting.id];
                 delete noteLabels[deleting.id];
+                delete mappings[deleting.id];
                 update({
                   outputSchema: fields.filter((f) => f.id !== deleting.id),
                   sample: action.sample && { ...action.sample, values },
                   noteLabels,
+                  noteConnection: action.noteConnection && {
+                    ...action.noteConnection,
+                    mappings,
+                  },
                   noteTitleField:
                     action.noteTitleField === deleting.id
                       ? undefined
