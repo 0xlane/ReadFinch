@@ -216,7 +216,7 @@ export class LocalNotes {
     // index and a cheap separate count without materializing the full list.
     const rows = db
       .prepare(
-        "SELECT id, created, substr(coalesce(nullif(title,''),source),1,160) AS source, actionName, notebook" +
+        "SELECT id, created, substr(coalesce(nullif(title,''),source),1,160) AS source, actionName, notebook, notebaseId" +
           (query ? ", count(*) OVER () AS hits" : "") +
           " FROM notes" +
           where +
@@ -237,9 +237,13 @@ export class LocalNotes {
       notes: rows.map(({ hits, ...note }) => note),
       offset,
       total,
+      // For books no longer in settings, use the last name saved under each
+      // ID. A lexical maximum can silently select a long-retired name.
       destinations: db
         .prepare(
-          "SELECT notebaseId AS id, max(notebook) AS name FROM notes WHERE notebaseId IS NOT NULL GROUP BY notebaseId ORDER BY name",
+          `SELECT notebaseId AS id, notebook AS name FROM notes WHERE rowid IN (
+            SELECT max(rowid) FROM notes WHERE notebaseId IS NOT NULL GROUP BY notebaseId
+          ) ORDER BY name, id`,
         )
         .all()
         .map((r) => ({ id: String(r.id), name: String(r.name) })),

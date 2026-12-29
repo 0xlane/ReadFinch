@@ -343,12 +343,15 @@ export function LocalNotebook({
       current = false;
     };
   }, [selected]);
-  const destinations = [
-    ...books,
-    ...(data?.destinations ?? []).filter(
-      (b) => !books.some((known) => known.id === b.id),
-    ),
-  ];
+  const destinations = useMemo(() => {
+    const names = new Map(books.map((b) => [b.id, b.name]));
+    for (const b of data?.destinations ?? [])
+      if (!names.has(b.id)) names.set(b.id, b.name);
+    return names;
+  }, [books, data?.destinations]);
+  function notebookLabel(summary: NoteSummary) {
+    return destinations.get(summary.notebaseId ?? "") ?? summary.notebook;
+  }
   return (
     <div
       className="page providers-page notebook-page"
@@ -409,9 +412,9 @@ export function LocalNotebook({
           }}
         >
           <option value="">{t("全部笔记本")}</option>
-          {destinations.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.name}
+          {Array.from(destinations, ([id, name]) => (
+            <option key={id} value={id}>
+              {name}
             </option>
           ))}
         </select>
@@ -446,7 +449,7 @@ export function LocalNotebook({
                     <span className="note-identity">
                       <strong>{n.source}</strong>
                       <small>
-                        {n.notebook} · {n.actionName}
+                        {notebookLabel(n)} · {n.actionName}
                       </small>
                     </span>
                     <time>
@@ -503,7 +506,9 @@ export function LocalNotebook({
                         <button
                           className="text-button danger"
                           aria-haspopup="dialog"
-                          onClick={() => setConfirming(n)}
+                          onClick={() =>
+                            setConfirming({ ...n, notebook: notebookLabel(n) })
+                          }
                         >
                           <Trash2 size={14} />
                           {t("删除笔记")}

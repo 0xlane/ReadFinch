@@ -189,6 +189,7 @@ test("notebook search matches displayed titles and multilingual content literall
     const page = notes.list({ ...query, search });
     assert.equal(page.total, 1, search);
     assert.equal(page.notes[0].id, id);
+    assert.equal(page.notes[0].notebaseId, "book-a");
     assert.equal(page.notes[0].source, input.title);
   }
   assert.equal(notes.list({ ...query, search: "100xxoff" }).total, 0);
@@ -196,6 +197,36 @@ test("notebook search matches displayed titles and multilingual content literall
   assert.equal(notes.list({ ...query, search: "  " }).total, 1);
   assert.equal(notes.list({ ...query, search: "été", offset: 30 }).total, 1);
   assert.equal(notes.get(id)?.excerpt, input.excerpt);
+  notes.close();
+});
+test("notebook destinations follow the last saved names without modifying older notes", () => {
+  const notes = new LocalNotes(":memory:");
+  const note: NoteInput = {
+    actionId: "translate",
+    actionName: "Translate",
+    notebook: "Z",
+    notebaseId: "first",
+    format: "markdown",
+    source: "First entry",
+    result: "Translation",
+    sourceApp: "",
+    model: "",
+    targetLanguage: "",
+  };
+  const [old] = notes.saveMany([
+    note,
+    { ...note, notebook: "A", source: "Second entry" },
+    { ...note, notebook: "A", notebaseId: "second" },
+    { ...note, notebaseId: undefined },
+  ]);
+  const page = notes.list({ offset: 0, notebook: "", search: "" });
+  assert.deepEqual(page.destinations, [
+    { id: "first", name: "A" },
+    { id: "second", name: "A" },
+  ]);
+  assert.equal(page.notes[0].notebaseId, null);
+  assert.equal(page.notes.at(-1)?.notebaseId, "first");
+  assert.equal(notes.get(old)?.notebook, "Z");
   notes.close();
 });
 test("v6 migration retires only untouched sample commands and recognizes custom model IDs", () => {

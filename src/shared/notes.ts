@@ -175,7 +175,7 @@ export type LocalNote = NoteInput & { id: string; created: number };
 export type NoteSummary = Pick<
   LocalNote,
   "id" | "created" | "source" | "actionName" | "notebook"
->;
+> & { notebaseId: string | null };
 export type NoteQuery = {
   search: string;
   notebook: string;

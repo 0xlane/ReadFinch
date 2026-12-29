@@ -14,6 +14,13 @@ console.log(dir);
 const config = defaultConfig();
 config.appearance.language = "zh-CN";
 config.selection.automatic = false;
+config.localNotebases = [
+  {
+    id: "reading-a",
+    name: "取消",
+    columns: [{ id: "source", name: "原文", type: "string" }],
+  },
+];
 for (const key in config.shortcuts) config.shortcuts[key] = "";
 for (const action of config.actions) action.shortcut = "";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
@@ -26,7 +33,7 @@ const translatedField = noteFields(
 ).find((field) => field.id === "result");
 const examples = {
   1: { result: "Long note\n\n".repeat(80) },
-  4: { result: literal, notebook: "取消" },
+  4: { result: literal, notebook: "Old name", notebaseId: "reading-a" },
   5: {
     actionId: "custom",
     actionName: "Markdown",
@@ -91,6 +98,10 @@ try {
   await main.getByText("2 / 3", { exact: true }).waitFor();
   await assertInView(main.locator(".note-row[aria-expanded=true]"));
   await assertInView(main.locator(".note-detail"));
+  assert.equal(
+    await main.locator(".note-row[aria-expanded=true] small").innerText(),
+    "取消 · 翻译",
+  );
   const detail = main.locator(".note-detail");
   const readingSize = config.appearance.fontSize + "px";
   for (const selector of [".note-source", ".rf-translation"])
@@ -379,6 +390,7 @@ try {
     /“取消”/,
   );
   await main.keyboard.press("Escape");
+  assert.equal((await getNote(ids[4])).notebook, "Old name");
   console.log(
     "Notebook names stay literal in filters, rows and delete dialogs across locales",
   );
