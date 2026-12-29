@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Bookmark,
   Check,
@@ -33,6 +33,51 @@ export function LocalNotebook({
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [copied, setCopied] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
+  const reveal = useRef<"page" | "note" | "link" | null>(
+    noteId ? "link" : null,
+  );
+  function changePage(next: number) {
+    reveal.current = "page";
+    setSelected("");
+    setOffset(next);
+  }
+  function resetFilter() {
+    reveal.current = null;
+    setFocusId(undefined);
+    setSelected("");
+    setOffset(0);
+  }
+  // List and detail arrive independently. Only scroll for an explicit navigation,
+  // never when a background save refreshes the notebook.
+  useLayoutEffect(() => {
+    if (!page.current || !data || !reveal.current) return;
+    if (reveal.current === "page") {
+      if (data.offset !== offset) return;
+      page.current.scrollIntoView({ block: "start" });
+      page.current.querySelector<HTMLButtonElement>(".note-row")?.focus({
+        preventScroll: true,
+      });
+    } else {
+      if (note?.id !== selected) return;
+      const row = page.current.querySelector<HTMLButtonElement>(
+        '.note-row[aria-expanded="true"]',
+      );
+      const article = row?.closest("article");
+      if (!row || !article) return;
+      const viewport = article.closest(".settings-content");
+      row.focus({ preventScroll: true });
+      article.scrollIntoView({
+        block:
+          viewport && article.offsetHeight > viewport.clientHeight
+            ? "start"
+            : reveal.current === "link"
+              ? "center"
+              : "nearest",
+      });
+    }
+    reveal.current = null;
+  }, [data, offset, note, selected]);
   useEffect(
     () => window.readfinch.on("notesChanged", () => setRevision((n) => n + 1)),
     [],
@@ -109,7 +154,7 @@ export function LocalNotebook({
     ),
   ];
   return (
-    <div className="page providers-page notebook-page">
+    <div className="page providers-page notebook-page" ref={page}>
       <header className="page-heading">
         <div>
           <h1>{t("本地笔记库")}</h1>
@@ -126,8 +171,7 @@ export function LocalNotebook({
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
-              setOffset(0);
-              setSelected("");
+              resetFilter();
             }}
           />
         </label>
@@ -136,8 +180,7 @@ export function LocalNotebook({
           value={book}
           onChange={(e) => {
             setBook(e.target.value);
-            setOffset(0);
-            setSelected("");
+            resetFilter();
           }}
         >
           <option value="">{t("全部笔记本")}</option>
@@ -163,7 +206,10 @@ export function LocalNotebook({
                   <button
                     className="note-row"
                     aria-expanded={selected === n.id}
-                    onClick={() => setSelected(selected === n.id ? "" : n.id)}
+                    onClick={() => {
+                      reveal.current = selected === n.id ? null : "note";
+                      setSelected(selected === n.id ? "" : n.id);
+                    }}
                   >
                     <span className="note-mark">
                       <Bookmark size={17} />
@@ -268,21 +314,24 @@ export function LocalNotebook({
               <div className="notes-pagination">
                 <button
                   className="icon-button"
-                  disabled={!offset}
+                  disabled={!data.offset || offset !== data.offset}
                   aria-label={t("上一页")}
-                  onClick={() => setOffset(offset - NOTE_PAGE_SIZE)}
+                  onClick={() => changePage(data.offset - NOTE_PAGE_SIZE)}
                 >
                   <ChevronLeft size={16} />
                 </button>
                 <span>
-                  {Math.floor(offset / NOTE_PAGE_SIZE) + 1} /{" "}
+                  {Math.floor(data.offset / NOTE_PAGE_SIZE) + 1} /{" "}
                   {Math.ceil(data.total / NOTE_PAGE_SIZE)}
                 </span>
                 <button
                   className="icon-button"
                   aria-label={t("下一页")}
-                  disabled={offset + NOTE_PAGE_SIZE >= data.total}
-                  onClick={() => setOffset(offset + NOTE_PAGE_SIZE)}
+                  disabled={
+                    offset !== data.offset ||
+                    data.offset + NOTE_PAGE_SIZE >= data.total
+                  }
+                  onClick={() => changePage(data.offset + NOTE_PAGE_SIZE)}
                 >
                   <ChevronRight size={16} />
                 </button>
