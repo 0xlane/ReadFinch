@@ -328,6 +328,10 @@ summary {
 }
 .sentence-inspector-heading {
   justify-content: space-between;
+  flex-wrap: wrap;
+}
+.sentence-nav {
+  margin-inline-start: auto;
 }
 .sentence-inspector-heading strong {
   font-size: 0.85em;
@@ -574,6 +578,15 @@ summary {
 }
 .sentence-modes button[aria-pressed="true"] {
   color: var(--accent);
+  background: var(--subtle);
+}
+.clause-fold {
+  color: var(--accent);
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+}
+.clause-fold:hover {
   background: var(--subtle);
 }
 .sentence-modes button:disabled {

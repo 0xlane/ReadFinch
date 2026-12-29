@@ -56,6 +56,22 @@ example("scrambled", "They know that she knows.", [
   { text: "that she knows", type: "object", form: "clause" },
   { text: "she", type: "subject" },
 ]);
+example("grammar", "Had I known, I would have waited.", [
+  {
+    text: "Had I known",
+    type: "adverbial",
+    form: "clause",
+    sense: "condition",
+    obstacle: "inversion",
+    restore: "If I had known",
+    note: "与过去的事实相反。",
+  },
+  { text: "Had", type: "predicate", obstacle: "inversion" },
+  { text: "I", type: "subject" },
+  { text: "known", type: "predicate" },
+  { text: "I", type: "subject", occurrence: 2 },
+  { text: "would have waited", type: "predicate", obstacle: "subjunctive" },
+]);
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -117,6 +133,7 @@ try {
   await mode.click();
   await selected("The birds", "1 / 2");
   assert.equal(await card.locator(".clause-fold").count(), 1);
+  assert.equal(await button("展开定语从句").innerText(), "定语从句 …");
   await next.click();
   await selected("sang", "2 / 2");
   await prev.click();
@@ -162,6 +179,17 @@ try {
   console.log(
     "Later annotations do not move a selection made during streaming",
   );
+  await open("grammar", "Had I known");
+  await main.getByRole("button", { name: "320 px", exact: true }).click();
+  const role = card.locator(".sentence-inspector-heading strong");
+  assert.equal(await role.innerText(), "条件状语从句");
+  await mode.click();
+  const clause = button("展开条件状语从句");
+  assert.equal(await clause.getAttribute("title"), "Had I known");
+  await clause.click();
+  await selected("Had I known", "1 / 6");
+  assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  console.log("A narrow card identifies the clause before and after expanding");
   assert.deepEqual(errors, []);
 } catch (error) {
   await main

@@ -3,7 +3,11 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { annotationSegments, locateAnnotations } from "../shared/annotations";
 import { SpeechButton } from "./SpeechButton";
 import { t } from "../shared/i18n";
-import { sentenceRole } from "../shared/result-text";
+import {
+  isSentenceClause,
+  isSentenceModifier,
+  sentenceRole,
+} from "../shared/sentence-labels";
 
 export function SentenceResult({
   source,
@@ -17,19 +21,7 @@ export function SentenceResult({
     [chunks, setChunks] = useState(false);
   const ranges = locateAnnotations(source, marks);
   if (!ranges.length) return <p className="sentence-original">{source}</p>;
-  const modifiers = ranges.filter(
-    (r) =>
-      r.form === "clause" ||
-      [
-        "attributive",
-        "adverbial",
-        "appositive",
-        "定语",
-        "状语",
-        "同位语",
-        "从句",
-      ].includes(r.type ?? r.role ?? ""),
-  );
+  const modifiers = ranges.filter(isSentenceModifier);
   const collapsed = modifiers.filter(
     (r) =>
       !modifiers.some(
@@ -111,12 +103,13 @@ export function SentenceResult({
                 key={part.start}
                 className="clause-fold"
                 title={hidden.text}
+                aria-label={t("展开{0}", sentenceRole(hidden))}
                 onClick={() => {
                   setSkeleton(false);
                   setCurrent(ranges.indexOf(hidden));
                 }}
               >
-                {hidden.form === "clause" ? t("从句") : "…"}
+                {isSentenceClause(hidden) ? sentenceRole(hidden) + " …" : "…"}
               </button>
             ) : null;
           return part.index < 0 || !part.text.trim() ? (

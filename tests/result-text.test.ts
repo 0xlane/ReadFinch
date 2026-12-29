@@ -86,6 +86,34 @@ test("renamed sentence annotations use card labels and keep explanations for eve
   }
 });
 
+test("copied clause names match the current interface and retain custom roles", () => {
+  const old = getLocale();
+  const marks = JSON.stringify([
+    {
+      text: "Had I known",
+      type: "adverbial",
+      form: "clause",
+      sense: "condition",
+    },
+    { text: "which I saw", role: "定语从句" },
+    { text: "what I said", type: "object", form: "clause" },
+    { text: "wherever", type: "adverbial", form: "clause", sense: "unknown" },
+    { text: "beside", role: "Direction" },
+  ]);
+  try {
+    setLocale("zh-CN");
+    assert.match(parts(marks), /条件状语从句 · Had I known/);
+    assert.match(parts(marks), /宾语从句 · what I said/);
+    assert.match(parts(marks), /状语从句 · wherever/);
+    setLocale("en");
+    assert.match(parts(marks), /Conditional clause · Had I known/);
+    assert.match(parts(marks), /Relative clause · which I saw/);
+    assert.match(parts(marks), /Direction · beside/);
+  } finally {
+    setLocale(old);
+  }
+});
+
 test("custom JSON, literal selections, incomplete data and plain translations survive copying", () => {
   const raw = '[{"text":"quoted","note":"First\\nSecond"}]';
   assert.equal(parts(raw, { id: "custom-output" }), raw);

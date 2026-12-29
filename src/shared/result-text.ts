@@ -7,26 +7,7 @@ import {
   type OutputView,
 } from "./action-output";
 import { t } from "./i18n";
-
-const roles: Record<string, string> = {
-  subject: "主语",
-  predicate: "谓语",
-  object: "宾语",
-  complement: "补语",
-  attributive: "定语",
-  adverbial: "状语",
-  appositive: "同位语",
-  connector: "连接词",
-};
-
-export function sentenceRole({ role, type }: { role?: string; type?: string }) {
-  if (typeof role === "string" && role) return role;
-  return t(
-    typeof type === "string" && Object.hasOwn(roles, type)
-      ? roles[type]
-      : "句子成分",
-  );
-}
+import { sentenceRole } from "./sentence-labels";
 
 // Only these built-in fields encode annotations inside a string. Other fields,
 // including JSON returned by custom commands, are already user-facing text.
@@ -51,6 +32,8 @@ function readableField(id: string, value: string) {
       [
         mark.role,
         mark.type,
+        mark.form,
+        mark.sense,
         mark.head,
         mark.obstacle,
         mark.restore,
