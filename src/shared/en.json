@@ -946,6 +946,7 @@
   "笔记库字段": "Notebase field",
   "映射字段「{0}」": "Map field “{0}”",
   "选择字段": "Choose a field",
+  "原笔记列不支持新类型。请选择其他列，或不保存此字段。": "The current notebook column does not support this type. Choose another column or skip this field.",
   "不保存此字段": "Skip this field",
   "字段已失效": "Field unavailable",
   "指令字段已删除": "Command field removed",

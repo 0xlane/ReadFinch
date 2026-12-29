@@ -9,6 +9,7 @@ import {
 } from "../shared/notebases";
 import { t, actionLabel } from "../shared/i18n";
 import { ActionDialog } from "./ActionFields";
+import { NoteColumnSelect } from "./NoteColumnSelect";
 
 export function NotebaseConnection({
   action,
@@ -101,53 +102,27 @@ export function NotebaseConnection({
             <span />
             <span>{t("笔记库字段")}</span>
           </div>
-          {fields.map((f) => {
-            const current = binding.mappings[f.id];
-            const choices = book.columns.filter(
-              (c) =>
-                c.type === f.type &&
-                !Object.entries(binding.mappings).some(
-                  ([id, col]) =>
-                    id !== f.id &&
-                    fields.some((v) => v.id === id) &&
-                    col === c.id,
-                ),
-            );
-            return (
-              <label className="book-map-line" key={f.id}>
-                <span>
-                  {f.name}
-                  <small>{t(f.type === "number" ? "数字" : "文本")}</small>
-                </span>
-                <ArrowRight size={13} />
-                <select
-                  aria-label={t("映射字段「{0}」", f.name)}
-                  value={current === null ? "!skip" : (current ?? "")}
-                  onChange={(e) => {
-                    const mappings = { ...binding.mappings };
-                    const value = e.target.value;
-                    if (value)
-                      mappings[f.id] = value === "!skip" ? null : value;
-                    else delete mappings[f.id];
-                    update({ noteConnection: { ...binding, mappings } });
-                  }}
-                >
-                  <option value="">{t("选择字段")}</option>
-                  <option value="!skip">{t("不保存此字段")}</option>
-                  {current && !choices.some((c) => c.id === current) && (
-                    <option value={current} disabled>
-                      {t("字段已失效")}
-                    </option>
-                  )}
-                  {choices.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            );
-          })}
+          {fields.map((f) => (
+            <label className="book-map-line" key={f.id}>
+              <span>
+                {f.name}
+                <small>{t(f.type === "number" ? "数字" : "文本")}</small>
+              </span>
+              <ArrowRight size={13} />
+              <NoteColumnSelect
+                action={action}
+                book={book}
+                field={f}
+                value={binding.mappings[f.id]}
+                onChange={(value) => {
+                  const mappings = { ...binding.mappings };
+                  if (value === undefined) delete mappings[f.id];
+                  else mappings[f.id] = value;
+                  update({ noteConnection: { ...binding, mappings } });
+                }}
+              />
+            </label>
+          ))}
           {Object.entries(binding.mappings)
             .filter(([id, col]) => col && !fields.some((f) => f.id === id))
             .map(([id, col]) => (

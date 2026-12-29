@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { actionLabel, t } from "../shared/i18n";
 import { type Action, type Config } from "../shared/config";
+import { connectedBook } from "../shared/notebases";
 import {
   builtinId,
   definition,
@@ -388,6 +389,7 @@ export function Actions({
                     <>
                       <ActionFields
                         action={current}
+                        book={connectedBook(config, current)}
                         locked={locked}
                         update={update}
                       />

@@ -148,6 +148,47 @@ try {
   await call("settingsOpen", { tab: "actions", actionId: initial.id });
   await main.locator(".output-fields").waitFor();
   const first = await testSave("First sentence");
+  const edit = btn(main, "编辑字段「分数」");
+  const editor = dialog("编辑输出字段");
+  const type = editor.getByLabel("字段类型", { exact: true });
+  const column = editor.getByLabel("映射字段「分数」", { exact: true });
+  const save = btn(editor, "保存");
+  await edit.click();
+  await type.selectOption("string");
+  assert.ok(await save.isDisabled());
+  assert.deepEqual(await column.locator("option").allTextContents(), [
+    "选择字段",
+    "不保存此字段",
+    "评语",
+  ]);
+  await column.selectOption("comment");
+  await type.selectOption("number");
+  assert.equal(await column.count(), 0);
+  assert.ok(await save.isEnabled());
+  await type.selectOption("string");
+  assert.ok(await save.isDisabled());
+  await column.selectOption("!skip");
+  assert.ok(await save.isEnabled());
+  await btn(editor, "取消").click();
+  await edit.click();
+  assert.equal(await type.inputValue(), "number");
+  await type.selectOption("string");
+  assert.ok(await save.isDisabled());
+  await column.selectOption("comment");
+  await save.click();
+  await waitForConfig(
+    main,
+    (c) => current(c)?.noteConnection.mappings.score === "comment",
+  );
+  const changed = await testSave("Text instead of a number");
+  assert.deepEqual(changed.cells, {
+    original: "Text instead of a number",
+    meaning: "新的含义",
+    comment: "不错",
+  });
+  console.log(
+    "Changing a mapped type offers compatible unused columns and writes to the chosen one.",
+  );
   const del = btn(main, "删除字段「分数」");
   await del.click();
   const confirm = dialog("删除输出字段？");

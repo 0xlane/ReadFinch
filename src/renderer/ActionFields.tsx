@@ -9,6 +9,8 @@ import {
 import { GripVertical, Pencil, Plus, Trash2, X } from "lucide-react";
 import { t } from "../shared/i18n";
 import type { Action } from "../shared/config";
+import type { LocalNotebase } from "../shared/notebases";
+import { NoteColumnSelect } from "./NoteColumnSelect";
 import {
   fieldNameError,
   MAX_LAYOUT_LENGTH,
@@ -165,19 +167,31 @@ export function TextTokens({
 }
 export function ActionFields({
   action,
+  book,
   locked,
   update,
 }: {
   action: Action;
+  book?: LocalNotebase;
   locked: boolean;
   update: (changes: Partial<Action>) => void;
 }) {
   const fields = action.outputSchema!;
   const [draft, setDraft] = useState<OutputField | null>(null),
     [deleting, setDeleting] = useState<OutputField | null>(null);
+  const [mapping, setMapping] = useState<string | null>();
   const dragging = useRef(""),
     [dragOver, setDragOver] = useState("");
   const before = fields.find((f) => f.id === draft?.id);
+  const previousColumn = before && action.noteConnection?.mappings[before.id];
+  const remap = !!(
+    book &&
+    before &&
+    draft &&
+    previousColumn &&
+    before.type !== draft.type &&
+    !book.columns.some((c) => c.id === previousColumn && c.type === draft.type)
+  );
   const name = draft?.name.trim() ?? "";
   const layout = useMemo(
     () =>
@@ -204,8 +218,9 @@ export function ActionFields({
     return "";
   }
   const validation = draft && validate(draft);
+  const needsMapping = remap && mapping === undefined;
   function commit() {
-    if (!draft || validation) return;
+    if (!draft || validation || needsMapping) return;
     const next = {
       ...draft,
       name,
@@ -226,7 +241,19 @@ export function ActionFields({
           [next.id]: next.type === "number" ? 0 : "",
         },
       };
-    update({ outputSchema, sample, layout });
+    const noteConnection = action.noteConnection;
+    update({
+      outputSchema,
+      sample,
+      layout,
+      noteConnection:
+        remap && noteConnection && mapping !== undefined
+          ? {
+              ...noteConnection,
+              mappings: { ...noteConnection.mappings, [next.id]: mapping },
+            }
+          : noteConnection,
+    });
     setDraft(null);
   }
   function move(id: string, index: number) {
@@ -331,7 +358,10 @@ export function ActionFields({
                 <button
                   className="icon-button"
                   aria-label={t("编辑字段「{0}」", f.name)}
-                  onClick={() => setDraft({ ...f })}
+                  onClick={() => {
+                    setMapping(undefined);
+                    setDraft({ ...f });
+                  }}
                 >
                   <Pencil size={14} />
                 </button>
@@ -378,20 +408,37 @@ export function ActionFields({
               <select
                 aria-label={t("字段类型")}
                 value={draft.source === "selection" ? "selection" : draft.type}
-                onChange={(e) =>
+                onChange={(e) => {
+                  setMapping(undefined);
                   setDraft({
                     ...draft,
                     source:
                       e.target.value === "selection" ? "selection" : "model",
                     type: e.target.value === "number" ? "number" : "string",
-                  })
-                }
+                  });
+                }}
               >
                 <option value="string">{t("字符串")}</option>
                 <option value="number">{t("数字")}</option>
                 <option value="selection">{t("选中的文字")}</option>
               </select>
             </label>
+            {remap && book && (
+              <label className="field">
+                {t("笔记库字段")}
+                <span className="hint">
+                  {t("原笔记列不支持新类型。请选择其他列，或不保存此字段。")}
+                </span>
+                <NoteColumnSelect
+                  action={action}
+                  book={book}
+                  field={draft}
+                  value={mapping}
+                  onChange={setMapping}
+                  required
+                />
+              </label>
+            )}
             {draft.source === "selection" ? (
               <p className="hint">{t("原样保存选中的文字。")}</p>
             ) : (
@@ -415,7 +462,11 @@ export function ActionFields({
               >
                 {t("取消")}
               </button>
-              <button className="primary" disabled={!!validation} type="submit">
+              <button
+                className="primary"
+                disabled={!!validation || needsMapping}
+                type="submit"
+              >
                 {t("保存")}
               </button>
             </footer>
