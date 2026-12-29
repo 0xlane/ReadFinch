@@ -84,13 +84,13 @@ export function editToolbar(
     actions: config.actions.map((a) => (a.enabled ? ordered[i++] : a)),
   };
 }
-export function appExcluded(
+export function appExclusion(
   config: Config,
   app: string,
   platform = typeof process === "undefined" ? "" : process.platform,
 ) {
   const name = app.trim().toLowerCase();
-  return config.selection.excludedApps.some((item) => {
+  return config.selection.excludedApps.find((item) => {
     const rule = item.trim().toLowerCase();
     if (!rule) return false;
     if (name.includes(rule)) return true;
@@ -114,7 +114,7 @@ export function toolbarEnabled(
   return (
     config.selection.automatic &&
     pausedUntil <= now &&
-    !appExcluded(config, name) &&
+    !appExclusion(config, name) &&
     !config.selection.disabledToolbarApps.some(
       (excluded) => name === excluded.toLowerCase(),
     )

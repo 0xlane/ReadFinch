@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { defaultConfig } from "../src/shared/config";
 import {
-  appExcluded,
+  appExclusion,
   toolbarEnabled,
   toolbarItems,
   editToolbar,
@@ -68,13 +68,13 @@ test("menu expansion stays on the monitor and keeps the toolbar anchored", () =>
 test("application exclusions match Windows process names with or without .exe", () => {
   const config = defaultConfig();
   config.selection.excludedApps = ["  Editor.EXE  ", "writing app", "   "];
-  assert.equal(appExcluded(config, "EDITOR", "win32"), true);
-  assert.equal(appExcluded(config, "Editor.exe", "win32"), true);
-  assert.equal(appExcluded(config, "EditorPlus", "win32"), false);
-  assert.equal(appExcluded(config, "Editor", "darwin"), false);
-  assert.equal(appExcluded(config, "Editor", "linux"), false);
-  assert.equal(appExcluded(config, "My Writing App", "darwin"), true);
-  assert.equal(appExcluded(config, "Unrelated", "win32"), false);
+  assert.equal(appExclusion(config, "EDITOR", "win32"), "  Editor.EXE  ");
+  assert.equal(appExclusion(config, "Editor.exe", "win32"), "  Editor.EXE  ");
+  assert.equal(appExclusion(config, "EditorPlus", "win32"), undefined);
+  assert.equal(appExclusion(config, "Editor", "darwin"), undefined);
+  assert.equal(appExclusion(config, "Editor", "linux"), undefined);
+  assert.equal(appExclusion(config, "My Writing App", "darwin"), "writing app");
+  assert.equal(appExclusion(config, "Unrelated", "win32"), undefined);
   assert.equal(
     toolbarEnabled(config, "Editor", 0),
     process.platform !== "win32",

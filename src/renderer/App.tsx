@@ -67,8 +67,9 @@ function SettingsApp({
   const nativeMacControls = snapshot.platform.startsWith("darwin");
   const content = useRef<HTMLElement>(null);
   useEffect(() => {
+    if (location.target || location.provider) return;
     content.current?.scrollTo({ top: 0 });
-  }, [tab]);
+  }, [tab, location.target, location.provider]);
   useEffect(() => {
     let current = true;
     function navigate(value: SettingsLocation) {

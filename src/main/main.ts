@@ -70,7 +70,7 @@ import {
 } from "../shared/action-language";
 import { resultLanguageName } from "../shared/languages";
 import {
-  appExcluded,
+  appExclusion,
   editToolbar,
   toolbarEnabled,
   toolbarItems,
@@ -714,9 +714,12 @@ function openSettings(
   // Keep the draft in its renderer. Only a panel that opened setup can return.
   let { setupSessionId } = settingsLocation;
   if (origin !== main) {
-    const state = origin && origin === panel ? panels.get(origin) : undefined;
+    const state = origin && panels.get(origin);
+    if (tab === "general" && state?.interaction.excludedApp)
+      target = { exclusion: state.interaction.excludedApp.rule };
     setupSessionId =
       (tab === "text" || tab === "ocr") &&
+      origin === panel &&
       state &&
       !state.pinned &&
       origin?.isVisible()
@@ -1117,11 +1120,13 @@ function openSelection(
   )
     return;
   const s = current === undefined ? native.current : current;
-  if (!s || appExcluded(store.config, s.app)) {
+  const rule = s && appExclusion(store.config, s.app);
+  if (!s || rule) {
     openPanel({
       id: randomUUID(),
       source: "selection-unavailable",
       text: "",
+      excludedApp: s && rule ? { name: s.app, rule } : undefined,
       javaBridgeUnavailable,
     });
     return;

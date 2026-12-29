@@ -78,7 +78,7 @@ export type SettingsLocation = {
   actionId?: string;
   noteId?: string;
   provider?: { id: string; field?: "key" | "model" };
-  target?: "new-action" | "toolbar-settings";
+  target?: "new-action" | "toolbar-settings" | { exclusion: string };
 };
 export type Interaction = {
   id: string;
@@ -93,6 +93,7 @@ export type Interaction = {
   text: string;
   selection?: Selection;
   javaBridgeUnavailable?: boolean;
+  excludedApp?: { name: string; rule: string };
   clipboardNotice?: string;
   capture?: Capture;
   actionId?: string;

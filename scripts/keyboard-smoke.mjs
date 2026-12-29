@@ -1,5 +1,7 @@
 // Run with node --import tsx scripts/keyboard-smoke.mjs after npm run build.
 import assert from "node:assert/strict";
+import { isDeepStrictEqual } from "node:util";
+import { waitForConfig } from "./wait-for-config.mjs";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { _electron as electron } from "playwright";
@@ -25,7 +27,7 @@ config.tts.customVoices = ["茉莉", "春风", "long-name-" + "x".repeat(120)];
 config.tts.defaultVoice = "api:茉莉";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 
-const env = { ...process.env };
+const env = { ...process.env, READFINCH_TEST_HOOKS: "1" };
 delete env.ELECTRON_RUN_AS_NODE;
 const app = await electron.launch({
   args: [".", "--data-dir=" + dir, "--settings"],
@@ -65,12 +67,9 @@ async function checkPicker(field, query) {
 try {
   const excluded = main.getByRole("textbox", { name: /不启用划词的应用/ });
   const persisted = (expected) =>
-    main.waitForFunction(async (names) => {
-      const { config } = await window.readfinch.call("snapshot");
-      return (
-        JSON.stringify(config.selection.excludedApps) === JSON.stringify(names)
-      );
-    }, expected);
+    waitForConfig(main, (config) =>
+      isDeepStrictEqual(config.selection.excludedApps, expected),
+    );
   await excluded.fill("editor.exe");
   await excluded.press("End");
   await excluded.press("Enter");
@@ -97,6 +96,65 @@ try {
   console.log(
     "Application exclusions keep newlines while typing and save only trimmed, nonempty names",
   );
+  if (process.platform === "win32") {
+    const names = [
+      ...Array.from({ length: 12 }, (_, i) => "sample-" + i),
+      "Mail.EXE",
+    ];
+    await excluded.fill(names.join("\n"));
+    await persisted(names);
+    await button("快捷键").click();
+    await app.evaluate(() =>
+      globalThis.__readfinchTest.select({
+        app: "Mail",
+        token: "excluded-fixture",
+        text: "Synthetic excluded text",
+        x: 320,
+        y: 180,
+        canReplace: false,
+      }),
+    );
+    await main.evaluate(async () => {
+      if (
+        (await window.readfinch.call("selectionGet"))?.token !==
+        "excluded-fixture"
+      )
+        throw Error("Synthetic selection expired");
+      await window.readfinch.call("selectionOpen", {
+        token: "excluded-fixture",
+      });
+    });
+    const fallback =
+      app.windows().find((w) => w.url().includes("mode=panel")) ??
+      (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
+    fallback.setDefaultTimeout(5000);
+    await fallback.getByText("已在「Mail」停用划词").waitFor();
+    const session = await fallback.evaluate(() =>
+      window.readfinch.call("interactionGet"),
+    );
+    assert.equal(session.text, "");
+    assert.equal(session.selection, undefined);
+    await fallback.screenshot({ path: path.join(dir, "excluded.png") });
+    await fallback.getByRole("button", { name: "查看排除名单" }).click();
+    await excluded.waitFor();
+    await main.waitForFunction(() => {
+      const input = document.activeElement;
+      if (!(input instanceof HTMLTextAreaElement)) return false;
+      const box = input.getBoundingClientRect();
+      return (
+        box.top >= 44 &&
+        box.bottom <= innerHeight &&
+        input.value.slice(input.selectionStart, input.selectionEnd) ===
+          "Mail.EXE" &&
+        input.scrollTop + input.clientHeight >= input.scrollHeight - 4
+      );
+    });
+    await main.screenshot({ path: path.join(dir, "exclusions.png") });
+    await persisted(names);
+    console.log(
+      "Excluded selections keep the text out of the panel and link to the matched rule",
+    );
+  }
   await button("API 提供商").click();
   const model = combo("模型");
   await checkPicker(model, "gpt");

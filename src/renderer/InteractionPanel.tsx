@@ -844,23 +844,52 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           )}
           {missingSelection && (
             <div className="selection-fallback">
-              <h3>{t("未读到选中文字")}</h3>
-              <p>
-                {t(
-                  session.javaBridgeUnavailable
-                    ? "当前 Java 应用尚未连接 Java Access Bridge。在 IntelliJ IDEA 中，请到「设置 → 外观与行为 → 外观」启用「支持屏幕阅读器」，然后重启 IDE。"
-                    : "可以先选择文字。图片、扫描 PDF、视频或无法选择的界面，用框选取词。",
-                )}
-              </p>
-              <button
-                className="primary capture-entry"
-                onClick={() => void window.readfinch.call("capture")}
-              >
-                <ScanLine size={17} />
-                <span>{t("框选文字")}</span>
-                {captureShortcut && <kbd>{captureShortcut}</kbd>}
-              </button>
+              {session.excludedApp ? (
+                <>
+                  <h3>{t("已在「{0}」停用划词", session.excludedApp.name)}</h3>
+                  <p>{t("此应用在排除名单中，本次未处理选中的文字。")}</p>
+                  <button
+                    className="secondary"
+                    onClick={() =>
+                      void window.readfinch.call("settingsOpen", {
+                        tab: "general",
+                      })
+                    }
+                  >
+                    {t("查看排除名单")}
+                    <ArrowUpRight size={14} />
+                  </button>
+                </>
+              ) : (
+                <>
+                  <h3>{t("未读到选中文字")}</h3>
+                  <p>
+                    {t(
+                      session.javaBridgeUnavailable
+                        ? "当前 Java 应用尚未连接 Java Access Bridge。在 IntelliJ IDEA 中，请到「设置 → 外观与行为 → 外观」启用「支持屏幕阅读器」，然后重启 IDE。"
+                        : "可以先选择文字。图片、扫描 PDF、视频或无法选择的界面，用框选取词。",
+                    )}
+                  </p>
+                  <button
+                    className="primary capture-entry"
+                    onClick={() => void window.readfinch.call("capture")}
+                  >
+                    <ScanLine size={17} />
+                    <span>{t("框选文字")}</span>
+                    {captureShortcut && <kbd>{captureShortcut}</kbd>}
+                  </button>
+                </>
+              )}
               <div className="fallback-alternatives">
+                {session.excludedApp && (
+                  <button
+                    className="text-button"
+                    onClick={() => void window.readfinch.call("capture")}
+                  >
+                    <ScanLine size={14} />
+                    {t("框选文字")}
+                  </button>
+                )}
                 <button
                   className="text-button"
                   onClick={() =>

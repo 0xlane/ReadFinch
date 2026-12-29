@@ -4,6 +4,7 @@ import {
   useState,
   useRef,
   useImperativeHandle,
+  useLayoutEffect,
   type Ref,
   type ReactNode,
 } from "react";
@@ -67,17 +68,43 @@ const cacheDurations = [
 
 function ExcludedAppsInput({
   apps,
+  target,
   onChange,
 }: {
   apps: string[];
+  target?: SettingsLocation["target"];
   onChange: (names: string[]) => void;
 }) {
   // Preserve blank lines and the caret through autosave, but still accept a
   // different list from an import or another settings change.
   const [edit, setEdit] = useState<{ text: string; names: string[] }>();
+  const field = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => {
+    const input = field.current;
+    if (!input || typeof target !== "object") return;
+    const start = ("\n" + input.value + "\n").indexOf(
+      "\n" + target.exclusion + "\n",
+    );
+    input.focus({ preventScroll: true });
+    if (start >= 0) {
+      input.setSelectionRange(start, start + target.exclusion.length);
+      // Chromium can select an offscreen line without scrolling the textarea.
+      const line = input.value.slice(0, start).split("\n").length - 1;
+      const height = parseFloat(getComputedStyle(input).lineHeight);
+      input.scrollTop = (line + 0.5) * height - input.clientHeight / 2;
+      input.scrollLeft = 0;
+    }
+    const frame = requestAnimationFrame(() => {
+      if (document.activeElement === input)
+        input.scrollIntoView({ block: "center" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [target]);
   return (
     <textarea
+      ref={field}
       rows={3}
+      wrap="off"
       spellCheck={false}
       value={edit && sameDraft(edit.names, apps) ? edit.text : apps.join("\n")}
       onChange={(event) => {
@@ -836,6 +863,7 @@ export function Settings({
             >
               <ExcludedAppsInput
                 apps={draft.selection.excludedApps}
+                target={navigation?.target}
                 onChange={(excludedApps) =>
                   setDraft((current) => ({
                     ...current,

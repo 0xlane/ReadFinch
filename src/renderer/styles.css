@@ -1920,6 +1920,7 @@ details {
   font-size: 15px;
   margin: 0 0 8px;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 .selection-fallback p {
   color: var(--muted);
