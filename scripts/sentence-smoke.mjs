@@ -38,6 +38,25 @@ example("nested", "The birds that arrived early sang.", [
   { text: "early", type: "adverbial" },
   { text: "sang", type: "predicate" },
 ]);
+example("overlap", "The birds that arrived early sang.", [
+  { text: "The birds that arrived early", type: "subject" },
+  {
+    text: "that arrived early",
+    type: "attributive",
+    form: "clause",
+    head: "birds",
+  },
+  { text: "that", type: "subject" },
+  { text: "arrived", type: "predicate" },
+  { text: "early", type: "adverbial" },
+  { text: "sang", type: "predicate" },
+]);
+example("embedded", "The small birds in the tree sang.", [
+  { text: "The small birds in the tree", type: "subject" },
+  { text: "small", type: "attributive" },
+  { text: "in the tree", type: "attributive" },
+  { text: "sang", type: "predicate" },
+]);
 example("fragment", "When she arrived", [
   { text: "When she arrived", type: "adverbial", form: "clause" },
   { text: "she", type: "subject" },
@@ -234,6 +253,21 @@ try {
   await selected("know", "2 / 6");
   console.log(
     "Keyboard navigation keeps one text stop and survives unfolding and reaching the ends",
+  );
+  await open("overlap", "The birds");
+  await selected("The birds that arrived early", "1 / 6");
+  await mode.click();
+  await selected("The birds …", "1 / 2");
+  assert.equal(await active.getAttribute("aria-label"), "The birds … · 主语");
+  await mode.click();
+  await selected("The birds that arrived early", "1 / 6");
+  await open("embedded", "The small");
+  await mode.click();
+  await selected("The … birds …", "1 / 2");
+  await mode.click();
+  await selected("The small birds in the tree", "1 / 4");
+  console.log(
+    "Folded modifiers stay out of the enclosing phrase and its accessible name",
   );
   await open("grammar", "Had I known");
   await main.getByRole("button", { name: "320 px", exact: true }).click();

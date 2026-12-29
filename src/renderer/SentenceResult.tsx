@@ -79,14 +79,22 @@ export function SentenceResult({
   }
   const selected = ranges[visible[index]];
   const details = sentenceDetails(selected);
+  const selectedParts = parts.filter(
+    (part) => part.start >= selected.start && part.end <= selected.end,
+  );
+  // A noun phrase can include a folded relative clause. Keep its spoken
+  // label and the inspector in sync with what remains in the sentence.
+  const quote = folded
+    ? selectedParts
+        .map((part, i) =>
+          part.fold ? (selectedParts[i - 1]?.fold ? "" : "…") : part.text,
+        )
+        .join("")
+    : selected.text;
   // Outer clauses can share their first word with a nested annotation.
   // Give only the first visible part of the current annotation a Tab stop.
-  const anchor = parts.find(
-    (part) =>
-      !(folded && part.fold) &&
-      part.text.trim() &&
-      part.start >= selected.start &&
-      part.end <= selected.end,
+  const anchor = selectedParts.find(
+    (part) => !(folded && part.fold) && part.text.trim(),
   );
   function move(to: number, focus = false) {
     if (to === index || to < 0 || to >= visible.length) return;
@@ -187,7 +195,7 @@ export function SentenceResult({
                 part.start >= selected.start && part.end <= selected.end
               }
               aria-label={[
-                part === anchor ? selected.text : part.text,
+                part === anchor ? quote : part.text,
                 sentenceRole(part === anchor ? selected : ranges[part.index]),
               ]
                 .filter(Boolean)
@@ -256,7 +264,7 @@ export function SentenceResult({
         </div>
         <div className="sentence-detail" aria-live="polite">
           <div className="sentence-facts">
-            <span className="sentence-quote">{selected.text}</span>
+            <span className="sentence-quote">{quote}</span>
             {details.form && <small>{details.form}</small>}
             {details.head && <small>{details.head}</small>}
             {details.obstacle && (
