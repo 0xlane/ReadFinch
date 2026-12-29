@@ -65,6 +65,35 @@ const cacheDurations = [
   [1440, "24 小时"],
 ] as const;
 
+function ExcludedAppsInput({
+  apps,
+  onChange,
+}: {
+  apps: string[];
+  onChange: (names: string[]) => void;
+}) {
+  // Preserve blank lines and the caret through autosave, but still accept a
+  // different list from an import or another settings change.
+  const [edit, setEdit] = useState<{ text: string; names: string[] }>();
+  return (
+    <textarea
+      rows={3}
+      spellCheck={false}
+      value={edit && sameDraft(edit.names, apps) ? edit.text : apps.join("\n")}
+      onChange={(event) => {
+        const text = event.currentTarget.value;
+        const names = text
+          .split("\n")
+          .map((name) => name.trim())
+          .filter(Boolean);
+        setEdit({ text, names });
+        if (!sameDraft(names, apps)) onChange(names);
+      }}
+      onBlur={() => setEdit(undefined)}
+    />
+  );
+}
+
 export function Settings({
   snapshot,
   onSnapshot,
@@ -801,17 +830,13 @@ export function Settings({
               label={t("不启用划词的应用")}
               hint={t("每行一个进程名或应用标识，按名称包含匹配。")}
             >
-              <textarea
-                rows={3}
-                value={draft.selection.excludedApps.join("\n")}
-                onChange={(e) =>
-                  setDraft({
-                    ...draft,
-                    selection: {
-                      ...draft.selection,
-                      excludedApps: e.target.value.split("\n").filter(Boolean),
-                    },
-                  })
+              <ExcludedAppsInput
+                apps={draft.selection.excludedApps}
+                onChange={(excludedApps) =>
+                  setDraft((current) => ({
+                    ...current,
+                    selection: { ...current.selection, excludedApps },
+                  }))
                 }
               />
             </Field>

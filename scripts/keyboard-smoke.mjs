@@ -63,6 +63,40 @@ async function checkPicker(field, query) {
 }
 
 try {
+  const excluded = main.getByRole("textbox", { name: /不启用划词的应用/ });
+  const persisted = (expected) =>
+    main.waitForFunction(async (names) => {
+      const { config } = await window.readfinch.call("snapshot");
+      return (
+        JSON.stringify(config.selection.excludedApps) === JSON.stringify(names)
+      );
+    }, expected);
+  await excluded.fill("editor.exe");
+  await excluded.press("End");
+  await excluded.press("Enter");
+  await persisted(["editor.exe"]);
+  assert.equal(await excluded.inputValue(), "editor.exe\n");
+  await excluded.pressSequentially("mail.exe");
+  await excluded.press("Enter");
+  await excluded.press("Enter");
+  await excluded.pressSequentially("  Writing App  ");
+  await persisted(["editor.exe", "mail.exe", "Writing App"]);
+  assert.equal(
+    await excluded.inputValue(),
+    "editor.exe\nmail.exe\n\n  Writing App  ",
+  );
+  await excluded.press("Tab");
+  assert.equal(
+    await excluded.inputValue(),
+    "editor.exe\nmail.exe\nWriting App",
+  );
+  await excluded.fill("   \n\n");
+  await persisted([]);
+  await excluded.press("Tab");
+  assert.equal(await excluded.inputValue(), "");
+  console.log(
+    "Application exclusions keep newlines while typing and save only trimmed, nonempty names",
+  );
   await button("API 提供商").click();
   const model = combo("模型");
   await checkPicker(model, "gpt");
