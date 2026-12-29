@@ -189,6 +189,54 @@ async function checkScopedRename() {
     "Renaming a field preserves a same-named loop variable and updates fallback values.",
   );
 }
+async function checkRemovedField() {
+  await edit();
+  const code = studio.getByRole("textbox", {
+    name: "HTML + Liquid",
+    exact: true,
+  });
+  const conditional =
+    '{% assign 分数 = 1 %}{% if 分数 %}<p>{{ ["说明"] }}</p>{% endif %}';
+  await code.press("ControlOrMeta+a");
+  await main.keyboard.insertText(conditional);
+  await inStudio
+    .locator(".action-card p")
+    .filter({ hasText: "New sample" })
+    .waitFor();
+  await btn(inStudio, "示例数据").click();
+  await sample.getByLabel("分数", { exact: true }).fill("0");
+  await btn(sample, "应用").click();
+  await btn(studio, "关闭").click();
+  const remove = dialog("删除输出字段？");
+  const notice = remove.getByText(/当前版式使用了此字段/);
+  await btn(main, "删除字段「分数」").click();
+  await remove.waitFor();
+  assert.equal(
+    await notice.count(),
+    0,
+    "A local variable is not an output field reference",
+  );
+  await btn(remove, "取消").click();
+  await btn(main, "删除字段「说明」").click();
+  await notice.waitFor();
+  await btn(remove, "取消").click();
+  assert.match(
+    await preview.locator(".action-card p").innerText(),
+    /New sample/,
+  );
+  await btn(main, "删除字段「说明」").click();
+  await btn(remove, "删除").click();
+  await waitForConfig(main, (c) => {
+    const command = c.actions.find((a) => a.id === "preview-test");
+    return command.layout === conditional && command.outputSchema.length === 2;
+  });
+  const fields = preview.locator(".layout-fields");
+  await fields.locator("summary").click();
+  assert.equal(await fields.locator("p").innerText(), "0");
+  console.log(
+    "Field removal warns about direct references and keeps the original layout editable.",
+  );
+}
 try {
   await main.locator(".settings-content").waitFor();
   await main.evaluate(() =>
@@ -269,6 +317,7 @@ try {
   await checkView(preview, 320, "dark");
   await checkLayoutLimit();
   await checkScopedRename();
+  await checkRemovedField();
   await main.evaluate(() =>
     window.readfinch.call("settingsOpen", {
       tab: "actions",

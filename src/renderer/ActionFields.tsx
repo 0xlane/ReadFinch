@@ -203,12 +203,13 @@ export function ActionFields({
     !book.columns.some((c) => c.id === previousColumn && c.type === draft.type)
   );
   const name = draft?.name.trim() ?? "";
+  const checkingRefs = !!(before || deleting);
   const refs = useMemo(
     () =>
-      before && action.layout
+      checkingRefs && action.layout
         ? layoutFieldReferences(action.layout)
         : undefined,
-    [action.layout, before],
+    [action.layout, checkingRefs],
   );
   const layout = useMemo(
     () =>
@@ -531,6 +532,11 @@ export function ActionFields({
           close={() => setDeleting(null)}
         >
           <p>{t("将从本指令移除「{0}」。", deleting.name)}</p>
+          {refs?.some((ref) => ref.name === deleting.name) && (
+            <p className="hint">
+              {t("当前版式使用了此字段。删除后，相关内容可能不再显示。")}
+            </p>
+          )}
           {action.noteConnection?.mappings[deleting.id] && (
             <>
               <p className="hint">
