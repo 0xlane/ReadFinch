@@ -1,6 +1,5 @@
 import { iconPosition, type legacyIcons } from "../shared/icons";
 import { t } from "../shared/i18n";
-import targetLanguages from "../shared/target-languages.json";
 import { SelectCaption } from "./panel-select";
 import { useLanguagePicker } from "./language-picker";
 import {
@@ -188,7 +187,6 @@ export function Badge({
 }) {
   return <span className={"badge " + tone}>{children}</span>;
 }
-export const languages = targetLanguages.map((language) => language.name);
 export function LanguageSelect({
   value,
   onChange,
@@ -200,27 +198,25 @@ export function LanguageSelect({
   auto?: boolean;
   label: string;
 }) {
-  const { locale, choices, onKeyDown, resetPrefix } = useLanguagePicker();
+  const { locale, choices, selected, onKeyDown, resetPrefix } =
+    useLanguagePicker(value);
   return (
     <select
       key={locale}
       className="language-select"
       aria-label={label}
-      title={choices.find((choice) => choice.name === value)?.label}
+      title={selected?.label}
       onKeyDown={onKeyDown}
       onPointerDown={resetPrefix}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >
-      <SelectCaption />
+      <SelectCaption>{selected?.local}</SelectCaption>
       {auto && <option value="auto">{t("自动检测")}</option>}
-      {!languages.includes(value) && value !== "auto" && value !== "system" && (
-        <option>{value}</option>
-      )}
-      {choices.map(({ code, name, local, native, label }) => (
+      {choices.map(({ code, value, local, native, label }) => (
         <option
           key={code}
-          value={name}
+          value={value}
           data-code={code}
           data-native-name={native}
           aria-label={label}

@@ -3,27 +3,56 @@ import { getLocale, type Locale } from "../shared/i18n";
 import languages from "../shared/target-languages.json";
 import { isComposing } from "./keyboard";
 
-function languageOptions(locale: Locale) {
-  const names = new Intl.DisplayNames([locale], { type: "language" });
-  return languages.map(({ code, name }) => {
+function choice(code: string, value: string, local: string) {
+  const native = local === value ? undefined : value;
+  return {
+    code,
+    value,
+    local,
+    native,
+    label: native ? local + " (" + native + ")" : local,
+  };
+}
+
+function languageOptions(locale: Locale, value: string) {
+  const names = new Intl.DisplayNames([locale], {
+    type: "language",
+    fallback: "none",
+  });
+  const options = languages.map(({ code, name }) => {
     // The two Chinese presets describe scripts, not regional dialects.
     const tag =
       code === "zh-CN" ? "zh-Hans" : code === "zh-TW" ? "zh-Hant" : code;
-    const local = names.of(tag) ?? name;
-    const native = local === name ? undefined : name;
-    return {
-      code,
-      name,
-      local,
-      native,
-      label: native ? local + " (" + native + ")" : local,
-    };
+    return choice(code, name, names.of(tag) ?? name);
   });
+  if (
+    !value ||
+    value === "auto" ||
+    value === "system" ||
+    options.some((o) => o.value === value)
+  )
+    return options;
+
+  // Imported profiles can store tags or free-form language names. Show a
+  // known tag once, and keep its exact spelling as the submitted value.
+  try {
+    const code = new Intl.Locale(value.replaceAll("_", "-")).baseName;
+    const preset = options.find((o) => o.code === code);
+    if (preset) preset.value = value;
+    else options.unshift(choice(code, value, names.of(code) ?? value));
+  } catch {
+    options.unshift(choice(value, value, value));
+  }
+  return options;
 }
 
-export function useLanguagePicker() {
+export function useLanguagePicker(value: string) {
   const locale = getLocale();
-  const choices = useMemo(() => languageOptions(locale), [locale]);
+  const choices = useMemo(
+    () => languageOptions(locale, value),
+    [locale, value],
+  );
+  const selected = choices.find((o) => o.value === value);
   const typed = useRef({ prefix: "", time: 0 });
   function resetPrefix() {
     typed.current.prefix = "";
@@ -64,5 +93,5 @@ export function useLanguagePicker() {
     typed.current = { prefix, time: event.timeStamp };
   }
 
-  return { locale, choices, onKeyDown, resetPrefix };
+  return { locale, choices, selected, onKeyDown, resetPrefix };
 }

@@ -182,6 +182,34 @@ try {
     name: "Target language",
     exact: true,
   });
+  for (const [value, name] of [
+    ["de-DE", "German (Germany)"],
+    ["fr_CA", "Canadian French"],
+    ["en-GB", "British English"],
+    ["DE", "German"],
+    ["Italiano", "Italiano"],
+    ["My language", "My language"],
+    ["auto", "Auto-detect"],
+  ]) {
+    await update((c) => {
+      c.defaults.sourceLanguage = value;
+    });
+    await main.waitForFunction(
+      (value) =>
+        document.querySelector('select[aria-label="Source language"]')
+          ?.value === value,
+      value,
+    );
+    assert.equal(await source.locator("button").innerText(), name);
+    if (value === "DE") {
+      assert.equal(await source.locator('option[data-code="de"]').count(), 1);
+      assert.equal(await source.locator('option[value="Deutsch"]').count(), 0);
+    }
+    assert.equal((await api("snapshot")).config.defaults.sourceLanguage, value);
+  }
+  checks.push(
+    "Imported locales and custom names update immediately and keep their original values.",
+  );
   await source.selectOption("Deutsch");
   await target.selectOption("English");
   assert.equal(
