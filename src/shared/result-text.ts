@@ -1,4 +1,5 @@
 import type { Action } from "./config";
+import { annotationItems } from "./annotations";
 import {
   displayFields,
   parseOutput,
@@ -12,19 +13,16 @@ import { sentenceDetails, sentenceRole } from "./sentence-labels";
 
 // Only these built-in fields encode annotations inside a string. Other fields,
 // including JSON returned by custom commands, are already user-facing text.
-function readableField(id: string, value: string) {
+function readableField(id: string, value: string, partial: boolean) {
   const forms = id === "dictionary-context-term";
   if (!forms && id !== "sentence-analysis-annotations") return value;
-  let marks: unknown;
-  try {
-    marks = JSON.parse(value);
-  } catch {
-    return value;
-  }
-  if (!Array.isArray(marks)) return value;
+  const marks = annotationItems(value, partial);
+  if (!marks) return value;
   const lines: string[] = [];
-  for (const mark of marks) {
-    if (typeof mark?.text !== "string" || !mark.text.trim()) return value;
+  for (const item of marks) {
+    if (!item || typeof item !== "object") return value;
+    const mark = item as Record<string, unknown>;
+    if (typeof mark.text !== "string" || !mark.text.trim()) return value;
     if (forms) {
       lines.push(mark.text);
       continue;
@@ -175,7 +173,7 @@ export function copyableResult(
         if (field.value === null || field.value === "") return "";
         const value =
           field.source === "model"
-            ? readableField(field.id, String(field.value))
+            ? readableField(field.id, String(field.value), partial)
             : String(field.value);
         return !value || fields.length === 1
           ? value

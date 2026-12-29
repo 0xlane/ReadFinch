@@ -42,14 +42,19 @@ export function writingLabel({ tag, type }: Annotation) {
   return entry ? t(entry[1]) : type;
 }
 
-function readItems(value: unknown): unknown[] {
+// Undefined means the field isn't a recognized annotation array. A partial
+// array with no complete items yet is empty, so its syntax stays out of copy.
+export function annotationItems(
+  value: unknown,
+  partial: boolean,
+): unknown[] | undefined {
   if (Array.isArray(value)) return value;
-  if (typeof value !== "string" || !value.trimStart().startsWith("["))
-    return [];
+  if (typeof value !== "string" || !value.trimStart().startsWith("[")) return;
   try {
     const parsed: unknown = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed : [];
+    return Array.isArray(parsed) ? parsed : undefined;
   } catch {
+    if (!partial || !/^\s*\[\s*(?:\{|$)/.test(value)) return;
     // Model output is streamed. Consume complete flat annotation objects and
     // leave a partially received string or escape for the next chunk.
     const completed: unknown[] = [];
@@ -104,8 +109,8 @@ function quoteFinder(source: string) {
 
 export function locateAnnotations(source: string, value: unknown) {
   const ranges: (Annotation & { start: number; end: number })[] = [];
-  const items = readItems(value);
-  if (!items.length) return ranges;
+  const items = annotationItems(value, true);
+  if (!items?.length) return ranges;
   const nextOccurrence = new Map<string, number>();
   const { text, original } = annotationSource(source);
   const find = quoteFinder(text);

@@ -179,6 +179,38 @@ test("custom JSON, literal selections, incomplete data and plain translations su
   );
 });
 
+test("copying midway through a word form or sentence mark keeps only complete annotations", () => {
+  const view = (id: string) => ({ outputSchema: [{ ...field, id }] });
+  const copy = (raw: string, id: string) =>
+    copyableResult(raw, "markdown", view(id), "", true);
+  const forms = "dictionary-context-term";
+  const items = [{ text: "took" }, { text: "off" }];
+  const raw = JSON.stringify({ [field.name]: JSON.stringify(items) });
+  for (let i = 0; i <= raw.length; i++) {
+    const prefix = raw.slice(0, i);
+    const expected =
+      prefix.indexOf("}", raw.indexOf("off")) >= 0
+        ? "took · off"
+        : prefix.includes("}")
+          ? "took"
+          : "";
+    assert.equal(copy(prefix, forms), expected, prefix);
+  }
+  const sentence = [
+    { text: "left", role: "Action", note: 'He said "go".' },
+    { text: "today", role: "Time", note: "Incomplete" },
+  ];
+  const line = JSON.stringify({ [field.name]: JSON.stringify(sentence) });
+  const interrupted = line.slice(0, line.indexOf("Incomplete") + 2);
+  assert.equal(copy(interrupted, field.id), 'Action · left\nHe said "go".');
+  assert.equal(
+    copy(interrupted, "other"),
+    streamingValues(interrupted)[field.name],
+  );
+  assert.equal(parts("[unrelated]", { id: forms }), "[unrelated]");
+  assert.equal(parts('[{"text":"took"}', { id: forms }), '[{"text":"took"}');
+});
+
 test("partial cards never retract displayed text or show half a surrogate pair", () => {
   const view = {
     outputSchema: [{ ...field, name: "definition", id: "definition" }],
