@@ -83,6 +83,7 @@ function VoicePicker({
     [query, setQuery] = useState(""),
     [highlighted, setHighlighted] = useState<string | null>(null);
   const id = useId();
+  const input = useRef<HTMLInputElement>(null);
   const selected = voices.find((v) => v.id === value);
   const terms = normalize(query).trim().split(/\s+/);
   const items = [
@@ -100,6 +101,12 @@ function VoicePicker({
   const activeId = highlighted ?? (query.trim() ? items[0]?.id : value);
   const index = items.findIndex((item) => item.id === activeId);
   const active = items[index];
+  useLayoutEffect(() => {
+    // Enter and Escape leave focus here. The next keystroke or IME commit
+    // starts a fresh search, replacing the displayed voice name.
+    if (!open && input.current === document.activeElement)
+      input.current?.select();
+  }, [open]);
   useLayoutEffect(() => {
     if (open && index >= 0)
       document
@@ -126,6 +133,7 @@ function VoicePicker({
     >
       <div>
         <input
+          ref={input}
           role="combobox"
           aria-label={label}
           aria-expanded={open}

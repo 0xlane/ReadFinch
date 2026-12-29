@@ -347,10 +347,18 @@ try {
   assert.match(await activeVoice.innerText(), /春风/);
   await voice.press("Enter");
   assert.equal(await voice.inputValue(), "春风");
-  await voice.click();
-  await voice.fill("茉");
+  await main.keyboard.type("nova");
+  assert.equal(await voice.inputValue(), "nova");
+  assert.equal(await activeVoice.locator("span").innerText(), "nova");
+  await voice.press("Escape");
+  assert.equal(await voice.inputValue(), "春风");
+  await main.keyboard.insertText("茉");
+  assert.equal(await voice.inputValue(), "茉");
   await voice.press("Enter");
   assert.equal(await voice.inputValue(), "茉莉");
+  console.log(
+    "Typing again after choosing or cancelling replaces the voice label",
+  );
   const mainWindow = await app.browserWindow(main);
   const size = await mainWindow.evaluate((window) => window.getContentSize());
   await mainWindow.evaluate((window) => window.setContentSize(770, 560));
