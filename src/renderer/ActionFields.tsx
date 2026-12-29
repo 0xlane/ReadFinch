@@ -122,9 +122,13 @@ export function TextTokens({
                   start = a.selectionStart,
                   end = a.selectionEnd;
                 if (value.length - (end - start) + token.length > limit) return;
+                // Let Chromium record the insertion as one native undo step,
+                // including the original selection when activated by keyboard.
+                a.focus({ preventScroll: true });
+                a.setSelectionRange(start, end);
+                if (document.execCommand("insertText", false, token)) return;
                 change(value.slice(0, start) + token + value.slice(end));
                 requestAnimationFrame(() => {
-                  a.focus();
                   a.setSelectionRange(
                     start + token.length,
                     start + token.length,

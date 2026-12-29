@@ -1,0 +1,136 @@
+// Run with node --import tsx scripts/action-prompt-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+import { waitForConfig } from "./wait-for-config.mjs";
+
+const dir = path.resolve(".local/prompt-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+const id = "test-prompt";
+config.actions.push({
+  ...config.actions.find((a) => a.id === "dictionary"),
+  id,
+  name: "提示词测试",
+  pinned: false,
+  prompt: "Explain word in context",
+  system: "Keep it short.",
+  outputSchema: [
+    {
+      id: "body",
+      name: "释义",
+      type: "string",
+      source: "model",
+      description: "Use context",
+    },
+  ],
+});
+config.appearance.theme = "light";
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await electron.launch({
+  args: [".", "--settings", "--data-dir=" + dir],
+  env,
+});
+const main = await app.firstWindow();
+main.setDefaultTimeout(5000);
+const errors = [];
+main.on("pageerror", (error) => errors.push(error.message));
+const btn = (page, name) => page.getByRole("button", { name, exact: true });
+const dialog = (name) => main.getByRole("dialog", { name, exact: true });
+const mod = process.platform === "darwin" ? "Meta" : "Control";
+const redo = process.platform === "darwin" ? "Meta+Shift+z" : "Control+y";
+const area = main.getByLabel("提示词", { exact: true });
+function token(field, key) {
+  return btn(
+    main.locator(".action-prompt").filter({ has: field }),
+    "{{" + key + "}}",
+  );
+}
+async function checkInsertion(field, key, start, end, keyboard = false) {
+  const initial = await field.inputValue(),
+    text = "{{" + key + "}}";
+  const updated = initial.slice(0, start) + text + initial.slice(end);
+  await field.focus();
+  await field.evaluate(
+    (el, range) => el.setSelectionRange(...range),
+    [start, end],
+  );
+  const insert = token(field, key);
+  if (keyboard) await insert.press("Enter");
+  else await insert.click();
+  assert.equal(await field.inputValue(), updated);
+  assert.ok(await field.evaluate((el) => document.activeElement === el));
+  assert.equal(
+    await field.evaluate((el) => el.selectionStart),
+    start + text.length,
+  );
+  await main.keyboard.press(mod + "+z");
+  assert.equal(await field.inputValue(), initial);
+  assert.deepEqual(
+    await field.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+    [start, end],
+  );
+  await main.keyboard.press(redo);
+  assert.equal(await field.inputValue(), updated);
+  return updated;
+}
+try {
+  await main.locator(".settings-content").waitFor();
+  await main.evaluate(
+    (actionId) =>
+      window.readfinch.call("settingsOpen", { tab: "actions", actionId }),
+    id,
+  );
+  await area.waitFor();
+  await area.fill("Explain word in my context");
+  await checkInsertion(area, "selection", 8, 12);
+  await area.press("End");
+  await area.pressSequentially(" using ");
+  const end = (await area.inputValue()).length;
+  const prompt = await checkInsertion(area, "paragraphs", end, end);
+  const system = await checkInsertion(
+    main.getByLabel("系统提示词", { exact: true }),
+    "targetLanguage",
+    0,
+    0,
+    true,
+  );
+  await btn(main, "编辑字段「释义」").click();
+  const editor = dialog("编辑输出字段");
+  const description = await checkInsertion(
+    main.getByLabel("描述", { exact: true }),
+    "sourceLanguage",
+    4,
+    11,
+    true,
+  );
+  await btn(editor, "保存").click();
+  await waitForConfig(main, (c) => {
+    const a = c.actions.find((a) => a.id === id);
+    return (
+      a?.prompt === prompt &&
+      a.system === system &&
+      a.outputSchema[0].description === description
+    );
+  });
+  console.log(
+    "Prompt variables replace selections and survive undo, redo and save.",
+  );
+  assert.deepEqual(errors, []);
+} catch (error) {
+  await main
+    .screenshot({ path: path.join(dir, "failure.png") })
+    .catch(() => {});
+  throw error;
+} finally {
+  await app.close();
+}
