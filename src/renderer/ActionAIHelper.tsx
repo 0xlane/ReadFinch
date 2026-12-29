@@ -4,6 +4,7 @@ import type { Action, Config } from "../shared/config";
 import { buildActionHelperPrompt } from "../shared/action-ai-helper";
 import { getLocale, t } from "../shared/i18n";
 import { resultLanguageName } from "../shared/languages";
+import { guardToggleKey, isComposing } from "./keyboard";
 
 export function ActionAIHelper({
   action,
@@ -19,31 +20,16 @@ export function ActionAIHelper({
   const [open, setOpen] = useState(false),
     [copied, setCopied] = useState(false),
     [error, setError] = useState("");
-  const place = () => {
-    const rect = trigger.current!.getBoundingClientRect(),
-      panel = popover.current!;
-    panel.style.left =
-      Math.max(
-        12,
-        Math.min(
-          innerWidth - panel.offsetWidth - 12,
-          rect.right - panel.offsetWidth,
-        ),
-      ) + "px";
-    panel.style.top =
-      (rect.bottom + panel.offsetHeight + 10 > innerHeight
-        ? Math.max(12, rect.top - panel.offsetHeight - 8)
-        : rect.bottom + 8) + "px";
-  };
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
-    if (!open) return;
-    document.addEventListener("scroll", place, true);
-    window.addEventListener("resize", place);
-    return () => {
-      document.removeEventListener("scroll", place, true);
-      window.removeEventListener("resize", place);
-    };
+    const panel = popover.current;
+    if (!open || !panel || !trigger.current) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting && panel.matches(":popover-open"))
+        panel.hidePopover();
+    });
+    observer.observe(trigger.current);
+    return () => observer.disconnect();
   }, [open]);
   async function copy() {
     setError("");
@@ -76,16 +62,8 @@ export function ActionAIHelper({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={id}
-        onClick={() => {
-          const panel = popover.current!;
-          if (panel.matches(":popover-open")) panel.hidePopover();
-          else {
-            setError("");
-            setCopied(false);
-            panel.showPopover();
-            place();
-          }
-        }}
+        popoverTarget={id}
+        onKeyDown={guardToggleKey}
       >
         <Sparkles size={14} />
         {t("让 AI 帮我配置")}
@@ -101,7 +79,28 @@ export function ActionAIHelper({
         onToggle={(e) => {
           const visible = e.currentTarget.matches(":popover-open");
           setOpen(visible);
-          if (!visible) clearTimeout(timer.current);
+          if (visible) {
+            setError("");
+            setCopied(false);
+            e.currentTarget
+              .querySelector("button")
+              ?.focus({ preventScroll: true });
+          } else clearTimeout(timer.current);
+        }}
+        onKeyDown={(event) => {
+          if (
+            event.key !== "Tab" ||
+            event.defaultPrevented ||
+            event.altKey ||
+            event.ctrlKey ||
+            event.metaKey ||
+            isComposing(event.nativeEvent)
+          )
+            return;
+          // The helper has a single action. Hiding restores the trigger,
+          // so a forward Tab can continue to the command name.
+          event.currentTarget.hidePopover();
+          if (event.shiftKey) event.preventDefault();
         }}
       >
         <h3 id={id + "-title"}>{t("让 AI 帮我配置")}</h3>
@@ -118,6 +117,7 @@ export function ActionAIHelper({
         <button
           className="primary compact"
           aria-label={t(copied ? "已复制" : "复制提示词")}
+          onKeyDown={guardToggleKey}
           onClick={() => void copy()}
         >
           {copied ? <Check size={14} /> : <Copy size={14} />}

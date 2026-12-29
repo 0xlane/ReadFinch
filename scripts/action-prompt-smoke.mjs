@@ -121,6 +121,57 @@ async function checkDialogFocus(trigger, title, target) {
     trigger,
   );
 }
+async function checkHelperNavigation(name) {
+  const opener = btn(main, "让 AI 帮我配置");
+  const helper = dialog("让 AI 帮我配置");
+  const focused = (locator) =>
+    locator.evaluate((el) => el === document.activeElement);
+  const opened = async () => {
+    await helper.waitFor();
+    await main.waitForFunction(() =>
+      document.activeElement?.matches(".command-ai-popover > button"),
+    );
+    assert.ok(
+      await opener.evaluate((el) => {
+        const button = el.getBoundingClientRect();
+        const panel = el.popoverTargetElement.getBoundingClientRect();
+        const gap = Math.min(
+          Math.abs(panel.top - button.bottom),
+          Math.abs(button.top - panel.bottom),
+        );
+        return (
+          gap <= 9 &&
+          Math.abs(button.right - panel.right) < 1 &&
+          panel.top >= 0 &&
+          panel.bottom <= innerHeight
+        );
+      }),
+    );
+  };
+  await opener.click();
+  await opened();
+  await opener.click();
+  await helper.waitFor({ state: "hidden" });
+  for (const key of ["Escape", "Shift+Tab", "Tab"]) {
+    await opener.press("Enter");
+    await opened();
+    await main.keyboard.press(key);
+    await helper.waitFor({ state: "hidden" });
+    assert.ok(await focused(key === "Tab" ? name : opener), key);
+  }
+  await opener.click();
+  await opened();
+  const view = main.locator(".settings-content");
+  await view.evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await helper.waitFor({ state: "hidden" });
+  assert.ok(
+    await opener.evaluate((el) => el.getBoundingClientRect().bottom < 0),
+  );
+  await view.evaluate((el) => (el.scrollTop = 0));
+  console.log(
+    "The AI helper stays beside its trigger, closes on a second click and lets Tab reach the command name.",
+  );
+}
 async function visibleChoice(name) {
   await main.waitForFunction((name) => {
     const rail = document.querySelector(".command-rail");
@@ -191,6 +242,7 @@ try {
   console.log(
     "Reordering and navigating reveal the entire command without scrolling the editor.",
   );
+  await checkHelperNavigation(name);
   await checkDialogFocus("添加 AI 指令", "添加指令", (d) => btn(d, "词典"));
   await checkDialogFocus("添加字段", "添加输出字段", (d) =>
     d.getByLabel("字段名", { exact: true }),
