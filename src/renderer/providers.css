@@ -478,11 +478,61 @@
 .provider-editor > footer {
   margin-top: 7px;
 }
-.provider-delete-confirm {
+.action-dialog[open]:has(> .provider-removal) {
   display: flex;
-  gap: 8px;
+  flex-direction: column;
+}
+.action-dialog:has(> .provider-removal) > :is(header, footer) {
+  flex: none;
+}
+.provider-removal {
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.provider-removal strong {
+  display: flex;
+  gap: 10px;
   align-items: center;
+}
+.provider-removal small,
+.provider-removal p {
   font-size: 12px;
+  font-weight: 400;
+  color: var(--api-muted);
+}
+.provider-removal small {
+  display: block;
+}
+.provider-removal h3 {
+  margin: 18px 0 8px;
+  font-size: 13px;
+}
+.provider-removal dl {
+  margin: 0;
+  padding: 0 12px;
+  border-radius: 9px;
+  background: var(--subtle);
+  font-size: 13px;
+}
+.provider-removal dl div {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr;
+  gap: 12px;
+  padding: 9px 0;
+}
+.provider-removal dl div + div {
+  border-top: 1px solid var(--line);
+}
+.provider-removal dt {
+  color: var(--api-muted);
+}
+.provider-removal dd {
+  text-align: end;
+  margin: 0;
+}
+.provider-removal p {
+  margin: 14px 0 0;
 }
 .provider-model-control > .provider-field-heading {
   min-height: 20px;

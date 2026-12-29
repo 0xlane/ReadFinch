@@ -42,6 +42,7 @@ import { ProviderIcon, ProviderSwitch } from "./provider-ui";
 import { ProviderModels } from "./ProviderModels";
 import { ProviderCatalog } from "./ProviderCatalog";
 import { FeatureProviders } from "./FeatureProviders";
+import { DeleteProviderDialog } from "./DeleteProviderDialog";
 import type { ModelCatalogAccess } from "./ModelPicker";
 
 type ProviderProps = ModelCatalogAccess & {
@@ -146,6 +147,9 @@ export function Providers(props: ProviderProps) {
   const fallback = remaining.find(
     (p) => p.enabled && providerCanServe(p, "default"),
   );
+  const replacement =
+    fallback &&
+    (remaining.find((p) => p.id === config.defaults.textProfileId) ?? fallback);
   function remove() {
     if (!fallback) return;
     const id = provider.id;
@@ -181,6 +185,14 @@ export function Providers(props: ProviderProps) {
       ),
     });
     select(fallback.id);
+    requestAnimationFrame(() => {
+      if (document.activeElement === document.body)
+        document
+          .querySelector<HTMLButtonElement>(
+            '.provider-select[aria-current="true"]',
+          )
+          ?.focus();
+    });
   }
   return (
     <ProviderNotifications>
@@ -288,7 +300,7 @@ export function Providers(props: ProviderProps) {
               purposes={purposes}
               copy={copy}
               remove={remove}
-              canRemove={!!fallback}
+              replacement={replacement}
             />
           </div>
         </div>
@@ -313,7 +325,7 @@ function ProviderEditor({
   purposes,
   copy,
   remove,
-  canRemove,
+  replacement,
   savedEndpoints,
   credentialVersions,
   ...catalog
@@ -322,7 +334,7 @@ function ProviderEditor({
   purposes: ModelPurpose[];
   copy: () => void;
   remove: () => void;
-  canRemove: boolean;
+  replacement?: TextProfile;
 }) {
   const [advanced, setAdvanced] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -502,30 +514,28 @@ function ProviderEditor({
         >
           {t("复制")}
         </button>
-        {confirmDelete ? (
-          <div className="provider-delete-confirm">
-            <span>{t("删除此提供商？")}</span>
-            <button
-              className="provider-small-button"
-              onClick={() => setConfirmDelete(false)}
-            >
-              {t("取消")}
-            </button>
-            <button className="provider-delete" onClick={remove}>
-              {t("确认删除")}
-            </button>
-          </div>
-        ) : (
-          <button
-            className="provider-delete"
-            disabled={!canRemove}
-            title={!canRemove ? t("至少保留一个启用的提供商") : undefined}
-            onClick={() => setConfirmDelete(true)}
-          >
-            {t("删除")}
-          </button>
-        )}
+        <button
+          className="provider-delete"
+          disabled={!replacement || busy}
+          aria-haspopup="dialog"
+          title={
+            !replacement ? t("至少保留一个启用的文字模型提供商") : undefined
+          }
+          onClick={() => setConfirmDelete(true)}
+        >
+          {t("删除")}
+        </button>
       </footer>
+      {confirmDelete && replacement && (
+        <DeleteProviderDialog
+          provider={provider}
+          replacement={replacement}
+          purposes={purposes}
+          busy={busy}
+          close={() => setConfirmDelete(false)}
+          remove={remove}
+        />
+      )}
     </section>
   );
 }
