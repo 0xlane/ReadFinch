@@ -1,14 +1,44 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { RefreshCw, LoaderCircle } from "lucide-react";
 import type { Snapshot, SyncResult } from "../shared/api";
+import type { Config } from "../shared/config";
 import { t } from "../shared/i18n";
 import { guardToggleKey, isComposing } from "./keyboard";
 import { Field, Toggle, Badge } from "./ui";
+import { ConfigChanges } from "./ConfigChanges";
 import "./sync-settings.css";
 
 type Draft = Snapshot["sync"] & { password: string };
 type Operation = "test" | "sync" | "local" | "remote";
 type Feedback = SyncResult | { status: "tested" | "error"; message: string };
+
+function FullSettings({ local, remote }: { local: Config; remote: Config }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="sync-full"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>{t("查看完整配置（JSON）")}</summary>
+      {open && (
+        <div className="conflict-columns">
+          <div>
+            <h4>{t("这台设备")}</h4>
+            <pre tabIndex={0} aria-label={t("这台设备")}>
+              {JSON.stringify(local, null, 2)}
+            </pre>
+          </div>
+          <div>
+            <h4>{t("远程配置")}</h4>
+            <pre tabIndex={0} aria-label={t("远程配置")}>
+              {JSON.stringify(remote, null, 2)}
+            </pre>
+          </div>
+        </div>
+      )}
+    </details>
+  );
+}
 
 export function SyncSettings({
   saved,
@@ -248,27 +278,21 @@ export function SyncSettings({
               <bdi>{sync.remotePath}</bdi>
             </p>
           ) : (
-            <div className="conflict-columns">
-              <div>
-                <h4>{t("这台设备")}</h4>
-                <p>
-                  {result.local?.actions.length} {t("个指令 ·")}{" "}
-                  {result.local?.providers.length} {t("个服务商")}
-                </p>
-                <pre>{JSON.stringify(result.local, null, 2)}</pre>
+            result.local &&
+            result.remote && (
+              <div className="config-import sync-changes" key={result.token}>
+                <h4>{t("采用远程配置后，本机将发生以下变化")}</h4>
+                {result.checks && (
+                  <ConfigChanges
+                    local={result.local}
+                    config={result.remote}
+                    checks={result.checks}
+                    changesOnly
+                  />
+                )}
+                <FullSettings local={result.local} remote={result.remote} />
               </div>
-              <div>
-                <h4>{t("远程设备")}</h4>
-                <p>
-                  {t(
-                    "{0} 个指令 · {1} 个服务商",
-                    result.remote?.actions.length,
-                    result.remote?.providers.length,
-                  )}
-                </p>
-                <pre>{JSON.stringify(result.remote, null, 2)}</pre>
-              </div>
-            </div>
+            )
           )}
           {result.uploadBlocked && (
             <p id="sync-upload-blocked" className="alert">

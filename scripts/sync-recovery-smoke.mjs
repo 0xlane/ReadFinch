@@ -176,6 +176,12 @@ try {
   assert.deepEqual(requests.slice(6), ["GET", "GET"]);
   const other = JSON.parse(remote);
   other.providers[0].name = "Remote model";
+  other.providers[0].model = "remote-v2";
+  other.providers[0].requiresKey = true;
+  other.actions[0].name = "翻译书摘";
+  other.actions[0].shortcut = "Alt+Shift+1";
+  other.appearance.fontSize = 18;
+  const excluded = other.selection.excludedApps.pop();
   remote = JSON.stringify(parseConfig(other));
   etag = 'W/"weak"';
   await writeFile(historyFile, invalid);
@@ -203,10 +209,47 @@ try {
   assert.ok(await download.isEnabled());
   await conflict.getByText(/无法安全覆盖远程文件/).waitFor();
   await main.screenshot({ path: path.join(dir, "weak.png") });
+  const changes = conflict.locator(".sync-changes");
+  assert.equal(await changes.locator("pre").count(), 0);
+  const summary = await changes.innerText();
+  assert.match(summary, /1 个账号需要 API Key/);
+  assert.match(summary, /指令.*更新 1/);
+  assert.match(summary, /阅读字号/);
+  assert.match(summary, /将移除 1 条排除规则/);
+  await main.keyboard.press("Tab");
+  await main.keyboard.press("Enter");
+  await changes.getByText(/remote-v2/).waitFor();
+  assert.match(await changes.innerText(), /Local model.*→.*Remote model/);
+  for (const row of (await changes.locator("summary").all()).slice(1))
+    await row.click();
+  await changes.locator("pre").first().waitFor();
+  assert.equal(await changes.locator("pre").count(), 2);
+  assert.equal(await changes.locator("kbd").count(), 1);
+  assert.equal(
+    await changes
+      .locator(".import-item")
+      .filter({ hasText: "翻译书摘" })
+      .count(),
+    2,
+  );
+  assert.match(
+    await changes.locator(".import-settings").innerText(),
+    /15.*→.*18/,
+  );
+  assert.ok((await changes.innerText()).includes(excluded));
+  assert.ok(
+    await conflict.evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  await main.screenshot({ path: path.join(dir, "compare.png") });
+  await changes.locator(".sync-full summary").click();
+  await changes.locator("pre").first().waitFor({ state: "detached" });
   await main.keyboard.press("Escape");
   await conflict.waitFor({ state: "hidden" });
   assert.deepEqual(requests.slice(initial), ["GET", "GET"]);
   assert.equal((await call("snapshot")).revision, before.revision);
+  // Exercise shortcut preview without registering any system shortcut.
+  other.actions[0].shortcut = "";
+  remote = JSON.stringify(parseConfig(other));
   await sync.click();
   await focused.waitFor();
   await download.click();

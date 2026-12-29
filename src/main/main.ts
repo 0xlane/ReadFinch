@@ -379,6 +379,14 @@ async function configuredCredentialIds(providers: Config["providers"]) {
   }
   return credentialIds;
 }
+function configChecks(config: Config, local: Config, ids: string[]) {
+  return {
+    shortcuts: shortcutPreview(config, process.platform, local),
+    missingProviderIds: config.providers
+      .filter((p) => p.enabled && missingProviderKey(p, ids))
+      .map((p) => p.id),
+  };
+}
 async function snapshot(): Promise<Snapshot> {
   const baseline = await dav.state();
   let lastSync: string | undefined;
@@ -2945,10 +2953,7 @@ async function handle(
           local.defaults.targetLanguage,
         ),
         fileName,
-        shortcuts: shortcutPreview(config, process.platform, local),
-        missingProviderIds: config.providers
-          .filter((p) => p.enabled && missingProviderKey(p, ids))
-          .map((p) => p.id),
+        ...configChecks(config, local, ids),
       };
     }
     case "discardImport":
@@ -3003,6 +3008,10 @@ async function handle(
     case "sync": {
       const result = await dav.sync(arg?.resolution, arg?.token);
       await configChanged();
+      if (result.status === "conflict" && result.local && result.remote) {
+        const ids = await configuredCredentialIds(result.remote.providers);
+        result.checks = configChecks(result.remote, result.local, ids);
+      }
       return result;
     }
     case "window": {

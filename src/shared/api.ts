@@ -123,12 +123,7 @@ export type ConfigBackup = {
     | "conflict-remote"
     | "external-local";
 };
-export type ImportPreview = {
-  token: string;
-  backup?: ConfigBackup;
-  fileName: string;
-  revision: string;
-  config: Config;
+export type ConfigChecks = {
   shortcuts: {
     id: string;
     name: string;
@@ -137,6 +132,13 @@ export type ImportPreview = {
     localOnly: boolean;
   }[];
   missingProviderIds: string[];
+};
+export type ImportPreview = ConfigChecks & {
+  token: string;
+  backup?: ConfigBackup;
+  fileName: string;
+  revision: string;
+  config: Config;
   identical: boolean;
   mergeUnchanged: boolean;
   mergeError?: string;
@@ -150,6 +152,7 @@ export type SyncResult = {
   remote?: Config;
   remoteDeleted?: boolean;
   uploadBlocked?: boolean;
+  checks?: ConfigChecks;
 };
 export type CallMap = {
   snapshot: { arg: void; result: Snapshot };
