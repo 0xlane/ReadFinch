@@ -17,9 +17,11 @@ await build({
       import { SchemaResult } from "./src/renderer/SchemaResult";
       import { renderCard } from "./src/renderer/action-layout";
       import { definition } from "./src/shared/action-templates";
+      import { setLocale } from "./src/shared/i18n";
       const root = createRoot(document.getElementById("root"));
       window.readfinch = { call: async (method, args) => { if (method === "clipboardWrite") window.copiedText = args.text; } };
       window.showResult = (source, revision, finished, locale = "zh-CN", stage = "ready") => {
+        setLocale(locale);
         const view = definition("polish", locale);
         const values = ["Technical support request", JSON.stringify([{text:"Help me", replacement:"Please help me", note:"Polite request", tier:"awkward"}]), revision, "Preserves the error details."];
         const output = Object.fromEntries(view.outputSchema.filter(f => f.source === "model").map((f, i) => [f.name, values[i]]));
@@ -62,7 +64,7 @@ await writeFile(
 );
 await writeFile(
   path.join(dir, "main.cjs"),
-  'const {app,BrowserWindow}=require("electron");app.whenReady().then(()=>{const win=new BrowserWindow({width:700,height:900,show:false,webPreferences:{sandbox:true}});win.loadFile(__dirname+"/index.html")});',
+  'const {app,BrowserWindow}=require("electron");app.setPath("userData",__dirname);app.whenReady().then(()=>{const win=new BrowserWindow({width:700,height:900,show:false,webPreferences:{sandbox:true}});win.loadFile(__dirname+"/index.html")});',
 );
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -83,7 +85,23 @@ try {
           (args) => window.showResult(...args),
           [original, revision, finished, locale],
         );
-        assert.equal(await page.locator(".revision").textContent(), revision);
+        assert.equal(
+          await page.locator(".writing-marked").textContent(),
+          original,
+        );
+        if (finished && revision === original) {
+          assert.equal(await page.locator(".revision").count(), 0);
+          assert.equal(
+            await page.locator(".writing-show").innerText(),
+            locale === "en"
+              ? "The revision matches the original"
+              : "改后版本与原文相同",
+          );
+          await page.locator(".writing-revision button").click();
+          assert.equal(await page.evaluate(() => window.copiedText), revision);
+        } else {
+          assert.equal(await page.locator(".revision").textContent(), revision);
+        }
         const preserved = await page
           .locator("[data-writing]")
           .evaluate((el) => el.dataset.original);
