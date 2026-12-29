@@ -53,6 +53,13 @@ config.actions.push({
   layout:
     '<article><h2>{{ ["原文"] }}</h2><p>{{ ["释义"] }}</p><b>Score · {{ ["分数"] }}</b></article>',
 });
+config.actions.push({
+  ...structuredClone(config.actions.find((a) => a.id === "dictionary")),
+  id: "short-dictionary",
+  name: "精简词典",
+  pinned: false,
+  layout: '<b>{{ ["词条"] }}</b>',
+});
 config.appearance.theme = "light";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
@@ -237,6 +244,42 @@ async function checkRemovedField() {
     "Field removal warns about direct references and keeps the original layout editable.",
   );
 }
+async function checkCompactDictionary() {
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", {
+      tab: "actions",
+      actionId: "short-dictionary",
+    }),
+  );
+  await preview.locator("b").filter({ hasText: "blossom" }).waitFor();
+  for (const name of ["音标", "记忆技巧"]) {
+    await btn(main, "删除字段「" + name + "」").click();
+    await btn(dialog("删除输出字段？"), "删除").click();
+  }
+  await edit();
+  const menu = studio.getByRole("combobox", { name: "恢复默认版式" });
+  const confirm = dialog("替换当前版式？");
+  await menu.selectOption("dictionary");
+  await btn(confirm, "取消").click();
+  assert.equal(await inStudio.locator("b").innerText(), "blossom");
+  await menu.selectOption("dictionary");
+  await btn(confirm, "替换").click();
+  const card = inStudio.locator(".dictionary-v2");
+  assert.equal(await card.locator("blockquote mark").innerText(), "blossoms");
+  assert.equal(await card.locator(".memory-tips").count(), 0);
+  assert.equal(await card.locator("button[data-speak]").count(), 2);
+  await waitForConfig(main, (c) => {
+    const restored = c.actions.find((a) => a.id === "short-dictionary");
+    return (
+      restored.layout.includes("dictionary-v2") &&
+      !/音标|记忆技巧/.test(restored.layout)
+    );
+  });
+  await btn(studio, "关闭").click();
+  console.log(
+    "Optional dictionary fields can be removed before restoring the card.",
+  );
+}
 try {
   await main.locator(".settings-content").waitFor();
   await main.evaluate(() =>
@@ -318,6 +361,7 @@ try {
   await checkLayoutLimit();
   await checkScopedRename();
   await checkRemovedField();
+  await checkCompactDictionary();
   await main.evaluate(() =>
     window.readfinch.call("settingsOpen", {
       tab: "actions",

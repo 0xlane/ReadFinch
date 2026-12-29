@@ -175,29 +175,66 @@ export function presetLayout(
 ) {
   const t = (source: string) => translate(source, locale);
   if (kind === "blank") return defaultLayout;
-  const match = specs[kind].map(([id]) => fields.find((f) => f.id === id));
-  if (match.some((f) => !f)) return undefined;
-  const value = (i: number) => "{{ " + fieldExpression(match[i]!.name) + " }}";
-  const yes = (i: number) =>
-    "{% if " +
-    fieldExpression(match[i]!.name) +
-    " != nil and " +
-    fieldExpression(match[i]!.name) +
-    ' != "" %}';
-  if (kind === "dictionary")
+  // A customized copy can lose optional fields while keeping the core
+  // card. Bind by stable ID so renamed and reordered fields still work.
+  const slots = specs[kind].map(([id]) => fields.find((f) => f.id === id));
+  const value = (field?: OutputField) =>
+    field ? "{{ " + fieldExpression(field.name) + " }}" : "";
+  function when(field: OutputField | undefined, content: string) {
+    if (!field) return "";
+    const key = fieldExpression(field.name);
+    return `{% if ${key} != nil and ${key} != "" %}${content}{% endif %}`;
+  }
+  if (kind === "dictionary") {
+    const [
+      term,
+      phonetic,
+      part,
+      definition,
+      sentence,
+      forms,
+      translation,
+      tips,
+      level,
+    ] = slots;
+    if (!term || !definition) return;
+    const pronunciation = [
+      phonetic && `<span>${value(phonetic)}</span>`,
+      part && `<i>${value(part)}</i>`,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const detail =
+      pronunciation &&
+      `<div class="dictionary-pronunciation">${pronunciation}</div>`;
+    const example = sentence
+      ? when(
+          sentence,
+          `<blockquote><span${forms ? ` data-marks="${value(forms)}"` : ""}>${value(sentence)}</span><button class="card-speak" data-speak="${value(sentence)}" aria-label="${t("朗读例句")}"></button>${when(translation, `<small>${value(translation)}</small>`)}</blockquote>`,
+        )
+      : when(translation, `<blockquote>${value(translation)}</blockquote>`);
     return `<article class="dictionary dictionary-v2">
-  <header class="dictionary-heading"><div class="dictionary-word"><h2>${value(0)}</h2><button class="card-speak" data-speak="${value(0)}" aria-label="${t("朗读")}"></button>${yes(8)}<em>${value(8)}</em>{% endif %}</div><div class="dictionary-pronunciation"><span>${value(1)}</span> <i>${value(2)}</i></div></header>
-  ${yes(3)}<p class="definition">${value(3)}</p>{% endif %}
-  ${yes(4)}<blockquote><span data-marks="${value(5)}">${value(4)}</span><button class="card-speak" data-speak="${value(4)}" aria-label="${t("朗读例句")}"></button>${yes(6)}<small>${value(6)}</small>{% endif %}</blockquote>{% endif %}
-  ${yes(7)}<aside class="memory-tips"><span class="memory-icon"></span><p>${value(7)}</p></aside>{% endif %}
+  <header class="dictionary-heading"><div class="dictionary-word"><h2>${value(term)}</h2><button class="card-speak" data-speak="${value(term)}" aria-label="${t("朗读")}"></button>${when(level, `<em>${value(level)}</em>`)}</div>${detail}</header>
+  ${when(definition, `<p class="definition">${value(definition)}</p>`)}
+  ${example}
+  ${when(tips, `<aside class="memory-tips"><span class="memory-icon"></span><p>${value(tips)}</p></aside>`)}
 </article>`;
-  if (kind === "sentence")
+  }
+  // The selected text is always available even if the user no longer
+  // wants a separate source field in the saved note.
+  const source = value(slots[0]) || "{{ ctx.selection }}";
+  if (kind === "sentence") {
+    const [, marks, translation] = slots;
+    if (!marks) return;
     return `<article class="sentence-card">
-  <div data-sentence data-original="${value(0)}" data-marks="${value(1)}"></div>
-  ${yes(2)}<blockquote>${value(2)}</blockquote>{% endif %}
+  <div data-sentence data-original="${source}" data-marks="${value(marks)}"></div>
+  ${when(translation, `<blockquote>${value(translation)}</blockquote>`)}
 </article>`;
-  return `<article data-writing data-original="${value(0)}" data-setting="${value(1)}"
-  data-marks="${value(2)}" data-revision="${value(3)}" data-summary="${value(4)}"></article>`;
+  }
+  const [, setting, marks, revision, summary] = slots;
+  if (!marks) return;
+  return `<article data-writing data-original="${source}" data-setting="${value(setting)}"
+  data-marks="${value(marks)}" data-revision="${value(revision)}" data-summary="${value(summary)}"></article>`;
 }
 
 /** v0.10 built-in markup, retained only to recognize untouched settings during upgrade. */
