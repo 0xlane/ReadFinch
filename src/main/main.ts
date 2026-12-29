@@ -231,6 +231,7 @@ const pauseFile = new DeviceFile(pausePath, (raw) =>
 type PanelState = {
   interaction: Interaction;
   inputDraft?: boolean;
+  hiddenOnBlur?: boolean;
   lastSuggestions?: PendingSuggestion;
   pinned: boolean;
   placedByUser: boolean;
@@ -518,7 +519,7 @@ function cancelWindowJobs(win: BrowserWindow | undefined) {
       owners.delete(id);
     }
 }
-function dismissPanel(win = panel) {
+function dismissPanel(win = panel, reason: "dismiss" | "blur" = "dismiss") {
   shortcutGeneration++;
   if (!win || win.isDestroyed() || win.webContents.isDestroyed()) return;
   cancelWindowJobs(win);
@@ -530,6 +531,7 @@ function dismissPanel(win = panel) {
   }
   if (win === panel) win.hide();
   else win.destroy();
+  if (state) state.hiddenOnBlur = reason === "blur";
 }
 function contextError(error: Error) {
   openPanel({
@@ -827,9 +829,13 @@ function resumeSetupPanel() {
     return;
   const state = panels.get(panel);
   if (!state || state.interaction.id !== id || state.pinned) return;
-  macPanels.show(panel);
-  focusedPanel = panel;
-  state.hadKeyFocus = panel.isFocused();
+  focusPanel(panel, state);
+}
+function focusPanel(win: BrowserWindow, state: PanelState) {
+  state.hiddenOnBlur = false;
+  macPanels.show(win);
+  focusedPanel = win;
+  state.hadKeyFocus = win.isFocused();
   watchPanelFocus();
 }
 function isToolbarWindow(win: BrowserWindow) {
@@ -1302,12 +1308,16 @@ async function openClipboard() {
 }
 function openInput() {
   if (quitting || captureBusy) return;
-  if (panel && !panel.isDestroyed() && panel.isVisible()) {
+  if (panel && !panel.isDestroyed()) {
     const state = panels.get(panel);
-    if (state?.inputDraft && !state.pinned) {
+    if (
+      state?.inputDraft &&
+      !state.pinned &&
+      (panel.isVisible() || state.hiddenOnBlur)
+    ) {
       shortcutGeneration++;
       hideToolbar();
-      macPanels.show(panel);
+      focusPanel(panel, state);
       send(panel, "focusInputDraft", state.interaction.id);
       return;
     }
@@ -1387,10 +1397,7 @@ function deliverPanel(win: BrowserWindow) {
   const bounds = panelBounds(state.placement, state.height);
   state.frame = JSON.stringify(bounds);
   win.setBounds(bounds);
-  macPanels.show(win);
-  focusedPanel = win;
-  state.hadKeyFocus = win.isFocused();
-  watchPanelFocus();
+  focusPanel(win, state);
   send(win, "interaction", state.interaction);
 }
 function watchPanelFocus() {
@@ -1434,7 +1441,7 @@ function panelFocusChanged(win: BrowserWindow, focused: boolean) {
       !state.dialog &&
       !captureBusy
     )
-      dismissPanel(win);
+      dismissPanel(win, "blur");
   }
 }
 function registerShortcuts() {

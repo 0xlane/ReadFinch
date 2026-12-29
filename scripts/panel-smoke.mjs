@@ -133,6 +133,33 @@ try {
   checks.push(
     "Repeating Input refocuses a draft and keeps the caret selection without translating",
   );
+  if (process.platform !== "darwin") {
+    // macOS also consults the native key-window state on blur.
+    const inputWindow = await app.browserWindow(first);
+    const reopen = async () => {
+      await until(async () => (await visiblePanels()) === 0, "input hidden");
+      await new Promise((r) => setTimeout(r, 950));
+      await app.evaluate(() => globalThis.__readfinchTest.shortcut("input"));
+      await until(async () => (await visiblePanels()) === 1, "input visible");
+    };
+    await inputWindow.evaluate((win) => win.emit("blur"));
+    await reopen();
+    assert.equal((await info(first)).id, firstDraft.id);
+    assert.equal(await editor.inputValue(), "First pinned");
+    assert.deepEqual(
+      await editor.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+      [3, 9],
+    );
+    await editor.press("Escape");
+    await reopen();
+    assert.notEqual((await info(first)).id, firstDraft.id);
+    await until(async () => (await editor.inputValue()) === "", "new input");
+    assert.equal(requests.length, 0);
+    await editor.fill("First pinned");
+    checks.push(
+      "Auto-hidden input resumes after switching windows, while Escape starts fresh",
+    );
+  }
   await editor.evaluate((el) =>
     el.setSelectionRange(el.value.length, el.value.length),
   );
