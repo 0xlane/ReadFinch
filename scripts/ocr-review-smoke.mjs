@@ -175,6 +175,16 @@ try {
     await source.fill(plain);
     assert.equal(await button("合并断行").count(), 0);
   }
+  const mixed =
+    "他停下，\n望着天空。\n\n• 一\n• 二\n\n「今朝は\n晴れ」\n\nA well-\nearned rest.";
+  await source.fill(mixed);
+  await button("合并断行").click();
+  assert.equal(
+    await source.inputValue(),
+    "他停下，望着天空。\n\n• 一\n• 二\n\n「今朝は晴れ」\n\nA well-earned rest.",
+  );
+  await button("撤销合并").click();
+  assert.equal(await source.inputValue(), mixed);
   const original = "你好\n世界！\n\nSmall steps\nadd up.";
   const joined = "你好世界！\n\nSmall steps add up.";
   await source.fill(original);

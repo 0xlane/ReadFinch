@@ -50,3 +50,32 @@ test("links, quoted passages, indented code and time-stamped lines stay intact",
   ])
     assert.equal(cleanupLines(block), block);
 });
+
+test("joining Chinese and Japanese prose does not insert word spaces", () => {
+  for (const original of [
+    "他停了下来，\n看着窗外。\n“下雨了！”\n她说。",
+    "「今朝は\n早く起きた」\nと言った。",
+    "電子ブッ\nクリー\nダー",
+    "这个字\n𠀀是汉字\n。",
+    "红\n黄\n蓝",
+    "明天\n（周六）\n见。",
+  ])
+    assert.equal(cleanupLines(original), original.replaceAll("\n", ""));
+});
+
+test("line joins retain word boundaries, punctuation and existing spaces", () => {
+  for (const [original, expected] of [
+    ["A well-\nearned rest", "A well-earned rest"],
+    ["A non‑\nbreaking hyphen", "A non‑breaking hyphen"],
+    ["They work -\neven now", "They work - even now"],
+    [
+      "Words that wrap \nonto another line.",
+      "Words that wrap onto another line.",
+    ],
+    ["An (\nunusual\n) day\n.", "An (unusual) day."],
+    ["There\nwas a\nfinch.", "There was a finch."],
+    ["Hello\n世界\nand everyone", "Hello 世界 and everyone"],
+    ["그는\n새를 봤다.", "그는 새를 봤다."],
+  ])
+    assert.equal(cleanupLines(original), expected);
+});

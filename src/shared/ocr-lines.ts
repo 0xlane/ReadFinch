@@ -5,6 +5,18 @@ const bullet = /^ *[-*#>•‣◦▪▫●○■□①-⑳]/m;
 const numbered =
   /^ *(?:\p{Nd}+[.)）．、]|[一二三四五六七八九十百]+、|[(（](?:[\p{Nd}一二三四五六七八九十百]+|[a-zA-Z])[)）])/mu;
 const linkOrTime = /^ *(?:https?:\/\/|www\.|\[?\d{1,2}:\d{2}(?=[:\]\s]|$))/im;
+const unspaced =
+  /[\p{scx=Han}\p{scx=Hiragana}\p{scx=Katakana}，！？：；（）…—“”‘’]/u;
+
+function joinBoundary(_: string, left: string, right: string) {
+  if (
+    /[\s\p{Ps}“‘]/u.test(left) ||
+    /[\p{Pe}.,!?%:，。！？：；、…％”’]/u.test(right) ||
+    (unspaced.test(left) && unspaced.test(right))
+  )
+    return left;
+  return left + " ";
+}
 
 export function cleanupLines(text: string) {
   // Retain the separators themselves, including any whitespace or extra blank lines.
@@ -20,9 +32,10 @@ export function cleanupLines(text: string) {
         linkOrTime.test(block)
       )
         return block;
+      // Keep the original hyphen. It may belong to a compound word.
       return block
-        .replace(/([\u3400-\u9fff])\r?\n(?=[\u3400-\u9fff])/g, "$1")
-        .replace(/([^\r\n])\r?\n(?=\S)/g, "$1 ");
+        .replace(/(?<=\p{L}[-‐‑\u00ad])\r?\n(?=\p{L})/gu, "")
+        .replace(/([^\r\n])\r?\n(?=(\S))/gu, joinBoundary);
     })
     .join("");
 }
