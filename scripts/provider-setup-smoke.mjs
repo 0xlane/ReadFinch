@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
+import { capturePanel } from "./capture-panel.mjs";
 import { defaultConfig, OFFLINE_OCR_ID } from "../src/shared/config.ts";
 
 const dir = path.resolve(".local/provider-setup-" + Date.now());
@@ -167,7 +168,7 @@ try {
   );
   assert.equal(await panel.locator(".panel-error").count(), 0);
   assert.equal(requests.length, 0);
-  await panel.screenshot({ path: path.join(dir, "resume.png") });
+  await capturePanel(app, panel, path.join(dir, "resume.png"));
   const setKey = (value) =>
     main.evaluate(
       (value) =>

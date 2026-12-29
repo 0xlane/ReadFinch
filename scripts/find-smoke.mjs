@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
+import { capturePanel } from "./capture-panel.mjs";
 import { defaultConfig } from "../src/shared/config.ts";
 
 const dir = path.resolve(".local/find-" + Date.now());
@@ -153,7 +154,7 @@ try {
   await field.press("F3");
   await status("3 / 3");
   assert.ok((await checkVisible()) > 0);
-  await panel.screenshot({ path: path.join(dir, "last.png") });
+  await capturePanel(app, panel, path.join(dir, "last.png"));
   await button("下一处匹配").click();
   await status("1 / 3");
   await checkVisible();
@@ -206,7 +207,7 @@ try {
       );
     }),
   );
-  await panel.screenshot({ path: path.join(dir, "create-notebook.png") });
+  await capturePanel(app, panel, path.join(dir, "create-notebook.png"));
   await panel.keyboard.press("Escape");
   await create.waitFor({ state: "hidden" });
   assert.ok(await bookmark.evaluate((el) => document.activeElement === el));
@@ -237,7 +238,7 @@ try {
   await field.fill("美好事物");
   await status("1 / 1");
   await checkVisible();
-  await panel.screenshot({ path: path.join(dir, "dictionary.png") });
+  await capturePanel(app, panel, path.join(dir, "dictionary.png"));
   await button("关闭查找").click();
   await field.waitFor({ state: "hidden" });
   assert.equal(await panel.evaluate(() => CSS.highlights.size), 0);
@@ -278,7 +279,7 @@ try {
     JSON.stringify(layout),
   );
   assert.ok(layout.ranges <= 1000);
-  await panel.screenshot({ path: path.join(dir, "narrow-dark.png") });
+  await capturePanel(app, panel, path.join(dir, "narrow-dark.png"));
   console.log(
     "Every match stays navigable without a live range per occurrence",
     layout,

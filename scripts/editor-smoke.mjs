@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
+import { capturePanel } from "./capture-panel.mjs";
 import { defaultConfig } from "../src/shared/config.ts";
 import { waitForConfig } from "./wait-for-config.mjs";
 
@@ -152,7 +153,7 @@ try {
   await panel.getByLabel("在结果中查找").press("Escape");
   assert.ok(await source.evaluate((el) => el === document.activeElement));
   assert.equal(await source.inputValue(), "");
-  await panel.screenshot({ path: path.join(dir, "empty-draft.png") });
+  await capturePanel(app, panel, path.join(dir, "empty-draft.png"));
   await source.press("Escape");
   await button("编辑原文").waitFor({ timeout: 2000 });
   assert.ok(
@@ -231,7 +232,7 @@ try {
   await context.fill("More casual");
   assert.equal(await button("保存到本地笔记库").count(), 0);
   await button("更新结果").waitFor();
-  await panel.screenshot({ path: path.join(dir, "edited-context.png") });
+  await capturePanel(app, panel, path.join(dir, "edited-context.png"));
   await context.fill("More formal\n");
   await button("保存到本地笔记库").waitFor();
   assert.equal(await button("更新结果").count(), 0);
@@ -415,7 +416,7 @@ try {
   await panel.keyboard.press("End");
   await panel.keyboard.press("ArrowDown");
   assert.ok(await revise.evaluate((el) => el === document.activeElement));
-  await panel.screenshot({ path: path.join(dir, "switch-command.png") });
+  await capturePanel(app, panel, path.join(dir, "switch-command.png"));
   await change.evaluate(async (trigger) => {
     const dialog = document.querySelector("dialog.command-options");
     dialog.close();
@@ -493,7 +494,7 @@ try {
     fits,
     "Keyboard navigation scrolls the last command into the short panel",
   );
-  await panel.screenshot({ path: path.join(dir, "switch-small.png") });
+  await capturePanel(app, panel, path.join(dir, "switch-small.png"));
   assert.equal(aborted, 3);
   assert.equal(requests.length, previous + 5);
   await panel.keyboard.press("Home");

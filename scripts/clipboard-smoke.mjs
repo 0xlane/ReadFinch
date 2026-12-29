@@ -4,6 +4,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
+import { capturePanel } from "./capture-panel.mjs";
 import { defaultConfig } from "../src/shared/config.ts";
 
 const dir = path.resolve(".local/clipboard-" + Date.now());
@@ -123,7 +124,7 @@ try {
   await panel.waitForFunction(() =>
     document.activeElement?.classList.contains("source-editor"),
   );
-  await panel.screenshot({ path: path.join(dir, "empty.png") });
+  await capturePanel(app, panel, path.join(dir, "empty.png"));
   await panel.keyboard.insertText("Manual text");
   assert.equal(await source.inputValue(), "Manual text");
   assert.equal(await panel.getByText(/剪贴板中没有文字或图片/).count(), 0);
@@ -271,7 +272,7 @@ try {
           Math.abs(scroll.clientHeight - body.clientHeight) < 6
         );
       });
-      await panel.screenshot({ path: path.join(dir, "paste-ready.png") });
+      await capturePanel(app, panel, path.join(dir, "paste-ready.png"));
     }
     assert.equal(await transfer("drop", { encode }), true);
     await panel.getByText("来自图片", { exact: true }).waitFor();
@@ -356,7 +357,7 @@ try {
   });
   await recognize.waitFor();
   assert.equal(requests.length, 0);
-  await panel.screenshot({ path: path.join(dir, "preview.png") });
+  await capturePanel(app, panel, path.join(dir, "preview.png"));
   const again = panel.getByRole("button", { name: "重新识别", exact: true });
   const method = panel.getByLabel("识别方式", { exact: true });
   assert.equal(await again.count(), 0);
@@ -408,7 +409,9 @@ try {
   );
 } catch (e) {
   if (panel && !panel.isClosed())
-    await panel.screenshot({ path: path.join(dir, "failure.png") });
+    await panel
+      .screenshot({ path: path.join(dir, "failure.png"), timeout: 2000 })
+      .catch(() => {});
   throw e;
 } finally {
   await app?.close();

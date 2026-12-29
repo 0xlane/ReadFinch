@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
+import { capturePanel } from "./capture-panel.mjs";
 import { defaultConfig } from "../src/shared/config.ts";
 
 const dir = path.resolve(".local/ocr-review-" + Date.now());
@@ -112,7 +113,7 @@ try {
     "Retry and settings should read as separate actions",
   );
   assert.equal(await source.inputValue(), draft);
-  await panel.screenshot({ path: path.join(dir, "review-error.png") });
+  await capturePanel(app, panel, path.join(dir, "review-error.png"));
   mode = "success";
   await button("重试").click();
   await panel.waitForFunction(
@@ -210,7 +211,9 @@ try {
 } catch (error) {
   if (panel && !panel.isClosed()) {
     console.error(await panel.locator("body").innerText(), requests);
-    await panel.screenshot({ path: path.join(dir, "failure.png") });
+    await panel
+      .screenshot({ path: path.join(dir, "failure.png"), timeout: 2000 })
+      .catch(() => {});
   }
   throw error;
 } finally {

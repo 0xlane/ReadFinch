@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
+import { capturePanel } from "./capture-panel.mjs";
 import { defaultConfig } from "../src/shared/config.ts";
 
 const dir = path.resolve(".local/recovery-" + Date.now());
@@ -143,7 +144,7 @@ try {
     await panel.locator(".panel-scroll").evaluate((el) => el.scrollTop),
     0,
   );
-  await panel.screenshot({ path: path.join(dir, "interrupted.png") });
+  await capturePanel(app, panel, path.join(dir, "interrupted.png"));
   await button("展开原文").click();
   await context.fill("Draft");
   await button("更新结果").waitFor();
@@ -218,7 +219,7 @@ try {
   await result.filter({ hasText: "一行未完成" }).waitFor();
   await button("停止").click();
   await assertInView(restore);
-  await panel.screenshot({ path: path.join(dir, "restore.png") });
+  await capturePanel(app, panel, path.join(dir, "restore.png"));
   await button("展开原文").click();
   await context.fill("Different instructions");
   await button("更新结果").waitFor();
@@ -280,7 +281,7 @@ try {
     await panel.locator(".panel-scroll").evaluate((el) => el.scrollTop),
     0,
   );
-  await panel.screenshot({ path: path.join(dir, "copied.png") });
+  await capturePanel(app, panel, path.join(dir, "copied.png"));
   for (const option of [
     { isComposing: true },
     { shiftKey: true },

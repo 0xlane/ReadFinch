@@ -1,4 +1,5 @@
 import { _electron as electron } from "playwright";
+import { capturePanel } from "./capture-panel.mjs";
 import { createServer } from "node:http";
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -172,7 +173,7 @@ try {
   const copied = async (button) =>
     (await button.getAttribute("title")) === "已复制";
   await original.click();
-  await second.screenshot({ path: path.join(dir, "copy-original.png") });
+  await capturePanel(app, second, path.join(dir, "copy-original.png"));
   assert.equal(
     await copied(result),
     false,
@@ -304,7 +305,7 @@ try {
     Math.min(Math.abs(b.y - c.y), Math.abs(b.y + b.height - c.y)) <= 24,
     JSON.stringify(placement),
   );
-  await second.screenshot({ path: path.join(dir, "input-window.png") });
+  await capturePanel(app, second, path.join(dir, "input-window.png"));
   checks.push(
     "Short input window stays on the cursor's display with its nearest edge within 24 DIP",
   );
@@ -325,7 +326,7 @@ try {
   await chooserProvider.selectOption("");
   assert.match(await translate.innerText(), /Second provider · alternate/);
   assert.equal(requests.length, beforeChoice);
-  await second.screenshot({ path: path.join(dir, "assigned-services.png") });
+  await capturePanel(app, second, path.join(dir, "assigned-services.png"));
   await field(second, "原文").fill("Another input");
   await field(second, "原文").press("Enter");
   await second.getByText("第二个窗口独立完成", { exact: true }).waitFor();
@@ -423,7 +424,15 @@ try {
       .getBoundingClientRect();
     return rect.top >= 0 && rect.bottom <= innerHeight;
   });
-  await second.screenshot({ path: path.join(dir, "unavailable-provider.png") });
+  await capturePanel(app, second, path.join(dir, "unavailable-provider.png"));
+  const nativeHeight = await secondWindow.evaluate(
+    (win) => win.getContentSize()[1],
+  );
+  const visibleHeight = await second.evaluate(() => innerHeight);
+  assert.ok(
+    Math.abs(nativeHeight - visibleHeight) <= 2,
+    `Panel height after showing the notice: native ${nativeHeight}, page ${visibleHeight}`,
+  );
   assert.equal(requests.length, beforeRemoval + 1);
   await chooserProvider.selectOption("second-provider");
   await until(

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { _electron as electron } from "playwright";
+import { capturePanel } from "./capture-panel.mjs";
 import { defaultConfig } from "../src/shared/config.ts";
 
 const dir = path.resolve(".local/speech-controls-" + Date.now());
@@ -113,7 +114,7 @@ try {
     await button(source, "停止朗读").getAttribute("aria-busy"),
     "true",
   );
-  await panel.screenshot({ path: path.join(dir, "loading.png") });
+  await capturePanel(app, panel, path.join(dir, "loading.png"));
   assert.equal(
     await button(panel, "停止朗读").count(),
     1,
@@ -269,7 +270,7 @@ try {
       );
     });
   await visibleNotice();
-  await panel.screenshot({ path: path.join(dir, "long-error.png") });
+  await capturePanel(app, panel, path.join(dir, "long-error.png"));
   await button(panel, "关闭通知").click();
   await failure.waitFor({ state: "detached" });
   await app.evaluate(({ clipboard }) => {
