@@ -37,20 +37,35 @@ const server = createServer(async (req, res) => {
       done();
     };
   } else if (requests === 2 || requests === 3) {
-    delta({
-      content: JSON.stringify({
-        词条: "serendipity",
-        句中词形: null,
-        音标: null,
-        词性: "noun",
-        释义: requests === 2 ? "意外发现美好事物的机缘。" : "重新生成的释义。",
-        句子: null,
-        句子翻译: null,
-        难度: "C1",
-        记忆技巧: null,
-      }),
+    const content = JSON.stringify({
+      词条: "serendipity",
+      句中词形: null,
+      音标: null,
+      词性: "noun",
+      释义:
+        requests === 2
+          ? "意外发现美好事物的机缘。也指巧合。"
+          : "重新生成的释义。",
+      句子: null,
+      句子翻译: null,
+      难度: "C1",
+      记忆技巧: null,
     });
-    done();
+    if (requests === 2) {
+      const middle = content.indexOf("也指");
+      const badge = content.indexOf('"难度"');
+      delta({ content: content.slice(0, middle) });
+      stream = () => {
+        delta({ content: content.slice(middle, badge) });
+        stream = () => {
+          delta({ content: content.slice(badge) });
+          done();
+        };
+      };
+    } else {
+      delta({ content });
+      done();
+    }
   } else if (requests === 4) {
     delta({
       content: JSON.stringify({
@@ -288,6 +303,44 @@ try {
     "22px",
   );
   assert.equal(await field.count(), 0);
+  const definition = panel.locator(".definition");
+  const wordPosition = async () => {
+    await definition.scrollIntoViewIfNeeded();
+    return definition.evaluate((el) => {
+      const r = new Range();
+      const start = el.textContent.indexOf("美好事物");
+      r.setStart(el.firstChild, start);
+      r.setEnd(el.firstChild, start + 4);
+      const { left, right, top, height } = r.getBoundingClientRect();
+      return { left: left + 2, right: right - 2, y: top + height / 2 };
+    });
+  };
+  // Start a backward drag, extend it through a partial render, then finish
+  // generation with a new badge before the definition in the reading order.
+  const initial = await wordPosition();
+  await panel.mouse.move(initial.right, initial.y);
+  await panel.mouse.down();
+  await panel.mouse.move((initial.right + initial.left) / 2, initial.y, {
+    steps: 5,
+  });
+  stream();
+  await definition.filter({ hasText: "巧合" }).waitFor();
+  await panel.mouse.move(initial.left, initial.y, { steps: 5 });
+  await panel.mouse.up();
+  const selection = () =>
+    panel.evaluate(() => [getSelection().toString(), getSelection().direction]);
+  assert.deepEqual(await selection(), ["美好事物", "backward"]);
+  stream();
+  await button("重新生成").waitFor();
+  assert.deepEqual(await selection(), ["美好事物", "backward"]);
+  await find();
+  await status("1 / 1");
+  assert.equal(await field.inputValue(), "美好事物");
+  await field.press("Escape");
+  await field.waitFor({ state: "hidden" });
+  console.log(
+    "Streaming definitions preserve a backward drag and the selection for Find.",
+  );
   const card = await selectAll();
   assert.match(card, /意外发现美好事物的机缘/);
   assert.equal(card.split("serendipity").length, 2);
@@ -329,16 +382,7 @@ try {
         ),
       mac,
     );
-  const definition = panel.locator(".definition");
-  await definition.scrollIntoViewIfNeeded();
-  const term = await definition.evaluate((el) => {
-    const r = new Range();
-    const start = el.textContent.indexOf("美好事物");
-    r.setStart(el.firstChild, start);
-    r.setEnd(el.firstChild, start + 4);
-    const { left, right, top, height } = r.getBoundingClientRect();
-    return { left: left + 2, right: right - 2, y: top + height / 2 };
-  });
+  const term = await wordPosition();
   for (const reverse of [false, true]) {
     await panel.evaluate(() => getSelection().removeAllRanges());
     await panel.mouse.move(reverse ? term.right : term.left, term.y);

@@ -1,6 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { renderCard } from "./action-layout";
+import { rememberReadingSelection } from "./reading-selection";
 import {
   parseOutput,
   streamingValues,
@@ -112,7 +113,11 @@ export function SchemaResult({
     // Read the original passage before that happens, including for autoplay.
     const controls = cardReaders(wrap, prefix, state === "done");
     const scope = previousScope.current;
+    let restore: ReturnType<typeof rememberReadingSelection>;
     if (scope && scope.source === source && scope.layout === layout) {
+      const card = root.querySelector<HTMLElement>(".action-card");
+      if (card?.dataset.status === "streaming")
+        restore = rememberReadingSelection(card);
       const previous = disclosures(root);
       for (const [key, detail] of disclosures(wrap)) {
         const old = previous.get(key);
@@ -146,6 +151,7 @@ export function SchemaResult({
     previousSlots.current = nextSlots;
     if (focused instanceof HTMLElement && root.contains(focused))
       focused.focus({ preventScroll: true });
+    restore?.(wrap);
     setSlots(nextSlots);
     readers.current = controls;
     const old = speaking.current;

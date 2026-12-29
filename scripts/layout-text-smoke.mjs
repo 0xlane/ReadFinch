@@ -28,6 +28,14 @@ await build({
         const text = stage === "empty" ? "" : stage === "setting" ? JSON.stringify({[view.outputSchema[1].name]: values[0]}).slice(0, -1) : JSON.stringify(output);
         flushSync(() => root.render(<SchemaResult view={view} source={source} text={finished ? text : text.slice(0, -1)} targetLanguage="English" finished={finished} />));
       };
+      window.showParts = (body, topic = "", source = "demo") => {
+        const view = {
+          outputSchema: ["body", "topic"].map(name => ({ id:name, name, type:"string", source:"model", description:"" })),
+          layout: '<article>{% if topic != "" %}<h3>{{topic}}</h3>{% endif %}<p>{{body}}</p></article>',
+        };
+        const text = JSON.stringify({body, topic});
+        flushSync(() => root.render(<SchemaResult view={view} source={source} text={text} targetLanguage="English" finished={false} />));
+      };
       window.checkUnsafe = () => {
         const result = renderCard({outputSchema:[{id:"text",name:"text",type:"string",source:"model",description:""}],layout:'<img src="https://example.invalid/probe"><button onclick="alert(1)" data-speak="javascript:literal text">Speak</button><script>alert(1)</script>'}, {}, "", "", "done");
         return { warning: result.warning, unsafe: result.body.querySelectorAll("img,script,[onclick]").length, speech: result.body.querySelector("button").dataset.speak };
@@ -194,6 +202,27 @@ try {
     "Writing source, revision, annotations, streaming, both locales, literal markup and unsafe-layout rejection passed.",
   );
   console.log(path.join(dir, "writing-result.png"));
+  const selections = await page.evaluate(() => {
+    const pick = () => {
+      const card = document.querySelector(".schema-result").shadowRoot;
+      const text = card.querySelector("article p").firstChild;
+      getSelection().setBaseAndExtent(text, 6, text, 12);
+    };
+    window.showParts("First Needle");
+    pick();
+    window.showParts("First Needle later", "Needle");
+    const kept = getSelection().toString();
+    window.showParts("First flower later", "Needle");
+    const changed = getSelection().toString();
+    window.showParts("First Needle later", "Needle");
+    pick();
+    window.showParts("First Needle later", "Needle", "another source");
+    return [kept, changed, getSelection().toString()];
+  });
+  assert.deepEqual(selections, ["Needle", "", ""]);
+  console.log(
+    "A new heading keeps the selected passage. Changing the text or source releases it.",
+  );
 } finally {
   await app.close();
 }
