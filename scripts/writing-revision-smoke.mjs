@@ -315,7 +315,7 @@ try {
       text: "a good choice",
       type: "clarity",
       fix: "a reliable option",
-      note: "说明具体优点。",
+      note: "说明具体优点。".repeat(50),
     },
     { text: "good", type: "good", note: "用词常见。" },
     {
@@ -343,7 +343,27 @@ try {
   ]);
   await word.last().hover();
   assert.equal(await tip.locator("strong").innerText(), "清晰");
-  await inner.focus();
+  const focused = (locator) => locator.evaluate((el) => el.matches(":focus"));
+  const tabStop = panel.locator('.writing-annotation[tabindex="0"]');
+  assert.equal(await tabStop.count(), 1);
+  assert.equal(await tabStop.textContent(), "a ");
+  await word.first().focus();
+  await panel.keyboard.press("PageDown");
+  assert.ok(await tip.evaluate((el) => el.scrollTop > 0));
+  await panel.keyboard.press("ArrowRight");
+  assert.ok(await focused(inner));
+  assert.equal(await tip.evaluate((el) => el.scrollTop), 0);
+  await panel.keyboard.press("End");
+  assert.ok(await focused(word.last()));
+  await panel.keyboard.press("Home");
+  assert.ok(await focused(word.first()));
+  await panel.keyboard.press("ArrowRight");
+  await panel.keyboard.press("Tab");
+  assert.ok(await focused(button("藏答案")));
+  await panel.keyboard.press("Shift+Tab");
+  assert.ok(await focused(inner));
+  await panel.keyboard.press("Escape");
+  await tip.waitFor({ state: "detached" });
   await panel.keyboard.press("ControlOrMeta+a");
   assert.equal(
     await panel.evaluate(() => window.getSelection().toString()),
@@ -357,6 +377,48 @@ try {
   assert.doesNotMatch(await tip.innerText(), /说明|用词常见|reliable|option/);
   console.log(
     "Overlapping feedback stays reachable without duplicating the passage or revealing answers.",
+  );
+  const paragraph = "They follow the long and winding road. ".repeat(20).trim();
+  annotations = [
+    { text: "go", type: "grammar", fix: "goes" },
+    {
+      text: paragraph,
+      type: "clarity",
+      fix: "They follow the road.",
+      note: "可以删掉重复的描述。".repeat(40),
+    },
+  ];
+  revision = "She goes home. They follow the road.";
+  await select(10, "She go home.\n" + paragraph);
+  await details.nth(1).waitFor();
+  await button("重新生成").waitFor();
+  await win.evaluate((w) => {
+    w.emit("will-resize", {}, w.getBounds());
+    w.setContentSize(320, 440);
+  });
+  await panel.waitForFunction(() => innerWidth < 325);
+  await word.first().hover();
+  await word.first().focus();
+  await panel.keyboard.press("End");
+  assert.ok(await focused(word.last()));
+  await tip.locator("b").filter({ hasText: "They follow" }).waitFor();
+  assert.ok(
+    await tip.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return (
+        rect.top >= 0 &&
+        rect.bottom <= innerHeight &&
+        el.scrollHeight > el.clientHeight
+      );
+    }),
+  );
+  await panel.keyboard.press("PageDown");
+  assert.ok(await tip.evaluate((el) => el.scrollTop > 0));
+  await panel.keyboard.press("Home");
+  assert.ok(await focused(word.first()));
+  assert.equal(await tip.locator("b").innerText(), "goes");
+  console.log(
+    "Keyboard navigation reaches long feedback without losing it under the pointer or outside the window.",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

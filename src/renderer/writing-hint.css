@@ -1,15 +1,23 @@
 .rf-writing {
   anchor-scope: --writing-word;
 }
+.writing-annotation {
+  scroll-margin-block: 6px;
+}
 .writing-annotation[aria-describedby] {
   anchor-name: --writing-word;
   background: color-mix(in srgb, var(--accent) 12%, transparent);
   border-radius: 0.15em;
 }
+/* A whole paragraph can be marked, leaving no space on either side. */
+@position-try --writing-inset {
+  top: auto;
+  bottom: 8px;
+}
 .annotation-tip:popover-open {
   position: fixed;
   position-anchor: --writing-word;
-  position-try-fallbacks: flip-block;
+  position-try-fallbacks: flip-block, --writing-inset;
   position-visibility: anchors-visible;
   inset: auto;
   top: anchor(bottom);

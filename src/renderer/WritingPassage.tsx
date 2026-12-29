@@ -4,6 +4,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent,
 } from "react";
 import {
@@ -53,6 +54,7 @@ export function WritingPassage({
   const tip = useRef<HTMLDivElement>(null);
   const anchor = useRef<HTMLSpanElement>(null);
   const [active, setActive] = useState<number>();
+  const [cursor, setCursor] = useState<number>();
   // A sentence-level suggestion may surround a more specific correction.
   // Start with the shortest applicable quote and keep every enclosing note.
   const { marks, parts } = useMemo(() => {
@@ -63,19 +65,17 @@ export function WritingPassage({
     );
     return { marks, parts: annotationSegments(source, marks) };
   }, [source, ranges]);
-  const selected = parts.find(
-    (part) => part.start === active && part.index >= 0,
-  );
+  const words = parts.filter((part) => part.index >= 0 && part.text.trim());
+  const selected = words.find((part) => part.start === active);
+  // Hovering another correction shouldn't move the reader's Tab stop.
+  const current = words.find((part) => part.start === cursor) ?? words[0];
   const hints = selected
     ? marks.filter(
         (mark) => mark.start <= selected.start && mark.end >= selected.end,
       )
     : [];
-  useLayoutEffect(() => {
-    if (tip.current) tip.current.scrollTop = 0;
-  }, [active]);
-
-  // A streamed card can move its React slot into a new shadow tree. A
+  // Keying by the active word resets scrolling and the last CSS anchor
+  // position on page jumps. A streamed card can also move its React slot. A
   // detached popover automatically closes, even if focus returns to the word.
   useLayoutEffect(() => {
     const node = tip.current;
@@ -103,6 +103,9 @@ export function WritingPassage({
   }, [active]);
 
   function leave(event: PointerEvent) {
+    // Scrolling a focused word into view can move both it and its tooltip
+    // out from under a stationary pointer. Keep the keyboard hint open.
+    if (anchor.current?.matches(":focus-visible")) return;
     const next = event.relatedTarget;
     if (
       next instanceof Node &&
@@ -112,6 +115,57 @@ export function WritingPassage({
     setActive(undefined);
   }
 
+  function navigate(event: ReactKeyboardEvent<HTMLSpanElement>, start: number) {
+    if (
+      event.defaultPrevented ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.altKey ||
+      event.shiftKey ||
+      isComposing(event.nativeEvent)
+    )
+      return;
+    const word = event.currentTarget;
+    const key = event.key;
+    if (key === "Enter" || key === " ") {
+      event.preventDefault();
+      setActive(start);
+      return;
+    }
+    if (
+      key === "ArrowUp" ||
+      key === "ArrowDown" ||
+      key === "PageUp" ||
+      key === "PageDown"
+    ) {
+      const node = tip.current;
+      if (active !== start || !node || node.scrollHeight <= node.clientHeight)
+        return;
+      event.preventDefault();
+      const step = key.startsWith("Page") ? node.clientHeight * 0.85 : 40;
+      node.scrollTop += key.endsWith("Down") ? step : -step;
+      return;
+    }
+    // All other parts of the passage are text nodes, including the
+    // whitespace between two adjacent annotations.
+    const target =
+      key === "ArrowLeft"
+        ? word.previousElementSibling
+        : key === "ArrowRight"
+          ? word.nextElementSibling
+          : key === "Home"
+            ? word.parentElement?.firstElementChild
+            : key === "End"
+              ? word.parentElement?.lastElementChild
+              : undefined;
+    if (target === undefined) return;
+    event.preventDefault();
+    if (target instanceof HTMLElement) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    }
+  }
+
   const passage = parts.map((part) => {
     if (part.index < 0 || !part.text.trim()) return part.text;
     const mark = marks[part.index];
@@ -119,7 +173,9 @@ export function WritingPassage({
       <span
         key={part.start}
         role="button"
-        tabIndex={0}
+        tabIndex={part === current ? 0 : -1}
+        aria-keyshortcuts="ArrowLeft ArrowRight Home End"
+        aria-description={t("使用左右方向键浏览标注")}
         className={
           "writing-annotation " +
           (mark.tier === "good"
@@ -130,25 +186,16 @@ export function WritingPassage({
         }
         aria-describedby={part === selected ? id : undefined}
         ref={part === selected ? anchor : undefined}
-        onPointerEnter={(event) => {
-          if (!event.buttons) setActive(part.start);
+        onPointerMove={(event) => {
+          if (!event.buttons && part !== selected) setActive(part.start);
         }}
         onPointerLeave={leave}
-        onFocus={() => setActive(part.start)}
-        onClick={() => setActive(part.start)}
-        onKeyDown={(event) => {
-          if (
-            (event.key === "Enter" || event.key === " ") &&
-            !event.ctrlKey &&
-            !event.metaKey &&
-            !event.altKey &&
-            !event.shiftKey &&
-            !isComposing(event.nativeEvent)
-          ) {
-            event.preventDefault();
-            setActive(part.start);
-          }
+        onFocus={() => {
+          setCursor(part.start);
+          setActive(part.start);
         }}
+        onClick={() => setActive(part.start)}
+        onKeyDown={(event) => navigate(event, part.start)}
         onBlur={() => {
           if (part === selected) setActive(undefined);
         }}
@@ -160,13 +207,17 @@ export function WritingPassage({
   return (
     <>
       <div className="writing-marked">{passage}</div>
+      {/* Explicitly skip the scrollable tooltip in Chromium's Tab order.
+          Its trigger handles scrolling without losing keyboard focus. */}
       {!!hints.length && (
         <div
+          key={active}
           id={id}
           ref={tip}
           popover="manual"
           className="annotation-tip"
           role="tooltip"
+          tabIndex={-1}
           onPointerLeave={leave}
         >
           {hints.map((item, index) => (
