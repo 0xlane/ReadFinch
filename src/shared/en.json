@@ -155,6 +155,7 @@
   "所选识别服务": "Selected OCR provider",
   " · 置信度 {0}%": " · {0}% confidence",
   "识别文字": "Recognize",
+  "原识别方式已不可用，请确认新的识别方式。": "The previous OCR provider is unavailable. Check the new selection before continuing.",
   "没有识别到新文字，已保留原文。": "No new text was recognized. Your previous text was kept.",
   "已保留原文，可继续校对。": "Your previous text is still here. You can keep editing.",
   "没有识别到文字。试试缩小范围，或放大原画面后重新框选。": "No text found. Zoom in or capture a smaller area and try again.",

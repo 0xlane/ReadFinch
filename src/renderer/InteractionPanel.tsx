@@ -17,7 +17,14 @@ import { PanelTextArea } from "./PanelTextArea";
 import { MAX_INPUT_LENGTH } from "../shared/api";
 import { OcrLineJoin } from "./OcrLineJoin";
 import { replaceEditorText } from "./replaceEditorText";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { flushSync } from "react-dom";
 import {
   Pin,
@@ -534,10 +541,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       cancelAnimationFrame(frame);
     };
   }, [session?.id]);
-  useEffect(() => {
-    if (ocrProfiles(cfg).every((item) => item.id !== ocrProfile))
-      setOcrProfile(cfg.defaults.ocrProfileId);
-  }, [cfg.providers, cfg.defaults.ocrProfileId, ocrProfile]);
+  useLayoutEffect(() => {
+    if (selectedOcr) return;
+    // A settings change can remove the provider while its image request is
+    // still running. Never attach its response or retry to the fallback.
+    if (kind === "ocr") {
+      if (running) stop();
+      setPhase("idle");
+      setError("");
+      setConfidence(undefined);
+    }
+    setOcrProfile(cfg.defaults.ocrProfileId);
+  }, [selectedOcr?.id, cfg.defaults.ocrProfileId, kind, running]);
 
   async function run(
     action: Action,
@@ -841,6 +856,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const ocrInput = !!image && !working;
   const ocrBusy = running && kind === "ocr";
   const ocrPreview = ocrInput && !ocrBusy && startedOcrProfile !== ocrProfile;
+  const lostOcrProvider =
+    ocrPreview &&
+    !!startedOcrProfile &&
+    !availableOcr.some((item) => item.id === startedOcrProfile);
   const editorAction = enabled.find(
     (action) =>
       action.id === (activeAction?.id ?? session?.actionId ?? "translate"),
@@ -1433,6 +1452,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   {ocrInput && (
                     <>
                       <p className="microcopy">
+                        {lostOcrProvider && (
+                          <span role="status">
+                            {t("原识别方式已不可用，请确认新的识别方式。")}
+                            <br />
+                          </span>
+                        )}
                         {selectedOcr?.kind === "offline"
                           ? t("在此设备上识别")
                           : t(

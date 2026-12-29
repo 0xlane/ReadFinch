@@ -11,6 +11,7 @@ const dir = path.resolve(".local/ocr-review-" + Date.now());
 await mkdir(dir, { recursive: true });
 console.log(dir);
 let mode = "stream";
+let interrupted = false;
 const longReading = "OCR line.\n".repeat(10000) + "🐦 END";
 const wrappedReading = "等待\r\n春天。\r\n\r\nSmall things\rmatter.";
 const paragraphs = 'Read <b>this</b>\n& "that"\t🐦\n\n'.repeat(3500) + "END";
@@ -29,12 +30,14 @@ const server = createServer(async (req, res) => {
     paragraphs,
     wrapped: wrappedReading,
     stream: "Partial result",
+    interrupt: "Partial result",
     success: "New complete text",
   }[mode];
   res.write(
     `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
   );
-  if (mode !== "stream") res.end("data: [DONE]\n\n");
+  if (mode === "interrupt") res.on("close", () => (interrupted = true));
+  else if (mode !== "stream") res.end("data: [DONE]\n\n");
 });
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const config = defaultConfig();
@@ -383,6 +386,57 @@ try {
   assert.equal(await panel.getByRole("alert").count(), 0);
   console.log(
     "Long OCR stays copyable and only submits once the passage fits.",
+  );
+  await button("校对文字").click();
+  const seen = await panel.evaluate(() => window.partial);
+  mode = "interrupt";
+  await button("重新识别").click();
+  await panel.waitForFunction((n) => window.partial > n, seen);
+  const beforeSwitch = requests.length;
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.providers[0].name = "已经改名";
+    config.providers.push({
+      ...config.providers[0],
+      id: "alternate-ocr",
+      name: "备用识别",
+      model: "alternate",
+    });
+    config.defaults.ocrProfileId = "alternate-ocr";
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  await panel.getByText("使用「已经改名」识别原图").waitFor();
+  assert.ok(!(await source.isEditable()));
+  assert.equal(interrupted, false);
+  const dropVision = (id) =>
+    main.evaluate(async (id) => {
+      const { config, revision } = await window.readfinch.call("snapshot");
+      config.providers.find((p) => p.id === id).modelKind = "text";
+      if (config.defaults.ocrProfileId === id)
+        config.defaults.ocrProfileId = "ocr-offline";
+      await window.readfinch.call("saveConfig", { config, revision });
+    }, id);
+  await dropVision(config.providers[0].id);
+  await panel.getByText("点击识别后，将原图发送到「备用识别」").waitFor();
+  await button("识别文字").waitFor();
+  for (let i = 0; !interrupted && i < 100; i++) await panel.waitForTimeout(25);
+  assert.ok(interrupted, "Removing image support must close the old request");
+  assert.ok(await source.isEditable());
+  assert.equal(await source.inputValue(), "Ready to translate");
+  assert.equal(requests.length, beforeSwitch);
+  await panel.getByText("原识别方式已不可用，请确认新的识别方式。").waitFor();
+  mode = "fail";
+  await button("识别文字").click();
+  await button("重试").waitFor();
+  assert.equal(requests.at(-1), "alternate");
+  await dropVision("alternate-ocr");
+  await button("识别文字").waitFor();
+  assert.equal(await panel.getByRole("alert").count(), 0);
+  assert.equal(await button("重试").count(), 0);
+  assert.equal(await source.inputValue(), "Ready to translate");
+  assert.equal(requests.length, beforeSwitch + 1);
+  console.log(
+    "Losing an OCR provider stops the old request, preserves edits and awaits confirmation.",
   );
   assert.deepEqual(errors, []);
   console.log(
