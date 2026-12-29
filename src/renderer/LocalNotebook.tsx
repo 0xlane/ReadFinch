@@ -15,6 +15,7 @@ import { NOTE_PAGE_SIZE, type LocalNote, type NotePage } from "../shared/notes";
 import type { LocalNotebase } from "../shared/notebases";
 import { currentShortcutPlatform, formatShortcut } from "../shared/shortcuts";
 import { isComposing } from "./keyboard";
+import { useCopyFeedback } from "./useCopyFeedback";
 import { Result, copyableResult } from "./Result";
 
 const mac = currentShortcutPlatform() === "darwin";
@@ -40,7 +41,7 @@ export function LocalNotebook({
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copy, copied, copyError } = useCopyFeedback(selected);
   const page = useRef<HTMLDivElement>(null);
   const reveal = useRef<"page" | "note" | "link" | null>(
     noteId ? "link" : null,
@@ -182,7 +183,6 @@ export function LocalNotebook({
     let current = true;
     setNote(null);
     setConfirming(false);
-    setCopied(false);
     if (selected)
       void window.readfinch
         .call("noteGet", { id: selected })
@@ -318,24 +318,20 @@ export function LocalNotebook({
                           .filter(Boolean)
                           .join(" · ")}
                       </div>
+                      {copyError && <p role="alert">{t("复制失败，请重试")}</p>}
                       <footer>
                         <button
                           className="secondary"
-                          onClick={async () => {
-                            try {
-                              await window.readfinch.call("clipboardWrite", {
-                                text: copyableResult(
-                                  note.result,
-                                  note.format,
-                                  note.outputView,
-                                  note.source,
-                                ),
-                              });
-                              setCopied(true);
-                            } catch (e) {
-                              setError((e as Error).message);
-                            }
-                          }}
+                          onClick={() =>
+                            void copy(
+                              copyableResult(
+                                note.result,
+                                note.format,
+                                note.outputView,
+                                note.source,
+                              ),
+                            )
+                          }
                         >
                           {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
                           {copied ? t("已复制") : t("复制结果")}

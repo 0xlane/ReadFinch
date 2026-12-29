@@ -3,6 +3,7 @@ import { resultLanguageName } from "../shared/languages";
 import { t, actionLabel } from "../shared/i18n";
 import { stopSpeaking, useSpeechStatus } from "./speech";
 import { isComposing } from "./keyboard";
+import { useCopyFeedback } from "./useCopyFeedback";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -81,7 +82,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [confidence, setConfidence] = useState<number>();
   const [pinned, setPinned] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const { copied, copyError, copy, resetCopy } = useCopyFeedback();
   const [expanded, setExpanded] = useState(false);
   const [sourceOverflows, setSourceOverflows] = useState(false);
   const sourceText = useRef<HTMLParagraphElement>(null);
@@ -129,6 +130,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       snapshot.credentialIds.includes("text:" + provider.id));
 
   function stop() {
+    resetCopy();
     translationIntent.current++;
     const id = currentJob.current || resultRun.current;
     if (id) void window.readfinch.call("cancel", { id });
@@ -159,7 +161,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setEditing(!value.text && value.source !== "selection-unavailable");
       setShowImage(true);
       setPinned(!!value.pinned);
-      setCopied(false);
       setExpanded(false);
       noteDraft.current = null;
       setSavedNote("");
@@ -356,7 +357,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setKind("text");
     setEditing(false);
     setShowImage(false);
-    setCopied(false);
     const resultLanguage = resultLanguageName(targetOverride ?? target);
     const requested =
       typeof override === "string"
@@ -469,14 +469,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   async function importImage() {
     try {
       await window.readfinch.call("imageImport");
-    } catch (error) {
-      setError((error as Error).message);
-    }
-  }
-  async function copy(value: string) {
-    try {
-      await window.readfinch.call("clipboardWrite", { text: value });
-      setCopied(true);
     } catch (error) {
       setError((error as Error).message);
     }
@@ -693,11 +685,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     <button
                       className="icon-button"
                       aria-label={t("复制原文")}
-                      title={copied ? t("已复制") : t("复制原文")}
+                      title={copied === "source" ? t("已复制") : t("复制原文")}
                       disabled={!text}
-                      onClick={() => void copy(text)}
+                      onClick={() => void copy(text, "source")}
                     >
-                      {copied ? <Check size={13} /> : <Copy size={13} />}
+                      {copied === "source" ? (
+                        <Check size={13} />
+                      ) : (
+                        <Copy size={13} />
+                      )}
                     </button>
                     <button
                       className="icon-button"
@@ -808,7 +804,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   onChange={(event) => {
                     stop();
                     setText(event.target.value);
-                    setCopied(false);
                   }}
                   onKeyDown={(event) => {
                     if (
@@ -858,9 +853,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <button
                     className="icon-button"
                     aria-label={t("复制原文")}
-                    onClick={() => void copy(text)}
+                    title={copied === "source" ? t("已复制") : t("复制原文")}
+                    disabled={!text}
+                    onClick={() => void copy(text, "source")}
                   >
-                    <ReferenceIcon name="tabler-copy" />
+                    {copied === "source" ? (
+                      <Check size={16} />
+                    ) : (
+                      <ReferenceIcon name="tabler-copy" />
+                    )}
                   </button>
                   <Speak
                     text={text}
@@ -907,17 +908,24 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 <div className="ocr-text-tools">
                   <button
                     className="text-button"
-                    onClick={() => setText(cleanupLines(text))}
+                    onClick={() => {
+                      resetCopy();
+                      setText(cleanupLines(text));
+                    }}
                   >
                     <AlignLeft size={13} />
                     {t("合并断行")}
                   </button>
                   <button
                     className="text-button"
-                    onClick={() => void copy(text)}
+                    onClick={() => void copy(text, "source")}
                   >
-                    <Copy size={13} />
-                    {copied ? t("已复制") : t("复制原文")}
+                    {copied === "source" ? (
+                      <Check size={13} />
+                    ) : (
+                      <Copy size={13} />
+                    )}
+                    {copied === "source" ? t("已复制") : t("复制原文")}
                   </button>
                 </div>
               )}
@@ -1028,7 +1036,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <button
                     className="icon-button"
                     aria-label={t("复制结果")}
-                    title={copied ? t("已复制") : t("复制")}
+                    title={copied === "result" ? t("已复制") : t("复制结果")}
                     onClick={() =>
                       void copy(
                         copyableResult(
@@ -1040,7 +1048,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       )
                     }
                   >
-                    {copied ? (
+                    {copied === "result" ? (
                       <Check size={16} />
                     ) : (
                       <ReferenceIcon name="tabler-copy" />
@@ -1173,6 +1181,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             suggestions && (
               <NoteSuggestionCard key={suggestions.id} data={suggestions} />
             )}
+          {copyError && (
+            <p className="panel-error" role="alert">
+              {t("复制失败，请重试")}
+            </p>
+          )}
           {error && (
             <div className="panel-error" role="alert">
               <p>{t(error)}</p>

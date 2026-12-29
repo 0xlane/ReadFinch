@@ -1,0 +1,42 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+type CopyTarget = "source" | "result";
+
+export function useCopyFeedback(scope?: string) {
+  const [feedback, setFeedback] = useState<CopyTarget | "failed" | null>(null);
+  const generation = useRef(0);
+  const timer = useRef<number | undefined>(undefined);
+  const invalidate = useCallback(() => {
+    generation.current++;
+    clearTimeout(timer.current);
+  }, []);
+  const resetCopy = useCallback(() => {
+    invalidate();
+    setFeedback(null);
+  }, [invalidate]);
+  useEffect(() => {
+    setFeedback(null);
+    return invalidate;
+  }, [scope, invalidate]);
+
+  async function copy(text: string, target: CopyTarget = "result") {
+    resetCopy();
+    const current = generation.current;
+    try {
+      await window.readfinch.call("clipboardWrite", { text });
+      // A late clipboard completion must not mark another result as copied.
+      if (generation.current !== current) return;
+      setFeedback(target);
+      timer.current = window.setTimeout(() => setFeedback(null), 1500);
+    } catch {
+      if (generation.current === current) setFeedback("failed");
+    }
+  }
+
+  return {
+    copy,
+    resetCopy,
+    copied: feedback === "failed" ? null : feedback,
+    copyError: feedback === "failed",
+  };
+}

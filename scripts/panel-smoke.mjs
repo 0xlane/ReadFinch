@@ -142,6 +142,57 @@ try {
   checks.push(
     "A new shortcut opens a second window without cancelling or replacing the pinned window's running request",
   );
+  // Exercise the IPC path without changing the desktop clipboard.
+  await app.evaluate(({ clipboard }) => {
+    globalThis.copies = [];
+    const write = async (text) => {
+      if (globalThis.failCopy) throw Error("clipboard busy");
+      globalThis.copies.push(text);
+    };
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
+  });
+  await second.getByRole("button", { name: "展开原文", exact: true }).click();
+  const original = second.getByRole("button", {
+    name: "复制原文",
+    exact: true,
+  });
+  const result = second.getByRole("button", { name: "复制结果", exact: true });
+  const copied = async (button) =>
+    (await button.getAttribute("title")) === "已复制";
+  await original.click();
+  await second.screenshot({ path: path.join(dir, "copy-original.png") });
+  assert.equal(
+    await copied(result),
+    false,
+    "Source copy must not mark the translation as copied",
+  );
+  await until(() => copied(original), "confirmation on source only");
+  await result.click();
+  await until(() => copied(result), "confirmation on translation");
+  assert.equal(await copied(original), false);
+  assert.deepEqual(await app.evaluate(() => globalThis.copies), [
+    "Second independent",
+    "第二个窗口独立完成",
+  ]);
+  await second
+    .locator('[title="已复制"]')
+    .waitFor({ state: "hidden", timeout: 3000 });
+  await app.evaluate(() => {
+    globalThis.failCopy = true;
+  });
+  await result.click();
+  await second.getByText("复制失败，请重试").waitFor();
+  assert.equal(await copied(result), false);
+  await app.evaluate(() => {
+    globalThis.failCopy = false;
+  });
+  await original.click();
+  await until(() => copied(original), "retry succeeds");
+  assert.equal(await second.getByText("复制失败，请重试").count(), 0);
+  checks.push(
+    "Copy only confirms the requested text, expires and recovers from a busy clipboard",
+  );
   await call(main, "settingsOpen", { tab: "general" });
   assert.equal(await visiblePanels(), 1);
   assert.equal((await info(first)).id, firstSession.id);

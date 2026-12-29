@@ -3,6 +3,7 @@ import { Check, Copy } from "lucide-react";
 import { diffWordsWithSpace } from "diff";
 import { locateAnnotations } from "../shared/annotations";
 import { t } from "../shared/i18n";
+import { useCopyFeedback } from "./useCopyFeedback";
 const string = (value: unknown) => (typeof value === "string" ? value : "");
 export function WritingResult({
   data,
@@ -17,9 +18,8 @@ export function WritingResult({
   const [showDiff, setShowDiff] = useState(false);
   const [hideFixes, setHideFixes] = useState(false);
   const [showImproved, setShowImproved] = useState(true);
-  const [copied, setCopied] = useState("");
-  const [copyError, setCopyError] = useState(false);
   const revision = string(data.revision || data.improved);
+  const { copy, copied, copyError } = useCopyFeedback(revision);
   const revisedParts = useMemo(
     () =>
       diffWordsWithSpace(source, revision, {
@@ -116,25 +116,11 @@ export function WritingResult({
                   {showImproved ? t("改后") : t("显示改后版本")}
                 </button>
                 <button
-                  aria-label={copied === revision ? t("已复制") : t("复制结果")}
+                  aria-label={copied ? t("已复制") : t("复制结果")}
                   disabled={pending}
-                  onClick={async () => {
-                    try {
-                      await window.readfinch.call("clipboardWrite", {
-                        text: revision,
-                      });
-                      setCopied(revision);
-                      setCopyError(false);
-                    } catch {
-                      setCopyError(true);
-                    }
-                  }}
+                  onClick={() => void copy(revision)}
                 >
-                  {copied === revision ? (
-                    <Check size={14} />
-                  ) : (
-                    <Copy size={14} />
-                  )}
+                  {copied ? <Check size={14} /> : <Copy size={14} />}
                 </button>
               </header>
               {showImproved && (
