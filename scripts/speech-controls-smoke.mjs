@@ -13,10 +13,15 @@ console.log(dir);
 const phrase = "ReadFinch";
 const speech = [];
 const errors = [];
+let rejectSpeech = false;
 const server = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
   if (req.url === "/v1/audio/speech") {
+    if (rejectSpeech) {
+      res.writeHead(400).end();
+      return;
+    }
     // Keep each request pending until the reader cancels it. No sound is played.
     const { input, voice } = JSON.parse(raw);
     const entry = { input, voice, cancelled: false };
@@ -144,8 +149,40 @@ try {
     () => speech[3].cancelled,
     "hidden controls cannot orphan a pending request",
   );
-  assert.deepEqual(errors, []);
   console.log("Hiding a stale result cancels its unfinished speech request");
+
+  rejectSpeech = true;
+  const failure = panel.getByText(/语音服务不支持当前请求/);
+  await editor.fill(phrase);
+  await button(source, "朗读").click();
+  await failure.waitFor();
+  await editor.fill("Edited after speech failed");
+  await failure.waitFor({ state: "detached" });
+  await editor.fill(phrase);
+  await button(result, "朗读").click();
+  await failure.waitFor();
+  await button(panel, "重新生成").click();
+  await button(result, "朗读").waitFor();
+  await failure.waitFor({ state: "detached" });
+  await button(result, "朗读").click();
+  await failure.waitFor();
+  await panel.evaluate(() =>
+    window.readfinch.call("window", { command: "dismiss" }),
+  );
+  await main.evaluate(() =>
+    window.readfinch.call("panelOpen", {
+      source: "empty",
+      actionId: "translate",
+    }),
+  );
+  await editor.fill("An unrelated request");
+  await editor.press("Enter");
+  await button(result, "朗读").waitFor();
+  assert.equal(await failure.count(), 0);
+  assert.deepEqual(errors, []);
+  console.log(
+    "A speech error belongs only to its original text, result and session",
+  );
 } catch (error) {
   await panel
     ?.screenshot({ path: path.join(dir, "failure.png") })

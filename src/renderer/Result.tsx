@@ -1,5 +1,10 @@
 import { t } from "../shared/i18n";
-import { speakText, stopSpeaking, useSpeechStatus } from "./speech";
+import {
+  clearSpeechError,
+  speakText,
+  stopSpeaking,
+  useSpeechStatus,
+} from "./speech";
 import { useEffect, useId } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -72,6 +77,7 @@ export function Speak({ text, language }: { text: string; language?: string }) {
   // Keep the stop button attached to its reader even while the draft changes.
   const key = useId();
   useEffect(() => () => stopSpeaking(key), [key]);
+  useEffect(() => clearSpeechError(key), [key, text, language]);
   const selected = speech.key === key;
   const loading = selected && speech.status === "loading";
   const playing = loading || (selected && speech.status === "playing");

@@ -90,6 +90,12 @@ function finish(job: Playback, error = "") {
 }
 export function stopSpeaking(key?: string) {
   if (active && (!key || active.key === key)) finish(active);
+  else clearSpeechError(key);
+}
+// Failures outlive the playback job. Drop them when their control or session
+// goes away without erasing a newer reader's error.
+export function clearSpeechError(key?: string) {
+  if (state.status === "error" && (!key || state.key === key)) changed("idle");
 }
 export function useSpeechEvents() {
   useEffect(() => {
