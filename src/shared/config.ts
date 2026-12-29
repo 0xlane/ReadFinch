@@ -1411,19 +1411,4 @@ export function shortcutPreview(
     },
   );
 }
-export function cleanupLines(text: string) {
-  return text
-    .split(/\n\s*\n/)
-    .map((block) => {
-      if (
-        /(^[ \t]{2,}|[{};]|(?:[A-Za-z]:\\|\/\w+\/)|^\s*[-*#]|^\d+[.)])/m.test(
-          block,
-        )
-      )
-        return block;
-      return block
-        .replace(/([\u3400-\u9fff])\n(?=[\u3400-\u9fff])/g, "$1")
-        .replace(/([^\n])\n(?=\S)/g, "$1 ");
-    })
-    .join("\n\n");
-}
+export { cleanupLines } from "./ocr-lines";

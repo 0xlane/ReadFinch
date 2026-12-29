@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type RefObject } from "react";
 import { AlignLeft, Undo2 } from "lucide-react";
-import { cleanupLines } from "../shared/config";
+import { cleanupLines } from "../shared/ocr-lines";
 import { t } from "../shared/i18n";
 
 function insertPlainText(value: string) {

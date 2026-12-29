@@ -167,6 +167,9 @@ try {
   for (const plain of [
     "Single line",
     "- one\n- two",
+    "一、今天\n二、明天",
+    "• tea\n• coffee",
+    "a\n\n\nb",
     "const x = 1;\n  return x;",
   ]) {
     await source.fill(plain);
