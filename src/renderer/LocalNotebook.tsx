@@ -35,7 +35,6 @@ import {
 import { ActionDialog } from "./ActionFields";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { Result, copyableResult } from "./Result";
-import { dismissPanelSelect, panelSelectKey } from "./panel-select";
 
 const mac = currentShortcutPlatform() === "darwin";
 
@@ -206,10 +205,8 @@ export function LocalNotebook({
       searchInput.current?.select();
     }
     window.addEventListener("keydown", shortcut);
-    window.addEventListener("blur", dismissPanelSelect);
     return () => {
       window.removeEventListener("keydown", shortcut);
-      window.removeEventListener("blur", dismissPanelSelect);
     };
   }, []);
   // List and detail arrive independently. Only scroll for an explicit navigation,
@@ -459,10 +456,7 @@ export function LocalNotebook({
                     <ChevronDown size={15} />
                   </button>
                   {note?.id === n.id && selected === n.id && (
-                    <div
-                      className="note-detail"
-                      onKeyDownCapture={panelSelectKey}
-                    >
+                    <div className="note-detail">
                       <h3>{t(note.excerpt ? "选中的原文" : "原文")}</h3>
                       <p className="note-source">
                         {note.excerpt || note.source}

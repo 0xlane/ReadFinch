@@ -55,7 +55,7 @@ export function panelSelectKey(event: KeyboardEvent) {
 
 export function dismissPanelSelect() {
   const select = document.querySelector<HTMLSelectElement>(
-    ":is(.rf-popover, .note-detail) select:open",
+    ":is(.rf-popover, .settings-shell) select:open",
   );
   if (!select) return;
   // A base-select picker survives window blur, and has no hidePicker API.

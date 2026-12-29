@@ -25,6 +25,7 @@ import { InteractionPanel } from "./InteractionPanel";
 import { BrandMark } from "./ui";
 import { useDesktop } from "./useDesktop";
 import { PermissionNotice } from "./PermissionNotice";
+import { dismissPanelSelect, panelSelectKey } from "./panel-select";
 
 const navigation = [
   ["general", "通用", SlidersHorizontal],
@@ -81,19 +82,24 @@ function SettingsApp({
     });
     const off = window.readfinch.on("settings", (v) => {
       current = false;
+      dismissPanelSelect();
       navigate(v);
     });
     const offSetup = window.readfinch.on("setupEnded", () =>
       setSetupId(undefined),
     );
+    const offHidden = window.readfinch.on("hidden", dismissPanelSelect);
+    window.addEventListener("blur", dismissPanelSelect);
     return () => {
       current = false;
       off();
       offSetup();
+      offHidden();
+      window.removeEventListener("blur", dismissPanelSelect);
     };
   }, []);
   return (
-    <div className="settings-shell">
+    <div className="settings-shell" onKeyDownCapture={panelSelectKey}>
       <header className="window-titlebar">
         <BrandMark />
         <span>

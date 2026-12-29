@@ -1,28 +1,29 @@
 /* Chromium's platform menu can commit the highlighted item even on Escape.
    Keep the select and its keyboard navigation, with an in-window picker. */
 .interaction-shell.rf-popover select,
-.note-detail select,
-:is(.rf-popover, .note-detail) select::picker(select) {
+.settings-shell select,
+.settings-shell .assignment-select select,
+:is(.rf-popover, .settings-shell) select::picker(select) {
   appearance: base-select;
 }
-.rf-popover .assignment-select select::picker-icon {
+.assignment-select select::picker-icon {
   display: none;
 }
-:is(.rf-popover, .note-detail) select {
+:is(.rf-popover, .settings-shell) select {
   cursor: pointer;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-:is(.rf-popover, .note-detail) select:focus-visible {
+:is(.rf-popover, .settings-shell) select:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
-:is(.rf-popover, .note-detail) select::picker-icon {
+:is(.rf-popover, .settings-shell) select::picker-icon {
   color: var(--muted);
   font-size: 10px;
 }
-:is(.rf-popover, .note-detail) select::picker(select) {
+:is(.rf-popover, .settings-shell) select::picker(select) {
   padding: 4px;
   max-width: min(360px, calc(100vw - 36px));
   max-height: min(300px, 75vh);
@@ -36,7 +37,7 @@
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-:is(.rf-popover, .note-detail) option {
+:is(.rf-popover, .settings-shell) option {
   padding: 4px 9px;
   gap: 8px;
   cursor: pointer;
@@ -44,21 +45,22 @@
   overflow-wrap: anywhere;
   border-radius: 6px;
 }
-:is(.rf-popover, .note-detail) option:disabled:not(:only-of-type) {
+.rf-popover option:disabled:not(:only-of-type),
+.note-detail .speak-language option:disabled:not(:only-of-type) {
   display: none;
 }
-:is(.rf-popover, .note-detail) option:checked {
+:is(.rf-popover, .settings-shell) option:checked {
   color: var(--accent);
 }
-:is(.rf-popover, .note-detail) option:hover {
+:is(.rf-popover, .settings-shell) option:hover {
   background-color: var(--subtle);
 }
-:is(.rf-popover, .note-detail) option:focus-visible {
+:is(.rf-popover, .settings-shell) option:focus-visible {
   outline: 1px solid var(--accent);
   outline-offset: -1px;
   background: var(--accent-soft);
 }
-.rf-popover select > button {
+:is(.rf-popover, .settings-shell) select > button {
   display: block;
   min-width: 0;
   padding: 0;

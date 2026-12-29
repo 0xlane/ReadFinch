@@ -10,7 +10,7 @@ import { defaultConfig } from "../src/shared/config.ts";
 const dir = path.resolve(".local/keyboard-" + Date.now());
 await mkdir(dir, { recursive: true });
 console.log(dir);
-const config = defaultConfig();
+const config = defaultConfig(["zh-CN"]);
 config.appearance.language = "zh-CN";
 config.selection.automatic = false;
 for (const key in config.shortcuts) config.shortcuts[key] = "";
@@ -205,6 +205,54 @@ try {
       "Excluded selections keep the text out of the panel and link to the matched rule",
     );
   }
+  const target = combo("目标语言");
+  const focusedOption = (value) =>
+    main.waitForFunction(
+      (value) =>
+        document.activeElement instanceof HTMLOptionElement &&
+        document.activeElement.value === value,
+      value,
+    );
+  const cancelChoice = async (field, key) => {
+    const original = await field.inputValue();
+    await field.click();
+    await main.keyboard.press(key);
+    assert.equal(await main.locator("select:open").count(), 1);
+    assert.equal(await field.inputValue(), original);
+    await main.keyboard.press("Escape");
+    assert.equal(await main.locator("select:open").count(), 0);
+    assert.equal(await field.inputValue(), original);
+  };
+  await cancelChoice(target, "ArrowDown");
+  if (await combo("缓存时长").isDisabled()) await cache.click();
+  await cancelChoice(combo("缓存时长"), "End");
+  await target.press("d");
+  await focusedOption("Deutsch");
+  assert.equal(await target.inputValue(), config.defaults.targetLanguage);
+  await main.keyboard.press("Tab");
+  assert.equal(await target.inputValue(), config.defaults.targetLanguage);
+  await target.press("End");
+  await focusedOption("Español");
+  const native = await app.browserWindow(main);
+  await native.evaluate((w) => w.hide());
+  await main.locator("select:open").waitFor({ state: "detached" });
+  await native.evaluate((w) => w.show());
+  await main.waitForFunction(() => document.hasFocus());
+  const saved = await main.evaluate(() => window.readfinch.call("snapshot"));
+  assert.deepEqual(saved.config.defaults, config.defaults);
+  assert.equal(saved.config.cache.minutes, config.cache.minutes);
+  await target.press("Home");
+  await main.keyboard.press("ArrowDown");
+  await focusedOption("English");
+  await main.keyboard.press("Enter");
+  await waitForConfig(main, (c) => c.defaults.targetLanguage === "English");
+  await button("快捷键").click();
+  await button("通用").click();
+  assert.equal(await target.inputValue(), "English");
+  console.log(
+    "Browsing settings, Escape, Tab and window hide keep defaults until a choice is confirmed",
+  );
+
   await button("API 提供商").click();
   const model = combo("模型");
   await checkPicker(model, "gpt");
@@ -232,6 +280,7 @@ try {
     "Exact model ID and explicit keyboard choice both win over prefix matches",
   );
   await button("文本转语音").click();
+  await cancelChoice(combo("在线朗读提供商"), "Home");
   const voice = combo("兜底音色");
   await checkPicker(voice, "春");
   assert.equal(await voice.inputValue(), "茉莉");
