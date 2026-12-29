@@ -188,6 +188,35 @@ try {
   console.log(
     "Find stays local, tracks streaming text and navigates literal matches in both directions",
   );
+  await scroll.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  const bottom = await scroll.evaluate((el) => el.scrollTop);
+  const bookmark = button("保存到本地笔记库");
+  await bookmark.click();
+  const create = panel.getByRole("dialog", { name: "创建笔记库？" });
+  await create.waitFor();
+  assert.ok(
+    await create.evaluate((el) => {
+      const rect = el.getBoundingClientRect();
+      return (
+        rect.top >= 0 &&
+        rect.bottom <= innerHeight &&
+        el.contains(document.activeElement)
+      );
+    }),
+  );
+  await panel.screenshot({ path: path.join(dir, "create-notebook.png") });
+  await panel.keyboard.press("Escape");
+  await create.waitFor({ state: "hidden" });
+  assert.ok(await bookmark.evaluate((el) => document.activeElement === el));
+  assert.ok(
+    Math.abs((await scroll.evaluate((el) => el.scrollTop)) - bottom) < 1,
+  );
+  assert.equal(requests, 1);
+  console.log(
+    "Escape cancels creating a notebook and restores focus at the same reading position",
+  );
   await result.evaluate((el) => {
     const range = new Range();
     range.setStart(el.firstChild, 6);

@@ -336,7 +336,7 @@ try {
   await panel.getByRole("button", { name: "复制结果", exact: true }).waitFor();
   await panel.getByRole("button", { name: "重新生成", exact: true }).waitFor();
   await panel.getByRole("button", { name: "保存到本地笔记库" }).click();
-  await panel.getByRole("region", { name: "创建笔记库？" }).waitFor();
+  await panel.getByRole("dialog", { name: "创建笔记库？" }).waitFor();
   await panel.screenshot({ path: output + "/create-notebase-from-result.png" });
   await panel.getByRole("button", { name: "取消", exact: true }).click();
   await panel.getByRole("button", { name: "保存到本地笔记库" }).click();

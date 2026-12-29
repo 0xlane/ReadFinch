@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowUpRight, BookmarkPlus, BookOpen, Check } from "lucide-react";
 import { t } from "../shared/i18n";
 import type { SuggestionCardData } from "../shared/notes";
+import { CreateNotebookDialog } from "./CreateNotebookDialog";
 
 export function NoteSuggestionCard({ data }: { data: SuggestionCardData }) {
   const [selected, setSelected] = useState(() => data.items.map(() => true));
@@ -75,30 +76,21 @@ export function NoteSuggestionCard({ data }: { data: SuggestionCardData }) {
           </label>
         ))}
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && !confirm && <p role="alert">{error}</p>}
       {confirm && (
-        <div className="save-book-prompt">
-          <strong>{t("创建笔记库？")}</strong>
-          <p>
-            {t(
-              "按「{0}」的输出字段创建本地笔记库，并保存所选词条。",
-              data.notebook,
-            )}
-          </p>
-          <button
-            className="secondary compact"
-            onClick={() => setConfirm(false)}
-          >
-            {t("取消")}
-          </button>
-          <button
-            className="primary compact"
-            disabled={busy}
-            onClick={() => void save(true)}
-          >
-            {t("创建并保存")}
-          </button>
-        </div>
+        <CreateNotebookDialog
+          description={t(
+            "按「{0}」的输出字段创建本地笔记库，并保存所选词条。",
+            data.notebook,
+          )}
+          busy={busy}
+          error={error}
+          onCancel={() => {
+            setError("");
+            setConfirm(false);
+          }}
+          onCreate={() => void save(true)}
+        />
       )}
       <footer>
         {saved ? (
@@ -122,7 +114,7 @@ export function NoteSuggestionCard({ data }: { data: SuggestionCardData }) {
         )}
         <button
           className="primary suggestion-save"
-          disabled={busy || confirm || !!saved || !selected.some(Boolean)}
+          disabled={busy || !!saved || !selected.some(Boolean)}
           onClick={() =>
             data.needsConnection ? setConfirm(true) : void save()
           }

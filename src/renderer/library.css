@@ -194,21 +194,36 @@
   font-size: 12px;
 }
 .save-book-prompt {
-  margin-top: 8px;
-  width: 100%;
-  padding: 12px;
+  margin: auto;
+  width: min(380px, 92vw);
+  max-height: 92vh;
+  padding: 16px;
+  overflow-wrap: anywhere;
   border: 1px solid var(--border);
   border-radius: 10px;
   background: var(--surface);
   color: var(--text);
   font-size: 13px;
 }
+.save-book-prompt::backdrop {
+  background: rgb(0 0 0 / 28%);
+}
+.save-book-prompt strong {
+  font-size: 15px;
+}
 .save-book-prompt p {
-  margin: 5px 0 10px;
+  margin: 6px 0 14px;
   color: var(--muted);
 }
-.save-book-prompt button + button {
-  margin-inline-start: 6px;
+.save-book-prompt [role="alert"] {
+  margin-bottom: 12px;
+  color: var(--error);
+}
+.save-book-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .model-dropdown p {

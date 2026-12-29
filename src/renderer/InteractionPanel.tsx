@@ -50,6 +50,7 @@ import {
   type SuggestionCardData,
 } from "../shared/notes";
 import { NoteSuggestionCard } from "./NoteSuggestionCard";
+import { CreateNotebookDialog } from "./CreateNotebookDialog";
 import { Result, Speak, copyableResult } from "./Result";
 import { ResultFind } from "./ResultFind";
 import { snapshotOutput, streamingValues } from "../shared/action-output";
@@ -1532,33 +1533,23 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 </div>
               )}
               {confirmBook && !hasEdits && (
-                <section
-                  className="save-book-prompt"
-                  aria-label={t("创建笔记库？")}
-                >
-                  <strong>{t("创建笔记库？")}</strong>
-                  <p>
-                    {t(
-                      "按「{0}」的输出字段创建本地笔记库，并保存这次结果。",
-                      actionLabel(activeAction),
-                    )}
-                  </p>
-                  <button
-                    className="secondary compact"
-                    onClick={() => setConfirmBook(false)}
-                  >
-                    {t("取消")}
-                  </button>
-                  <button
-                    className="primary compact"
-                    disabled={savingNote}
-                    onClick={() => void saveResult(true)}
-                  >
-                    {t("创建并保存")}
-                  </button>
-                </section>
+                <CreateNotebookDialog
+                  description={t(
+                    "按「{0}」的输出字段创建本地笔记库，并保存这次结果。",
+                    actionLabel(activeAction),
+                  )}
+                  busy={savingNote}
+                  error={noteError}
+                  onCancel={() => {
+                    setNoteError("");
+                    setConfirmBook(false);
+                  }}
+                  onCreate={() => void saveResult(true)}
+                />
               )}
-              {noteError && <span role="alert">{noteError}</span>}
+              {noteError && !confirmBook && (
+                <span role="alert">{noteError}</span>
+              )}
             </section>
           )}
           {phase === "done" &&

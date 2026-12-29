@@ -278,7 +278,14 @@ try {
   );
   await second.check();
   await card.getByRole("button", { name: "保存", exact: true }).click();
-  await card.getByRole("button", { name: "创建并保存", exact: true }).click();
+  const create = panel.getByRole("dialog", { name: "创建笔记库？" });
+  await create.waitFor();
+  await panel.keyboard.press("Escape");
+  await create.waitFor({ state: "hidden" });
+  assert.equal((await list()).total, 0);
+  assert.ok(!(await first.isChecked()) && (await second.isChecked()));
+  await card.getByRole("button", { name: "保存", exact: true }).click();
+  await create.getByRole("button", { name: "创建并保存", exact: true }).click();
   await card.getByRole("button", { name: "已保存", exact: true }).waitFor();
   const saved = await list();
   assert.equal(saved.total, 1);
