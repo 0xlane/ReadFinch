@@ -187,6 +187,21 @@ try {
   await button("撤销合并").click();
   assert.equal(await source.inputValue(), original);
   await button("合并断行").click();
+  await source.press("End");
+  await source.press("x");
+  assert.equal(await button("撤销合并").count(), 0);
+  await source.press(modifier + "+z");
+  assert.equal(await source.inputValue(), joined);
+  await button("撤销合并").waitFor();
+  await source.press("End");
+  await source.press("x");
+  await source.press("Backspace");
+  assert.equal(await source.inputValue(), joined);
+  assert.equal(
+    await button("撤销合并").count(),
+    0,
+    "Retyping the same text must not undo a different edit",
+  );
   await source.fill("New independent correction");
   assert.equal(await button("撤销合并").count(), 0);
   assert.equal(await source.inputValue(), "New independent correction");

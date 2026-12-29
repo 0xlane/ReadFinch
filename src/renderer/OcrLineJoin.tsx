@@ -1,4 +1,4 @@
-import { useMemo, useState, type RefObject } from "react";
+import { useEffect, useMemo, useState, type RefObject } from "react";
 import { AlignLeft, Undo2 } from "lucide-react";
 import { cleanupLines } from "../shared/config";
 import { t } from "../shared/i18n";
@@ -30,6 +30,23 @@ export function OcrLineJoin({
     after: string;
     recorded: boolean;
   }>();
+  useEffect(() => {
+    const area = editor.current;
+    if (!last || !area) return;
+    // A new edit can recreate the joined string, but undo would now target
+    // the user's last edit. Only native history can restore our undo button.
+    const input = (event: Event) => {
+      const type = (event as InputEvent).inputType;
+      if (
+        type !== "historyUndo" &&
+        type !== "historyRedo" &&
+        area.value === last.after
+      )
+        setLast(undefined);
+    };
+    area.addEventListener("input", input);
+    return () => area.removeEventListener("input", input);
+  }, [editor, last]);
   const undo = last?.after === text;
   if (!undo && joined === text) return null;
 
