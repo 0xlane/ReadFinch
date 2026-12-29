@@ -13,6 +13,23 @@ async function fixture() {
   return store;
 }
 
+test("a matching file and an unchanged merge are distinguished before writing a backup", async () => {
+  const store = await fixture();
+  const incoming = store.config;
+  const same = store.previewImport(JSON.stringify(incoming, null, 4));
+  assert.equal(same.identical, true);
+  assert.equal(same.mergeUnchanged, true);
+  incoming.actions.pop();
+  const subset = store.previewImport(JSON.stringify(incoming));
+  assert.equal(subset.identical, false);
+  assert.equal(subset.mergeUnchanged, true);
+  incoming.appearance.fontSize = 22;
+  assert.equal(
+    store.previewImport(JSON.stringify(incoming)).mergeUnchanged,
+    false,
+  );
+});
+
 test("preview distinguishes a shortcut conflict on merge from an invalid file", async () => {
   const store = await fixture();
   const incoming = defaultConfig();

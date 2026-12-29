@@ -2887,6 +2887,8 @@ async function handle(
         throw Error(t("备份只能用于恢复。"));
       if (mode === "merge" && preview.mergeError)
         throw Error(preview.mergeError);
+      if (preview.identical || (mode === "merge" && preview.mergeUnchanged))
+        return snapshot();
       const config =
         mode === "merge"
           ? mergeConfig(store.config, preview.config)

@@ -1528,7 +1528,9 @@ export function Settings({
               {!imported.backup && (
                 <button
                   className="primary"
-                  disabled={busy || !!imported.mergeError}
+                  disabled={
+                    busy || !!imported.mergeError || imported.mergeUnchanged
+                  }
                   onClick={() => applyFile("merge")}
                 >
                   {t("合并配置")}

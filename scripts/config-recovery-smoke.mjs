@@ -489,5 +489,26 @@ await run(
     console.log(
       "Backup preview can be cancelled, missing or invalid files stay harmless, and a restore is reversible.",
     );
+
+    const sameName = "2026-01-01T11-01-01-123Z-before-import-a4a4a4.json";
+    await writeFile(path.join(folder, sameName), raw);
+    await group.getByRole("button", { name: "刷新备份列表" }).click();
+    await rows.filter({ hasText: "导入前" }).getByRole("button").click();
+    await review.getByText("与当前配置相同，无需更改。").waitFor();
+    assert.equal(await restore.count(), 0);
+    await review.getByRole("button", { name: "关闭" }).click();
+    const entries = await call("configBackups");
+    const { fileName, savedAt } = entries.find((e) => e.fileName === sameName);
+    const identical = await call("previewImport", { fileName, savedAt });
+    assert.ok(identical.identical);
+    await call("applyImport", {
+      token: identical.token,
+      revision: identical.revision,
+      mode: "replace",
+    });
+    assert.deepEqual(await call("configBackups"), entries);
+    console.log(
+      "Restoring unchanged settings cannot create duplicate recovery points.",
+    );
   },
 );

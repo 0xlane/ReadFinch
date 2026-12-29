@@ -156,15 +156,19 @@ export class ConfigStore {
   }
   previewImport(input: string, backup?: ConfigBackup) {
     const { next: config } = this.prepare(input);
+    const revision = this.revision;
+    const identical = digest(config) === revision;
+    let mergeUnchanged = identical;
     let mergeError: string | undefined;
-    if (!backup) {
+    if (!backup && !identical) {
       try {
-        this.prepare(mergeConfig(this.value, config));
+        const { next } = this.prepare(mergeConfig(this.value, config));
+        mergeUnchanged = digest(next) === revision;
       } catch (error) {
         mergeError = (error as Error).message;
       }
     }
-    return { config, revision: this.revision, mergeError, backup };
+    return { config, revision, mergeError, backup, identical, mergeUnchanged };
   }
   async save(input: unknown, expected = this.revision): Promise<Config> {
     const { next, serialized } = this.prepare(input);

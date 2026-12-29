@@ -199,7 +199,9 @@ export function ConfigImportPreview({
           </strong>
         </p>
       )}
-      {preview.backup ? (
+      {preview.identical ? (
+        <p role="status">{t("与当前配置相同，无需更改。")}</p>
+      ) : preview.backup ? (
         <p>{t("恢复前会先备份当前配置。本机凭据和已收藏的笔记不受影响。")}</p>
       ) : preview.mergeError ? (
         <>
@@ -208,6 +210,8 @@ export function ConfigImportPreview({
           </div>
           <p>{t("替换前会备份当前配置。本机凭据和已收藏的笔记不受影响。")}</p>
         </>
+      ) : preview.mergeUnchanged ? (
+        <p role="status">{t("合并不会更改当前配置。替换前会先备份。")}</p>
       ) : (
         <p>
           {t(
@@ -216,9 +220,9 @@ export function ConfigImportPreview({
         </p>
       )}
       <div className="inline">
-        {children}
+        {!preview.identical && children}
         <button className="secondary" disabled={busy} onClick={cancel}>
-          {t("取消")}
+          {preview.identical ? t("关闭") : t("取消")}
         </button>
       </div>
     </section>
