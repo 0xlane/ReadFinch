@@ -131,6 +131,47 @@ async function checkLongMenu() {
     () => menuWindow.evaluate((win) => win.isVisible()),
     "long menu shown",
   );
+  assert.equal(
+    await menuWindow.evaluate((win) => win.isFocused()),
+    false,
+    "hover must not take keyboard focus",
+  );
+  await click(more);
+  await scroll.waitFor({ state: "hidden" });
+  await click(more);
+  await scroll.waitFor();
+  await until(
+    () => menuWindow.evaluate((win) => win.isFocused()),
+    "menu activated",
+  );
+  async function navigate(key, label) {
+    await popup.keyboard.press(key);
+    assert.equal(
+      await popup.evaluate(() => document.activeElement.ariaLabel),
+      label,
+    );
+  }
+  await navigate("Tab", "翻译");
+  await navigate("ArrowDown", "朗读");
+  await navigate("ArrowRight", "固定 朗读");
+  await navigate("End", "固定 Test 9");
+  const pinned = async () => (await state()).config.actions.at(-1).pinned;
+  await popup.keyboard.down("Enter");
+  await until(pinned, "pin the last command");
+  await popup.keyboard.down("Enter");
+  await popup.keyboard.up("Enter");
+  await popup.waitForTimeout(150);
+  assert.equal(await pinned(), true, "holding Enter should only pin once");
+  await navigate("ArrowLeft", "Test 9");
+  await navigate("ArrowDown", "翻译");
+  await navigate("ArrowUp", "Test 9");
+  await navigate("Home", "翻译");
+  await navigate("ArrowLeft", "调整顺序 翻译");
+  await navigate("ArrowRight", "翻译");
+  assert.equal(await index(), config.selection.speechIndex);
+  check(
+    "A click enables keyboard navigation between commands and pins without reordering on entry",
+  );
   await hover(grip);
   async function dragToEdge(end) {
     const b = await scroll.boundingBox();

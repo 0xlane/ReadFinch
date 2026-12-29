@@ -93,8 +93,13 @@
   height: 32px;
 }
 .toolbar-row:hover,
+.toolbar-row:has(:focus-visible),
 .toolbar-row[data-over="true"] {
   background: var(--subtle);
+}
+.toolbar-row button:focus-visible {
+  outline-offset: -2px;
+  border-radius: 4px;
 }
 .toolbar-menu .toolbar-grip {
   color: var(--muted);
@@ -110,10 +115,14 @@
 .toolbar-menu .toolbar-command {
   justify-content: flex-start;
   gap: 8px;
+  padding-inline: 5px;
   height: 100%;
   flex: 1;
   min-width: 0;
   text-align: left;
+}
+.toolbar-command > :first-child {
+  flex-shrink: 0;
 }
 .toolbar-command span:last-child {
   overflow: hidden;

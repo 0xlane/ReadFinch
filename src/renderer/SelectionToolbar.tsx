@@ -20,6 +20,7 @@ import { formatShortcut } from "../shared/shortcuts";
 import { ActionIcon, ReferenceIcon } from "./ui";
 import { speakText, stopSpeaking, useSpeechStatus } from "./speech";
 import { trackToolbarDrag } from "./toolbar-drag";
+import { navigateToolbarMenu } from "./toolbar-keyboard";
 import { isComposing } from "./keyboard";
 
 const position = (r: ToolbarRect) => ({
@@ -97,11 +98,22 @@ export function SelectionToolbar({
       if (alive && !received) apply(v);
     });
     function key(e: KeyboardEvent) {
+      if (e.defaultPrevented || !latest.current) return;
+      const activation = e.key === "Enter" || e.key === " ";
+      if (isComposing(e) || (e.repeat && (activation || e.key === "Escape"))) {
+        if (activation) e.preventDefault();
+        return;
+      }
       if (e.key === "Escape") {
         pressedMenu.current = null;
         cancelDrag.current?.();
         send({ type: "menu", mode: "none" });
-      }
+      } else if (
+        surface === "menu" &&
+        latest.current.mode === "more" &&
+        !cancelDrag.current
+      )
+        navigateToolbarMenu(e);
     }
     window.addEventListener("keydown", key);
     return () => {
