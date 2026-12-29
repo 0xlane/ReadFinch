@@ -92,6 +92,9 @@ export function LocalNotebook({
   const retryList = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState<NoteSummary | null>(null);
   const { copy, copied, copyError } = useCopyFeedback(selected);
+  const original = note?.excerpt || note?.source || "";
+  const copiedSource = copied?.target === "source";
+  const copiedResult = copied?.target === "result";
   const output = useMemo(
     () =>
       note
@@ -580,10 +583,26 @@ export function LocalNotebook({
                   )}
                   {note?.id === n.id && selected === n.id && (
                     <div className="note-detail">
-                      <h3>{t(note.excerpt ? "选中的原文" : "原文")}</h3>
-                      <p className="note-source">
-                        {note.excerpt || note.source}
-                      </p>
+                      <div className="note-source-heading">
+                        <h3>{t(note.excerpt ? "选中的原文" : "原文")}</h3>
+                        <button
+                          className="icon-button"
+                          aria-label={t("复制原文")}
+                          title={copiedSource ? t("已复制") : t("复制原文")}
+                          disabled={!original}
+                          onClick={() => void copy(original, "source")}
+                        >
+                          {copiedSource ? (
+                            <Check size={14} />
+                          ) : (
+                            <Copy size={14} />
+                          )}
+                        </button>
+                        {copyError === "source" && (
+                          <small role="alert">{t("复制失败，请重试")}</small>
+                        )}
+                      </div>
+                      <p className="note-source">{original}</p>
                       <h3>{t("保存的结果")}</h3>
                       {note.actionId === "translate" &&
                       note.format === "markdown" &&
@@ -611,15 +630,21 @@ export function LocalNotebook({
                           .filter(Boolean)
                           .join(" · ")}
                       </div>
-                      {copyError && <p role="alert">{t("复制失败，请重试")}</p>}
+                      {copyError === "result" && (
+                        <p role="alert">{t("复制失败，请重试")}</p>
+                      )}
                       <footer>
                         <button
                           className="secondary"
                           disabled={!output.trim()}
                           onClick={() => void copy(output)}
                         >
-                          {copied ? <Check size={14} /> : <Copy size={14} />}{" "}
-                          {copied ? t("已复制") : t("复制结果")}
+                          {copiedResult ? (
+                            <Check size={14} />
+                          ) : (
+                            <Copy size={14} />
+                          )}{" "}
+                          {copiedResult ? t("已复制") : t("复制结果")}
                         </button>
                         <span className="grow" />
                         <button

@@ -4,7 +4,9 @@ type CopyTarget = "source" | "result" | "shortcut";
 
 export function useCopyFeedback(scope?: string) {
   const [feedback, setFeedback] = useState<
-    { target: CopyTarget; text: string } | "failed" | null
+    | { target: CopyTarget; text: string }
+    | { target: CopyTarget; failed: true }
+    | null
   >(null);
   const generation = useRef(0);
   const timer = useRef<number | undefined>(undefined);
@@ -31,14 +33,14 @@ export function useCopyFeedback(scope?: string) {
       setFeedback({ target, text });
       timer.current = window.setTimeout(() => setFeedback(null), 1500);
     } catch {
-      if (generation.current === current) setFeedback("failed");
+      if (generation.current === current) setFeedback({ target, failed: true });
     }
   }
 
   return {
     copy,
     resetCopy,
-    copied: feedback === "failed" ? null : feedback,
-    copyError: feedback === "failed",
+    copied: feedback && "text" in feedback ? feedback : null,
+    copyError: feedback && "failed" in feedback ? feedback.target : null,
   };
 }

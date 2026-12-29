@@ -27,6 +27,7 @@ for (const action of config.actions) action.shortcut = "";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const notes = new LocalNotes(path.join(dir, "local-notes.sqlite"));
 const count = NOTE_PAGE_SIZE * 2 + 1;
+const excerpt = "Original paragraph from the reader.\nA phrase in context.";
 const literal =
   "长按 # 键\n第二行有 <path> 和 **星号**。\n\n<div>保留示例</div>\n最后一行";
 const translatedField = noteFields(
@@ -36,6 +37,7 @@ const examples = {
   1: { result: "Long note\n\n".repeat(80) },
   4: { result: literal, notebook: "Old name", notebaseId: "reading-a" },
   8: { notebook: "取消", notebaseId: "previous-reading" },
+  7: { excerpt },
   5: {
     actionId: "custom",
     actionName: "Markdown",
@@ -91,6 +93,16 @@ async function assertInView(locator) {
   );
 }
 try {
+  // Keep the desktop clipboard untouched, including the intentional failures.
+  await app.evaluate(({ clipboard }) => {
+    globalThis.notebookCopies = [];
+    const write = async (text) => {
+      if (globalThis.failNoteCopy) throw Error("busy");
+      globalThis.notebookCopies.push(text);
+    };
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
+  });
   await main.locator(".settings-content").waitFor();
   await open(ids[4]);
   await main
@@ -158,6 +170,42 @@ try {
   assert.equal(await selectAll(), "Passage 4");
   await detail.locator(".rf-translation").click();
   assert.equal(await selectAll(), literal);
+  const originalCopy = detail.getByRole("button", {
+    name: "复制原文",
+    exact: true,
+  });
+  const resultCopy = detail.getByRole("button", {
+    name: "复制结果",
+    exact: true,
+  });
+  await app.evaluate(() => {
+    globalThis.failNoteCopy = true;
+  });
+  await originalCopy.click();
+  await detail.locator(".note-source-heading").getByRole("alert").waitFor();
+  assert.equal(await detail.getByRole("alert").count(), 1);
+  await app.evaluate(() => {
+    globalThis.failNoteCopy = false;
+  });
+  await originalCopy.press("Enter");
+  await detail.getByTitle("已复制", { exact: true }).waitFor();
+  assert.ok(await resultCopy.isVisible());
+  assert.equal(await detail.getByRole("alert").count(), 0);
+  await resultCopy.click();
+  await detail.getByRole("button", { name: "已复制", exact: true }).waitFor();
+  assert.equal(await originalCopy.getAttribute("title"), "复制原文");
+  await rows.filter({ hasText: "Passage 7" }).click();
+  await detail.locator(".note-source").filter({ hasText: excerpt }).waitFor();
+  await originalCopy.click();
+  await detail.getByTitle("已复制", { exact: true }).waitFor();
+  assert.deepEqual(await app.evaluate(() => globalThis.notebookCopies), [
+    "Passage 4",
+    literal,
+    excerpt,
+  ]);
+  console.log(
+    "Source copy uses the displayed excerpt, keeps result feedback separate and recovers from a busy clipboard",
+  );
   await rows.filter({ hasText: "Passage 5" }).click();
   await detail
     .locator(".markdown strong")

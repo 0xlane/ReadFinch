@@ -550,6 +550,18 @@
   font-weight: 500;
   margin: 0 0 8px;
 }
+.note-source-heading {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: -4px 0 4px;
+}
+.note-source-heading h3 {
+  margin: 0;
+}
+.note-source-heading [role="alert"] {
+  color: var(--error);
+}
 .note-source {
   white-space: pre-wrap;
   margin-bottom: 18px;
