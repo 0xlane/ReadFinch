@@ -1,15 +1,20 @@
 const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
+// Limits are measured in UTF-16 units, but a displayed label must end at a
+// whole character, including its accents, modifiers and any joined emoji.
+export function graphemePrefix(value: string, limit: number) {
+  if (limit <= 0) return "";
+  if (value.length <= limit) return value;
+  const boundary = characters.segment(value).containing(limit)!;
+  return value.slice(0, boundary.index);
+}
+
 // The settings schema counts UTF-16 units. Reserve room for the entire
 // localized suffix, then cut only between visible characters.
 function fitName(base: string, suffix: string) {
   const room = 80 - suffix.length;
   if (base.length <= room) return base + suffix;
-  for (const { index, segment } of characters.segment(base)) {
-    if (index + segment.length > room)
-      return (base.slice(0, index).trimEnd() + suffix).trimStart();
-  }
-  return base + suffix;
+  return (graphemePrefix(base, room).trimEnd() + suffix).trimStart();
 }
 
 export function uniqueName(

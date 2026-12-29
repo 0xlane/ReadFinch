@@ -9,6 +9,7 @@ import {
 } from "./action-output";
 import type { Action } from "./config";
 import { legacyBookName, resolveNoteColumns } from "./notebases";
+import { graphemePrefix } from "./names";
 import type { Config } from "./config";
 import { t } from "./i18n";
 import type { Interaction } from "./api";
@@ -26,6 +27,13 @@ export function notebookName(action: Action) {
   return action.notebook?.trim() || t(notebookKey(action));
 }
 const MAX_NOTE_RESULT_LENGTH = 1_000_000;
+const MAX_NOTE_TITLE_LENGTH = 250;
+
+function noteTitle(value: string | number | null | undefined) {
+  return value == null
+    ? undefined
+    : graphemePrefix(String(value), MAX_NOTE_TITLE_LENGTH);
+}
 export const NoteInputSchema = z
   .object({
     notebook: z.string().trim().min(1).max(80),
@@ -40,7 +48,7 @@ export const NoteInputSchema = z
     actionName: z.string().min(1).max(100),
     format: z.enum(["markdown", "dictionary", "writing"]),
     outputView: OutputViewSchema.optional(),
-    title: z.string().max(250).optional(),
+    title: z.string().max(MAX_NOTE_TITLE_LENGTH).optional(),
     source: z.string().min(1).max(100000),
     excerpt: z.string().max(100000).optional(),
     result: z.string().min(1).max(MAX_NOTE_RESULT_LENGTH),
@@ -96,10 +104,7 @@ export function noteOutput(
     (layout?.length ?? 0) > MAX_LAYOUT_LENGTH ||
     result.length > MAX_NOTE_RESULT_LENGTH;
   return {
-    title:
-      title === null || title === undefined
-        ? undefined
-        : String(title).slice(0, 250),
+    title: noteTitle(title),
     outputView: keepOriginal ? view : { outputSchema: fields, layout },
     result: keepOriginal ? raw : result,
   };
@@ -129,8 +134,7 @@ export function mapNoteToBook(
   const primary =
     mapped.find((m) => m.field.id === action.noteTitleField) ??
     mapped.find((m) => m.column.id === book.columns[0].id);
-  const title =
-    primary?.value == null ? undefined : String(primary.value).slice(0, 250);
+  const title = noteTitle(primary?.value);
   const labels = Object.fromEntries(
     mapped.map((m) => [m.field.id, m.column.name]),
   );

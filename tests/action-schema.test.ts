@@ -204,6 +204,46 @@ test("note column renames swap field names once without changing filters or loop
     '{% for Word in ctx.fields %}{{ Word.name }}{% endfor %}{{ ["Score"] | default: ["Word"] }}{{ ["Word"] }}',
   );
 });
+test("long note titles fit their field without splitting characters or changing stored text", () => {
+  const cfg = defaultConfig();
+  const action = { ...command, noteTitleField: "quote" };
+  cfg.actions.push(action);
+  const next = createNotebase(cfg, action, "Reading");
+  const stored = next.actions.at(-1)!;
+  const db = new LocalNotes(":memory:");
+  try {
+    for (const cluster of ["🐦", "e\u0301", "👩🏽‍💻", "🇨🇳"]) {
+      const prefix = "文".repeat(251 - cluster.length);
+      const source = prefix + cluster + " ending";
+      const result = noteOutput(action, source, raw);
+      assert.equal(result.title, prefix);
+      assert.equal(
+        noteOutput(action, prefix.slice(1) + cluster + "!", raw).title,
+        prefix.slice(1) + cluster,
+      );
+      const mapped = mapNoteToBook(next, stored, {
+        source,
+        result: raw,
+        notebook: "Reading",
+        format: action.format,
+        actionId: action.id,
+        actionName: action.name,
+        targetLanguage: "中文",
+        sourceApp: "Reader",
+        model: "fixture",
+      });
+      const note = db.get(db.save(mapped))!;
+      assert.equal(note.title, prefix);
+      assert.equal(note.source, source);
+      assert.equal(
+        note.cells?.[stored.noteConnection!.mappings.quote!],
+        source,
+      );
+    }
+  } finally {
+    db.close();
+  }
+});
 test("mapped local notes and recommendations snapshot numeric data and original text after command removal", () => {
   const action = {
     ...command,
