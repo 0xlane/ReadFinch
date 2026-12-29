@@ -1029,8 +1029,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             </div>
           )}
           {working && (
-            <section className="rf-result" aria-label={t("处理结果")}>
-              {thinking && <Thinking key={thinkingRun} value={thinking} />}
+            <section
+              key={thinkingRun}
+              className="rf-result"
+              aria-label={t("处理结果")}
+            >
+              {thinking && <Thinking value={thinking} />}
               {running &&
                 !thinking &&
                 !result &&

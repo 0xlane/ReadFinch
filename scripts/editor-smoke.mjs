@@ -77,6 +77,11 @@ try {
   const reply = async (n, action = "revise") => {
     await panel.getByText("Reply " + n, { exact: true }).waitFor();
     await button("重新生成").waitFor();
+    assert.equal(
+      await panel.locator(".rf-result .thinking-card").count(),
+      1,
+      "Only the current run may display thinking",
+    );
     assert.equal(requests.length, n);
     assert.equal(
       requests.at(-1)[0].content.includes("Revise the wording."),
