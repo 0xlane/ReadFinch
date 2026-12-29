@@ -13,6 +13,7 @@ import {
   isSentenceModifier,
   sentenceDetails,
   sentenceRole,
+  sentenceRoleCode,
 } from "../shared/sentence-labels";
 
 // Highlight across annotation boundaries without splitting words into more
@@ -229,7 +230,7 @@ export function SentenceResult({
               aria-keyshortcuts="ArrowLeft ArrowRight Home End"
               aria-description={t("使用左右方向键浏览标注")}
               className="sentence-fragment"
-              data-role={ranges[part.index].type}
+              data-role={sentenceRoleCode(ranges[part.index])}
               data-break={chunks && breaks.has(part.start)}
               data-selected={
                 part.start >= selected.start && part.end <= selected.end
@@ -272,7 +273,9 @@ export function SentenceResult({
       </p>
       <section className="sentence-inspector" aria-label={t("句子成分")}>
         <div className="sentence-inspector-heading">
-          <strong>{sentenceRole(selected)}</strong>
+          <strong data-role={sentenceRoleCode(selected)}>
+            {sentenceRole(selected)}
+          </strong>
           <div className="sentence-nav">
             <SpeechButton text={source} label={t("朗读原句")} size={15} />
             <button

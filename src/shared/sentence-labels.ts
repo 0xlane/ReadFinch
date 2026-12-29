@@ -96,6 +96,10 @@ function roleEntry({ role, type }: Mark) {
   );
 }
 
+export function sentenceRoleCode(mark: Mark) {
+  return roleEntry(mark)?.[0];
+}
+
 export function isSentenceClause(mark: Mark) {
   const key = mark.role || mark.type;
   return (
@@ -109,7 +113,7 @@ export function isSentenceModifier(mark: Mark) {
   return (
     isSentenceClause(mark) ||
     ["attributive", "adverbial", "appositive"].includes(
-      roleEntry(mark)?.[0] ?? "",
+      sentenceRoleCode(mark) ?? "",
     )
   );
 }

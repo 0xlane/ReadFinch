@@ -7,6 +7,24 @@ import {
   annotationSegments,
 } from "../src/shared/annotations";
 import { getLocale, setLocale } from "../src/shared/i18n";
+import { sentenceRoleCode } from "../src/shared/sentence-labels";
+
+test("grammar markings use stable role codes for current and legacy labels", () => {
+  for (const [type, label] of [
+    ["subject", "主语"],
+    ["predicate", "谓语"],
+    ["object", "宾语从句"],
+    ["complement", "补语"],
+    ["attributive", "定语从句"],
+    ["adverbial", "状语"],
+    ["appositive", "同位语"],
+    ["connector", "连接词"],
+  ]) {
+    assert.equal(sentenceRoleCode({ type }), type);
+    assert.equal(sentenceRoleCode({ role: label }), type);
+  }
+  assert.equal(sentenceRoleCode({ role: "A custom description" }), undefined);
+});
 
 test("writing hints and analysis share localized types without replacing specific tags", () => {
   const previous = getLocale();

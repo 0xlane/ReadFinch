@@ -302,7 +302,7 @@ summary {
 }
 
 .sentence-original {
-  line-height: 1.95;
+  line-height: 2.1;
   white-space: pre-wrap;
 }
 .sentence-original ::highlight(rf-sentence-head),
@@ -312,14 +312,46 @@ summary {
 }
 .sentence-fragment {
   cursor: pointer;
+}
+.sentence-fragment,
+:where(.sentence-inspector-heading) strong[data-role] {
   text-decoration: underline dotted
-    color-mix(in srgb, var(--accent) 55%, transparent);
-  text-underline-offset: 4px;
+    color-mix(in srgb, currentColor 60%, transparent);
+  text-decoration-thickness: max(1px, 0.075em);
+  text-underline-offset: 0.28em;
+}
+.sentence-analysis [data-role="subject"] {
+  text-decoration-style: solid;
+}
+.sentence-analysis [data-role="predicate"] {
+  color: var(--accent);
+  text-decoration-color: currentColor;
+  text-decoration-style: wavy;
+}
+.sentence-analysis [data-role="object"] {
+  text-decoration-style: double;
+}
+.sentence-analysis [data-role="adverbial"] {
+  text-decoration-style: dashed;
+}
+.sentence-analysis [data-role="connector"] {
+  color: color-mix(in srgb, #0b976a 65%, var(--text));
+  text-decoration: none;
+  font-weight: 600;
+}
+.sentence-fragment:is(
+  [data-role="subject"],
+  [data-role="predicate"],
+  [data-role="object"],
+  [data-role="complement"]
+) {
+  font-weight: 600;
 }
 .sentence-fragment:is(:hover, :focus-visible),
 .sentence-fragment[data-selected="true"] {
-  text-decoration: underline solid var(--accent);
-  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  text-decoration-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, transparent);
+  border-radius: 0.15em;
 }
 .sentence-inspector {
   margin: 0.65em 0;
@@ -577,13 +609,6 @@ summary {
 .sentence-modes button:disabled {
   opacity: 0.45;
   cursor: default;
-}
-.sentence-fragment[data-role="predicate"] {
-  color: var(--accent);
-  text-decoration: underline wavy;
-}
-.sentence-fragment[data-role="subject"] {
-  font-weight: 600;
 }
 .sentence-fragment[data-break="true"]::before {
   content: " / ";

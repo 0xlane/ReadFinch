@@ -103,6 +103,12 @@ example("grammar", "Had I known, I would have waited.", [
   { text: "I", type: "subject", occurrence: 2 },
   { text: "would have waited", type: "predicate", obstacle: "subjunctive" },
 ]);
+example("legacy-roles", "The winter air made the water cold.", [
+  { text: "The winter air", role: "主语" },
+  { text: "made", role: "谓语" },
+  { text: "the water", role: "宾语" },
+  { text: "cold", role: "补语" },
+]);
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -335,6 +341,36 @@ try {
   assert.equal(await card.getByText(/If I had known/).count(), 0);
   assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth));
   console.log("A narrow card identifies the clause before and after expanding");
+  await open("legacy-roles", "The winter air");
+  await main.getByRole("button", { name: "320 px", exact: true }).click();
+  await main.getByRole("button", { name: "深色预览", exact: true }).click();
+  const originals = card.locator(".sentence-original");
+  for (const [code, style] of [
+    ["subject", "solid"],
+    ["predicate", "wavy"],
+    ["object", "double"],
+    ["complement", "dotted"],
+  ]) {
+    const phrase = originals.locator('[data-role="' + code + '"]');
+    await phrase.click();
+    assert.equal(await phrase.getAttribute("data-selected"), "true");
+    for (const el of [phrase, role]) {
+      assert.equal(await el.getAttribute("data-role"), code);
+      assert.equal(
+        await el.evaluate((n) => getComputedStyle(n).textDecorationStyle),
+        style,
+      );
+    }
+    assert.equal(
+      await originals.textContent(),
+      "The winter air made the water cold.",
+    );
+  }
+  assert.ok(await card.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await card.screenshot({ path: path.join(dir, "legacy-roles.png") });
+  console.log(
+    "Current phrases and their labels retain the same grammar markers in older saved analyses",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   await main
