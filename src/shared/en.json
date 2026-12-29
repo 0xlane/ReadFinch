@@ -1206,7 +1206,7 @@
   "在线朗读提供商不存在或已停用": "The online speech provider is missing or disabled.",
   "语音接口已返回音频": "The speech service returned audio.",
   "内置指令的版式不可编辑。点击「定制化」复制一份后再修改。": "Built-in layouts are read-only. Choose Customize to edit a copy.",
-  "复制下面的提示词，发给你常用的 AI 助手（ChatGPT、Claude、DeepSeek、Kimi 等）。它会先问你想做什么，再告诉你每一项怎么填。提示词里带有这条指令当前的配置，但不含 API Key。": "Copy the prompt below into your usual AI assistant (ChatGPT, Claude, DeepSeek, Kimi, etc.). It will first ask what you want to do, then guide you through each setting. The prompt includes this command's current configuration, but no API keys.",
+  "复制提示词，粘贴给常用的 AI 助手。它会先询问需求，再指导你逐项填写。提示词包含当前指令的配置和其他指令的名称，请在发送前检查内容。复制时不会读取提供商凭据。": "Paste the prompt into your AI assistant. It will ask what you need and guide you through setup. Review the prompt before sharing. It includes this command’s settings and the names of your other commands. ReadFinch leaves out provider credentials.",
   "复制失败，请重试": "Couldn't copy. Please try again.",
   "花；花朵（尤指果树的花）": "A flower; especially a flower on a fruit tree.",
   "樱花短暂的美丽提醒我们珍惜每一刻。": "The short-lived beauty of cherry flowers reminds us to value each moment.",

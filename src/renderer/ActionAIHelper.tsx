@@ -5,6 +5,7 @@ import { buildActionHelperPrompt } from "../shared/action-ai-helper";
 import { getLocale, t } from "../shared/i18n";
 import { resultLanguageName } from "../shared/languages";
 import { guardToggleKey, isComposing } from "./keyboard";
+import { useCopyFeedback } from "./useCopyFeedback";
 
 export function ActionAIHelper({
   action,
@@ -16,11 +17,8 @@ export function ActionAIHelper({
   const id = useId(),
     trigger = useRef<HTMLButtonElement>(null),
     popover = useRef<HTMLDivElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const [open, setOpen] = useState(false),
-    [copied, setCopied] = useState(false),
-    [error, setError] = useState("");
-  useEffect(() => () => clearTimeout(timer.current), []);
+  const [open, setOpen] = useState(false);
+  const { copy, copied, copyError, resetCopy } = useCopyFeedback(action.id);
   useEffect(() => {
     const panel = popover.current;
     if (!open || !panel || !trigger.current) return;
@@ -31,28 +29,20 @@ export function ActionAIHelper({
     observer.observe(trigger.current);
     return () => observer.disconnect();
   }, [open]);
-  async function copy() {
-    setError("");
-    try {
-      // Build on click, so unsaved edits are included. No credentials enter this input.
-      const text = buildActionHelperPrompt({
-        action,
-        otherActionNames: config.actions
-          .filter((a) => a.id !== action.id)
-          .map((a) => a.name),
-        uiLocale:
-          config.appearance.language === "system"
-            ? getLocale()
-            : config.appearance.language,
-        targetLanguage: resultLanguageName(config.defaults.targetLanguage),
-      });
-      await window.readfinch.call("clipboardWrite", { text });
-      setCopied(true);
-      clearTimeout(timer.current);
-      timer.current = setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setError(t("复制失败，请重试"));
-    }
+  function copyPrompt() {
+    // Build on click, so unsaved edits are included. No credentials enter this input.
+    const text = buildActionHelperPrompt({
+      action,
+      otherActionNames: config.actions
+        .filter((a) => a.id !== action.id)
+        .map((a) => a.name),
+      uiLocale:
+        config.appearance.language === "system"
+          ? getLocale()
+          : config.appearance.language,
+      targetLanguage: resultLanguageName(config.defaults.targetLanguage),
+    });
+    void copy(text);
   }
   return (
     <>
@@ -76,16 +66,14 @@ export function ActionAIHelper({
         aria-labelledby={id + "-title"}
         aria-describedby={id + "-description"}
         className="command-ai-popover"
+        onBeforeToggle={resetCopy}
         onToggle={(e) => {
           const visible = e.currentTarget.matches(":popover-open");
           setOpen(visible);
-          if (visible) {
-            setError("");
-            setCopied(false);
+          if (visible)
             e.currentTarget
               .querySelector("button")
               ?.focus({ preventScroll: true });
-          } else clearTimeout(timer.current);
         }}
         onKeyDown={(event) => {
           if (
@@ -106,19 +94,19 @@ export function ActionAIHelper({
         <h3 id={id + "-title"}>{t("让 AI 帮我配置")}</h3>
         <p id={id + "-description"}>
           {t(
-            "复制下面的提示词，发给你常用的 AI 助手（ChatGPT、Claude、DeepSeek、Kimi 等）。它会先问你想做什么，再告诉你每一项怎么填。提示词里带有这条指令当前的配置，但不含 API Key。",
+            "复制提示词，粘贴给常用的 AI 助手。它会先询问需求，再指导你逐项填写。提示词包含当前指令的配置和其他指令的名称，请在发送前检查内容。复制时不会读取提供商凭据。",
           )}
         </p>
-        {error && (
+        {copyError && (
           <p className="error" role="alert">
-            {error}
+            {t("复制失败，请重试")}
           </p>
         )}
         <button
           className="primary compact"
           aria-label={t(copied ? "已复制" : "复制提示词")}
           onKeyDown={guardToggleKey}
-          onClick={() => void copy()}
+          onClick={copyPrompt}
         >
           {copied ? <Check size={14} /> : <Copy size={14} />}
           <span role="status">{t(copied ? "已复制" : "复制提示词")}</span>

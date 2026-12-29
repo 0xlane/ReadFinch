@@ -122,6 +122,19 @@ async function checkDialogFocus(trigger, title, target) {
   );
 }
 async function checkHelperNavigation(name) {
+  // Delay a synthetic write across a close and reopen. Never use the system clipboard.
+  await app.evaluate(({ clipboard }) => {
+    globalThis.guideWrites = [];
+    const write = (text) =>
+      new Promise((resolve, reject) => {
+        globalThis.guideWrites.push({
+          text,
+          finish: (ok) => (ok ? resolve() : reject(Error("Clipboard busy"))),
+        });
+      });
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
+  });
   const opener = btn(main, "让 AI 帮我配置");
   const helper = dialog("让 AI 帮我配置");
   const focused = (locator) =>
@@ -170,6 +183,48 @@ async function checkHelperNavigation(name) {
   await view.evaluate((el) => (el.scrollTop = 0));
   console.log(
     "The AI helper stays beside its trigger, closes on a second click and lets Tab reach the command name.",
+  );
+}
+async function checkHelperCopy() {
+  const opener = btn(main, "让 AI 帮我配置");
+  const helper = dialog("让 AI 帮我配置");
+  const copy = btn(helper, "复制提示词");
+  const finish = async (ok) => {
+    await app.evaluate((_, ok) => globalThis.guideWrites.at(-1).finish(ok), ok);
+  };
+  await opener.click();
+  await copy.waitFor();
+  await copy.focus();
+  await main.keyboard.down("Enter");
+  await main.keyboard.down("Enter");
+  await main.keyboard.up("Enter");
+  await main.keyboard.press("Escape");
+  await helper.waitFor({ state: "hidden" });
+  await opener.click();
+  await copy.waitFor();
+  const writes = await app.evaluate(() =>
+    globalThis.guideWrites.map((job) => job.text),
+  );
+  assert.equal(writes.length, 1);
+  assert.match(writes[0], /提示词测试/);
+  assert.match(writes[0], /指令 24/);
+  await finish(true);
+  await main.waitForTimeout(140);
+  assert.ok(
+    await copy.isVisible(),
+    "Closing the helper discards a pending confirmation",
+  );
+  await copy.click();
+  await finish(false);
+  await helper.getByRole("alert").waitFor();
+  await copy.click();
+  await finish(true);
+  await btn(helper, "已复制").waitFor();
+  assert.equal(await helper.getByRole("alert").count(), 0);
+  await main.keyboard.press("Escape");
+  await helper.waitFor({ state: "hidden" });
+  console.log(
+    "The copied guide keeps the current command, retries failures and scopes feedback to the open helper.",
   );
 }
 async function visibleChoice(name) {
@@ -243,6 +298,7 @@ try {
     "Reordering and navigating reveal the entire command without scrolling the editor.",
   );
   await checkHelperNavigation(name);
+  await checkHelperCopy();
   await checkDialogFocus("添加 AI 指令", "添加指令", (d) => btn(d, "词典"));
   await checkDialogFocus("添加字段", "添加输出字段", (d) =>
     d.getByLabel("字段名", { exact: true }),
