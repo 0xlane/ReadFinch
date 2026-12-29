@@ -4,7 +4,7 @@ import type { Action, Config } from "../shared/config";
 import { actionLabel, t } from "../shared/i18n";
 import { actionModel } from "../shared/models";
 import { formatShortcut } from "../shared/shortcuts";
-import { isComposing } from "./keyboard";
+import { guardToggleKey, isComposing } from "./keyboard";
 import { ActionIcon } from "./ui";
 import "./command-chooser.css";
 
@@ -38,12 +38,60 @@ function serviceLabel(
     : t("提供商不可用");
 }
 
+function navigateCommands(event: React.KeyboardEvent<HTMLElement>) {
+  if (
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey ||
+    isComposing(event.nativeEvent) ||
+    ![
+      "Home",
+      "End",
+      "ArrowLeft",
+      "ArrowRight",
+      "ArrowUp",
+      "ArrowDown",
+    ].includes(event.key)
+  )
+    return;
+  const active = event.target;
+  if (!(active instanceof HTMLButtonElement)) return;
+  const buttons = Array.from(
+    event.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"),
+  );
+  // Use the rendered rows so a narrow panel, a partially filled last row
+  // and the full-width More button all follow the same navigation rules.
+  const rows: HTMLButtonElement[][] = [];
+  for (const button of buttons) {
+    const last = rows.at(-1);
+    if (last && last[0].offsetTop === button.offsetTop) last.push(button);
+    else rows.push([button]);
+  }
+  const row = rows.findIndex((items) => items.includes(active));
+  if (row < 0) return;
+  event.preventDefault();
+  const col = rows[row].indexOf(active);
+  let next: HTMLButtonElement | undefined;
+  if (event.key === "Home") next = buttons[0];
+  else if (event.key === "End") next = buttons.at(-1);
+  else if (event.key === "ArrowLeft") next = rows[row][col - 1];
+  else if (event.key === "ArrowRight") next = rows[row][col + 1];
+  else {
+    const items = rows[row + (event.key === "ArrowDown" ? 1 : -1)];
+    next = items?.[col] ?? items?.at(-1);
+  }
+  next?.focus({ preventScroll: true });
+  next?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
 export function CommandChooser({
   actions,
   config,
   override,
   showProviders,
   disabled,
+  focusOnOpen,
   onRun,
 }: {
   actions: Action[];
@@ -51,6 +99,7 @@ export function CommandChooser({
   override: string | null;
   showProviders: boolean;
   disabled: boolean;
+  focusOnOpen: boolean;
   onRun: (action: Action) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -67,12 +116,14 @@ export function CommandChooser({
         className="launcher-command"
         key={action.id}
         data-command={action.id}
+        autoFocus={focusOnOpen && action === primary[0]}
         aria-label={label}
         aria-description={description + " · " + service}
         title={[label, description, service, shortcut]
           .filter(Boolean)
           .join(" · ")}
         disabled={disabled}
+        onKeyDown={guardToggleKey}
         onClick={() => onRun(action)}
       >
         <span className="launcher-command-icon" aria-hidden="true">
@@ -97,7 +148,11 @@ export function CommandChooser({
     );
   }
   return (
-    <section className="command-chooser" aria-label={t("选择指令")}>
+    <section
+      className="command-chooser"
+      aria-label={t("选择指令")}
+      onKeyDown={navigateCommands}
+    >
       <div className="launcher-command-grid">{primary.map(entry)}</div>
       {additional.length > 0 && (
         <>
@@ -106,6 +161,7 @@ export function CommandChooser({
             aria-label={t("更多指令")}
             aria-expanded={expanded}
             aria-controls="additional-commands"
+            onKeyDown={guardToggleKey}
             onClick={() => setExpanded(!expanded)}
           >
             {expanded ? t("收起指令") : t("更多指令")}

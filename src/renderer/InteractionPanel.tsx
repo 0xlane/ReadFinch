@@ -1597,6 +1597,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             <>
               <CommandChooser
                 key={session?.id}
+                focusOnOpen={
+                  session?.source === "selection" && !session.actionId
+                }
                 actions={enabled}
                 config={cfg}
                 override={inputProvider}

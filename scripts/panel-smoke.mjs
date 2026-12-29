@@ -67,6 +67,79 @@ const visiblePanels = () =>
         (w) => w.isVisible() && w.webContents.getURL().includes("mode=panel"),
       ).length,
   );
+async function checkLauncherKeyboard(main, page) {
+  const { config, revision } = await call(main, "snapshot");
+  const sample = config.actions.find((a) => a.id === "translate");
+  for (let i = 0; i < 13; i++) {
+    config.actions.push({
+      ...sample,
+      id: "reading-" + i,
+      name: "练习 " + i,
+      shortcut: "",
+      pinned: false,
+      system: "Practice " + i,
+      prompt: "{{text}}",
+    });
+  }
+  await call(main, "saveConfig", { config, revision });
+  const before = requests.length;
+  await app.evaluate(() => {
+    const test = globalThis.__readfinchTest;
+    test.nextSelection({
+      token: "launcher",
+      text: "Text from a reader",
+      app: "reader",
+      x: 110,
+      y: 150,
+      canReplace: false,
+    });
+    test.shortcut("selection", "external");
+  });
+  const focus = async (key, expected) => {
+    if (key) await page.keyboard.press(key);
+    await page.waitForFunction((id) => {
+      const button = document.activeElement;
+      if ((button.dataset.command ?? button.getAttribute("aria-label")) !== id)
+        return false;
+      const viewport = button.closest(".panel-scroll").getBoundingClientRect();
+      const rect = button.getBoundingClientRect();
+      return rect.top >= viewport.top + 2 && rect.bottom <= viewport.bottom - 2;
+    }, expected);
+  };
+  await focus(null, "translate");
+  await focus("ArrowRight", "dictionary");
+  await focus("ArrowDown", "polish");
+  await focus("ArrowLeft", "sentence");
+  await focus("ArrowDown", "更多指令");
+  await page.keyboard.down("Enter");
+  const more = page.locator(".launcher-command-more");
+  await page.locator("#additional-commands").waitFor();
+  await page.keyboard.down("Enter");
+  await page.keyboard.up("Enter");
+  assert.equal(await more.getAttribute("aria-expanded"), "true");
+  await focus("ArrowDown", "reading-0");
+  await focus("ArrowUp", "更多指令");
+  await focus("End", "reading-12");
+  await focus("Home", "translate");
+  const win = await app.browserWindow(page);
+  await win.evaluate((w) => {
+    w.emit("will-resize");
+    w.setSize(322, 330);
+  });
+  await page.waitForFunction(() => innerWidth < 390);
+  await focus("ArrowDown", "dictionary");
+  await focus("End", "reading-12");
+  await focus("ArrowUp", "reading-11");
+  assert.equal(requests.length, before);
+  await capturePanel(app, page, path.join(dir, "narrow-commands.png"));
+  await page.keyboard.press("Enter");
+  await page.getByText("第二个窗口独立完成", { exact: true }).waitFor();
+  assert.equal(requests.length, before + 1);
+  assert.match(requests.at(-1), /Text from a reader/);
+  checks.push(
+    "Selection commands follow the visible grid, including More and a narrow window, without sending until Enter",
+  );
+}
 try {
   app = await electron.launch({
     args: [".", `--data-dir=${dir}`, "--settings"],
@@ -707,6 +780,7 @@ try {
   checks.push(
     "Image import from a pinned result opens another window and preserves the original session",
   );
+  await checkLauncherKeyboard(main, third);
   assert.deepEqual(errors, []);
   await writeFile(
     path.join(dir, "report.json"),
