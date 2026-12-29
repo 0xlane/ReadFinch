@@ -172,7 +172,12 @@ export function CommandSwitch({
         onKeyDown={(event) => {
           if (event.key === "Enter" && event.repeat) event.preventDefault();
         }}
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          // A native close event is queued. The same dialog can be reopened
+          // from the keyboard before React hears about the previous close.
+          if (menu.current && !menu.current.open) menu.current.showModal();
+          else setOpen(true);
+        }}
       >
         <ChevronDown size={15} />
       </button>
@@ -183,7 +188,9 @@ export function CommandSwitch({
           aria-label={t("切换指令")}
           aria-describedby="switch-hint"
           closedby="any"
-          onClose={() => setOpen(false)}
+          onClose={(event) => {
+            if (!event.currentTarget.open) setOpen(false);
+          }}
           onKeyDown={navigate}
         >
           <p id="switch-hint">

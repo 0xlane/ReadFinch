@@ -416,6 +416,19 @@ try {
   await panel.keyboard.press("ArrowDown");
   assert.ok(await revise.evaluate((el) => el === document.activeElement));
   await panel.screenshot({ path: path.join(dir, "switch-command.png") });
+  await change.evaluate(async (trigger) => {
+    const dialog = document.querySelector("dialog.command-options");
+    dialog.close();
+    trigger.click();
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
+  assert.ok(
+    await menu.isVisible(),
+    "A delayed close cannot dismiss the reopened menu",
+  );
+  assert.ok(await revise.evaluate((el) => el === document.activeElement));
   await panel.keyboard.press("Escape");
   await menu.waitFor({ state: "detached" });
   assert.ok(await change.evaluate((el) => el === document.activeElement));
