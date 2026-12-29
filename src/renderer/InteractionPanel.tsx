@@ -220,6 +220,27 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setThinking((value) => finishThinking(value, "cancelled"));
     setPhase((value) => (value === "running" ? "cancelled" : value));
   }
+  // Report only changes to the unsent state. Keep the text and caret here.
+  const inputDraft = !image && (submitted ? draftChanged : !!(text || context));
+  useEffect(() => {
+    if (session?.source !== "empty") return;
+    void window.readfinch.call("panelDraft", {
+      sessionId: session.id,
+      dirty: inputDraft,
+    });
+  }, [session?.id, session?.source, inputDraft]);
+  const focusInputDraft = useEffectEvent((id: string) => {
+    if (sessionId.current !== id) return;
+    if (
+      document.activeElement?.matches(
+        ".source-editor, .source-supplement textarea",
+      )
+    )
+      return;
+    dismissPanelSelect();
+    if (sourceEditor.current) sourceEditor.current.focus();
+    else editSource(text);
+  });
   useEffect(() => {
     let clipboardOpening = 0;
     function keepDraft() {
@@ -272,6 +293,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
     const offs = [
       window.readfinch.on("interaction", receive),
+      window.readfinch.on("focusInputDraft", (id) => focusInputDraft(id)),
       window.readfinch.on("clipboardOpening", (generation) => {
         clipboardOpening = generation;
       }),

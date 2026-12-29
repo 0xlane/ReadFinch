@@ -193,6 +193,7 @@ export type CallMap = {
   };
   panelResize: { arg: { height: number }; result: void };
   panelFocus: { arg: { focused: boolean; sessionId: string }; result: void };
+  panelDraft: { arg: { dirty: boolean; sessionId: string }; result: void };
   cancelClipboardOpen: { arg: { generation: number }; result: void };
   shortcutRecording: { arg: { id: string; active: boolean }; result: void };
   retryShortcuts: { arg: void; result: Snapshot };
@@ -350,6 +351,7 @@ export type EventMap = {
   };
   interaction: Interaction;
   clipboardOpening: number;
+  focusInputDraft: string;
   hidden: void;
   captureError: string;
   speechStop: string;

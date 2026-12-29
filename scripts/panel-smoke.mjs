@@ -112,6 +112,30 @@ try {
   assert.equal((await info(first)).source, "empty");
   const editor = first.getByLabel("原文", { exact: true });
   await editor.fill("First pinned");
+  const firstDraft = await info(first);
+  await editor.evaluate((el) => el.setSelectionRange(3, 9));
+  await first.getByRole("button", { name: "保持浮窗", exact: true }).focus();
+  // A second intentional invocation, outside the key-repeat guard.
+  await new Promise((r) => setTimeout(r, 950));
+  await app.evaluate(() =>
+    globalThis.__readfinchTest.shortcut("input", "panel"),
+  );
+  await first.waitForFunction(
+    () => document.activeElement?.getAttribute("aria-label") === "原文",
+  );
+  assert.equal((await info(first)).id, firstDraft.id);
+  assert.equal(await editor.inputValue(), "First pinned");
+  assert.deepEqual(
+    await editor.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+    [3, 9],
+  );
+  assert.equal(requests.length, 0);
+  checks.push(
+    "Repeating Input refocuses a draft and keeps the caret selection without translating",
+  );
+  await editor.evaluate((el) =>
+    el.setSelectionRange(el.value.length, el.value.length),
+  );
   await editor.press("Shift+Enter");
   assert.equal(await editor.inputValue(), "First pinned\n");
   assert.equal(requests.length, 0);

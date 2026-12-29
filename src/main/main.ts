@@ -230,6 +230,7 @@ const pauseFile = new DeviceFile(pausePath, (raw) =>
 );
 type PanelState = {
   interaction: Interaction;
+  inputDraft?: boolean;
   lastSuggestions?: PendingSuggestion;
   pinned: boolean;
   placedByUser: boolean;
@@ -1300,6 +1301,17 @@ async function openClipboard() {
     openPanel(value);
 }
 function openInput() {
+  if (quitting || captureBusy) return;
+  if (panel && !panel.isDestroyed() && panel.isVisible()) {
+    const state = panels.get(panel);
+    if (state?.inputDraft && !state.pinned) {
+      shortcutGeneration++;
+      hideToolbar();
+      macPanels.show(panel);
+      send(panel, "focusInputDraft", state.interaction.id);
+      return;
+    }
+  }
   openPanel({
     id: randomUUID(),
     source: "empty",
@@ -2325,6 +2337,12 @@ async function handle(
       )
         shortcutGeneration++;
       return;
+    case "panelDraft": {
+      const state = panels.get(win);
+      if (state && state.interaction.id === arg.sessionId)
+        state.inputDraft = z.boolean().parse(arg.dirty);
+      return;
+    }
     case "panelFocus": {
       const state = panels.get(win);
       if (state && arg.sessionId === state.interaction.id)
