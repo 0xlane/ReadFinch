@@ -183,11 +183,36 @@ export class LocalNotes {
       );
     return id;
   }
+  private insertMany(inputs: NoteInput[]) {
+    return inputs.map((input) => this.save(input));
+  }
+  // The first save also persists a new binding outside SQLite. Acquire
+  // the write lock and stage every row before that binding becomes visible.
+  // Use a separate connection so other windows never see uncommitted rows.
+  static async saveNewBook(
+    file: string,
+    inputs: NoteInput[],
+    connect: () => Promise<void>,
+  ) {
+    const writer = new LocalNotes(file);
+    try {
+      const db = writer.db();
+      db.exec("BEGIN EXCLUSIVE");
+      const ids = writer.insertMany(inputs);
+      await connect();
+      db.exec("COMMIT");
+      return ids;
+    } finally {
+      // Closing without a commit rolls back the entire batch, including
+      // when the config file changed since the reader opened the prompt.
+      writer.close();
+    }
+  }
   saveMany(inputs: NoteInput[]) {
     const db = this.db();
     db.exec("BEGIN IMMEDIATE");
     try {
-      const ids = inputs.map((input) => this.save(input));
+      const ids = this.insertMany(inputs);
       db.exec("COMMIT");
       return ids;
     } catch (error) {

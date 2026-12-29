@@ -183,6 +183,66 @@ test("local notes retain structured output and provenance across restart and sup
   assert.equal(again.list({ ...q, search: "" }).total, 1);
   again.close();
 });
+test("first-save batches do not connect locked books or retain rows from failed config writes", async () => {
+  const file = path.join(
+    await mkdtemp(path.join(os.tmpdir(), "readfinch-first-save-")),
+    "notes.sqlite",
+  );
+  const notes = new LocalNotes(file);
+  const query = { search: "", notebook: "", offset: 0 };
+  const row: NoteInput = {
+    notebook: "Reading",
+    notebaseId: "new-book",
+    source: "try",
+    result: "尝试",
+    format: "markdown",
+    sourceApp: "Reader",
+    model: "model",
+    targetLanguage: "中文",
+    actionName: "翻译",
+    actionId: "translate",
+  };
+  const rows = [row, { ...row, source: "retry", result: "重试" }];
+  let changes = 0;
+  const connect = async () => {
+    changes++;
+  };
+  try {
+    const old = notes.save({ ...row, notebaseId: "old-book" });
+    const reader = new DatabaseSync(file);
+    try {
+      reader.exec("BEGIN; SELECT * FROM notes");
+      await assert.rejects(LocalNotes.saveNewBook(file, rows, connect), {
+        code: "ERR_SQLITE_ERROR",
+      });
+    } finally {
+      reader.close();
+    }
+    await assert.rejects(
+      LocalNotes.saveNewBook(file, [row, { ...rows[1], result: "" }], connect),
+    );
+    assert.equal(changes, 0);
+    await assert.rejects(
+      LocalNotes.saveNewBook(file, rows, async () => {
+        throw new Error("conflicting external change");
+      }),
+      /conflicting external change/,
+    );
+    assert.deepEqual(
+      notes.list(query).notes.map((n) => n.id),
+      [old],
+    );
+    const ids = await LocalNotes.saveNewBook(file, rows, connect);
+    assert.equal(changes, 1);
+    assert.deepEqual(
+      ids.map((id) => notes.get(id)?.result),
+      ["尝试", "重试"],
+    );
+    assert.equal(notes.list(query).total, 3);
+  } finally {
+    notes.close();
+  }
+});
 test("malformed note metadata leaves the body and neighboring entries readable", async () => {
   const file = path.join(
     await mkdtemp(path.join(os.tmpdir(), "readfinch-note-fields-")),

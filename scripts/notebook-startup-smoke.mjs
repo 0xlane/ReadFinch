@@ -60,7 +60,7 @@ async function check(mode) {
       notes.close();
       lock = new DatabaseSync(file);
       lock.exec("BEGIN EXCLUSIVE");
-    } else await writeFile(file, "invalid fixture");
+    } else if (mode === "corrupt") await writeFile(file, "invalid fixture");
     app = await electron.launch({
       args: [".", "--data-dir=" + dir, "--settings"],
       env,
@@ -91,6 +91,72 @@ async function check(mode) {
       .getByRole("button", { name: "保存到本地笔记库", exact: true })
       .click();
     const dialog = panel.getByRole("dialog", { name: "创建笔记库？" });
+    if (mode === "during-save") {
+      // A reader can block the commit even if a deferred write was allowed.
+      const empty = new LocalNotes(file);
+      empty.list({ search: "", notebook: "", offset: 0 });
+      empty.close();
+      lock = new DatabaseSync(file);
+      lock.exec("BEGIN; SELECT * FROM notes");
+      const create = dialog.getByRole("button", { name: "创建并保存" });
+      await create.click();
+      await dialog.getByRole("alert").waitFor();
+      assert.match(
+        await dialog.getByRole("alert").innerText(),
+        /本地笔记库正被占用/,
+      );
+      await panel.screenshot({ path: path.join(dir, "retry-save.png") });
+      assert.equal(lock.prepare("SELECT COUNT(*) AS n FROM notes").get().n, 0);
+      assert.deepEqual(
+        JSON.parse(await readFile(settings, "utf8")).localNotebases,
+        [],
+      );
+      assert.equal(
+        (await call("snapshot")).config.actions.find(
+          (a) => a.id === "translate",
+        ).noteConnection,
+        undefined,
+      );
+      lock.close();
+      lock = undefined;
+      await create.press("Enter");
+      const view = panel.getByRole("button", { name: "在笔记库中查看" });
+      await view.click();
+      const detail = main.locator(".note-detail");
+      await detail.getByText("仍可翻译", { exact: true }).waitFor();
+      const books = JSON.parse(await readFile(settings, "utf8")).localNotebases;
+      assert.equal(books.length, 1);
+      const page = await call("notesList", {
+        notebook: "",
+        search: "",
+        offset: 0,
+      });
+      assert.equal(page.total, 1);
+      assert.equal(page.notes[0].notebaseId, books[0].id);
+      lock = new DatabaseSync(file);
+      lock.exec("BEGIN EXCLUSIVE");
+      await detail.getByRole("button", { name: "删除笔记" }).click();
+      const confirm = main.getByRole("dialog", { name: "删除笔记？" });
+      await confirm.getByRole("button", { name: "确认删除" }).click();
+      await confirm.getByRole("alert").waitFor();
+      assert.match(
+        await confirm.getByRole("alert").innerText(),
+        /本地笔记库正被占用/,
+      );
+      lock.close();
+      lock = undefined;
+      await confirm.getByRole("button", { name: "取消" }).click();
+      assert.equal(
+        (await call("noteGet", { id: page.notes[0].id })).result,
+        "仍可翻译",
+      );
+      assert.deepEqual(errors, []);
+      console.log(
+        "Lock during first save, retry and delete checks passed",
+        dir,
+      );
+      return;
+    }
     await dialog.getByRole("button", { name: "创建并保存" }).click();
     await dialog.getByRole("alert").waitFor();
     assert.match(
@@ -162,6 +228,7 @@ async function check(mode) {
 try {
   await check("locked");
   await check("corrupt");
+  await check("during-save");
 } finally {
   server.close();
 }

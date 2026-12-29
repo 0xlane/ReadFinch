@@ -168,7 +168,7 @@ const store = new ConfigStore(dataDir, canonicalizeBuiltinConfig, () =>
 const saveToolbarEdit = createToolbarEditor(store, configChanged);
 const notesFile = path.join(dataDir, "local-notes.sqlite");
 const localNotes = new LocalNotes(notesFile);
-let notesInitialization: Promise<void> | undefined;
+let notesReady: Promise<void> | undefined;
 const secrets = new Secrets(dataDir);
 const diagnostics = new Diagnostics(path.join(dataDir, "logs"));
 const native = new SelectionService(nativeRoot, {
@@ -1798,6 +1798,16 @@ async function visionTestImage() {
     win.destroy();
   }
 }
+function noteWriteError(error: unknown) {
+  const issue = error as { code?: string; errcode?: number };
+  if (issue?.code !== "ERR_SQLITE_ERROR") return error;
+  return Error(
+    issue.errcode === 5 || issue.errcode === 6
+      ? t("本地笔记库正被占用，请稍后重试。")
+      : t("无法写入本地笔记库，请检查文件和可用空间后重试。"),
+  );
+}
+
 async function saveActionNotes(
   inputs: NoteInput[],
   create = false,
@@ -1829,23 +1839,35 @@ async function saveActionNotes(
     action = config.actions.find((a) => a.id === inputs[0].actionId)!;
   }
   const mapped = inputs.map((n) => mapNoteToBook(config, action!, n));
-  if (creating) {
-    await store.save(config, revision);
-    const key = suggestionBinding(config)?.key;
-    if (
-      suggestion &&
-      key &&
-      pendingSuggestions.get(suggestion.win) === suggestion
-    )
-      suggestion.bindingKey = key;
-  }
+  let connected = false;
   try {
-    const ids = localNotes.saveMany(mapped);
+    let ids: string[];
+    if (creating) {
+      const write = LocalNotes.saveNewBook(notesFile, mapped, async () => {
+        await store.save(config, revision);
+        connected = true;
+      });
+      // Hold other notebook requests until the exclusive lock is released.
+      notesReady = write.then(
+        () => {},
+        () => {},
+      );
+      ids = await write;
+      const key = suggestionBinding(config)?.key;
+      if (
+        suggestion &&
+        key &&
+        pendingSuggestions.get(suggestion.win) === suggestion
+      )
+        suggestion.bindingKey = key;
+    } else ids = localNotes.saveMany(mapped);
     send(main, "notesChanged", undefined);
     if (creating && suggestion) publishSuggestions(suggestion);
     return ids;
+  } catch (error) {
+    throw noteWriteError(error);
   } finally {
-    if (creating) await configChanged();
+    if (connected) await configChanged();
   }
 }
 async function handle(
@@ -2081,7 +2103,11 @@ async function handle(
         .regex(/^[0-9a-f]{64}$/)
         .parse(arg.id);
       if (method === "noteGet") return localNotes.get(id);
-      localNotes.delete(id);
+      try {
+        localNotes.delete(id);
+      } catch (error) {
+        throw noteWriteError(error);
+      }
       send(main, "notesChanged", undefined);
       return;
     }
@@ -3022,8 +3048,8 @@ async function initializeNotes() {
 // The list and the linked note can open together. Share one migration, and
 // let the next operation try again after a lock or a failed file read.
 function prepareNotes() {
-  return (notesInitialization ??= initializeNotes().catch(() => {
-    notesInitialization = undefined;
+  return (notesReady ??= initializeNotes().catch(() => {
+    notesReady = undefined;
     localNotes.close();
     throw Error(t("无法打开本地笔记库，请检查数据文件后重试。"));
   }));
