@@ -57,6 +57,8 @@ export async function readJson<T>(file: string, fallback: T): Promise<T> {
 }
 export class ConfigStore {
   private value: Config = defaultConfig();
+  private persisted = "";
+  private savedConflict = false;
   private queue: Promise<unknown> = Promise.resolve();
   recovery?: ConfigRecovery;
   credentialMoves: CredentialMove[] = [];
@@ -86,17 +88,24 @@ export class ConfigStore {
   get revision() {
     return digest(this.value);
   }
+  private async persist(raw: string) {
+    await atomicWrite(this.file, raw);
+    this.persisted = raw;
+    this.savedConflict = false;
+  }
   async init() {
     this.recovery = undefined;
+    this.savedConflict = false;
     await mkdir(this.dir, { recursive: true });
     let raw: string;
     try {
       raw = await readFile(this.file, "utf8");
       this.value = this.readConfig(raw);
+      this.persisted = raw;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === "ENOENT") {
         this.value = this.normalize(defaultConfig(this.preferredLanguages()));
-        await atomicWrite(this.file, JSON.stringify(this.value, null, 2));
+        await this.persist(JSON.stringify(this.value, null, 2));
         return;
       }
       const broken = path.join(this.dir, `config-invalid-${Date.now()}.json`);
@@ -114,7 +123,7 @@ export class ConfigStore {
         this.value.selection.automatic = false;
         this.recovery = { source: "defaults", originalFile };
       }
-      await atomicWrite(this.file, JSON.stringify(this.value, null, 2));
+      await this.persist(JSON.stringify(this.value, null, 2));
       return;
     }
     const original = parseJsonFile(raw);
@@ -135,7 +144,7 @@ export class ConfigStore {
             },
           };
       await atomicWrite(this.file + ".bak", raw);
-      await atomicWrite(this.file, JSON.stringify(upgraded, null, 2) + "\n");
+      await this.persist(JSON.stringify(upgraded, null, 2) + "\n");
     }
   }
   private prepare(input: unknown) {
@@ -160,8 +169,42 @@ export class ConfigStore {
     const task = this.queue.then(async () => {
       if (expected !== this.revision)
         throw Error("配置已被其他窗口或同步更新，请重新载入后重试");
-      await copyFile(this.file, this.file + ".bak");
-      await atomicWrite(this.file, serialized);
+      const previous = await readFile(this.file, "utf8").catch((error) => {
+        if (error.code === "ENOENT") return null;
+        throw error;
+      });
+      if (previous !== null && previous !== this.persisted) {
+        // Reformatting or adding a BOM in an editor does not change settings.
+        try {
+          if (
+            digest(parseJsonFile(previous)) ===
+            digest(parseJsonFile(this.persisted))
+          )
+            this.persisted = previous;
+        } catch {
+          // A damaged external edit also needs to stay intact.
+        }
+      }
+      if (previous !== this.persisted) {
+        // Keep the last working version if the primary file was changed
+        // externally. Repeated autosave attempts need just one snapshot.
+        if (previous !== null && !this.savedConflict) {
+          await this.backup("external-local");
+          this.savedConflict = true;
+        }
+        throw Error(
+          "配置文件已在应用外更改或移除。为避免覆盖，未保存本次修改。请核对文件后重启伴读雀。",
+        );
+      }
+      // An unchanged save must not rotate the last distinct backup. Legacy
+      // files still need their first explicit save after credential migration.
+      if (
+        digest(next) === expected &&
+        parseJsonFile(previous).schemaVersion === next.schemaVersion
+      )
+        return this.config;
+      await atomicWrite(this.file + ".bak", previous);
+      await this.persist(serialized);
       this.value = next;
       return this.config;
     });

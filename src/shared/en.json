@@ -494,6 +494,7 @@
   "先检查内容和快捷键，再决定合并或替换。": "Preview settings and shortcuts before merging or replacing.",
   "选择文件": "Choose file",
   "导入预览 · schema v": "Import preview · schema v",
+  "配置文件已在应用外更改或移除。为避免覆盖，未保存本次修改。请核对文件后重启伴读雀。": "The settings file changed or was removed outside ReadFinch. Your edits were not saved. Check the file, then restart ReadFinch.",
   "文件中的提供商「{0}」已停用或不再支持本机指令「{1}」。": "The provider “{0}” in this file is disabled or no longer supports the local command “{1}”.",
   "合并后项目数量超过上限 {0}。": "The merged list would exceed the limit of {0} items.",
   "无法合并。{0}": "Cannot merge. {0}",
