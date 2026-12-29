@@ -1382,13 +1382,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 <div
                   className={"rf-source-row " + (expanded ? "expanded" : "")}
                 >
-                  <p className="rf-source-text" ref={sourceText}>
+                  <p
+                    key={session?.id}
+                    className="rf-source-text"
+                    ref={sourceText}
+                  >
                     {text}
                   </p>
                   {(!choosing || sourceOverflows || expanded) && (
                     <button
                       className="icon-button"
                       aria-label={expanded ? t("收起原文") : t("展开原文")}
+                      aria-expanded={expanded}
                       onClick={() => setExpanded(!expanded)}
                     >
                       {expanded ? (

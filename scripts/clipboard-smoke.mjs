@@ -112,6 +112,26 @@ try {
   await panel.getByText("Keep this text.", { exact: true }).waitFor();
   assert.equal((await info()).source, "clipboard");
   assert.equal(await app.evaluate(() => globalThis.imageReads), 0);
+  const preview = panel.locator(".rf-source-text");
+  for (const article of ["First", "Next"]) {
+    await sample({
+      text: Array.from({ length: 90 }, (_, i) => article + " line " + i).join(
+        "\n",
+      ),
+    });
+    await read();
+    await preview.filter({ hasText: article + " line 0" }).waitFor();
+    await panel.getByRole("button", { name: "展开原文" }).click();
+    assert.equal(
+      await preview.evaluate((el) => el.scrollTop),
+      0,
+      "A reused window opens each article at its own beginning",
+    );
+    await preview.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    assert.ok((await preview.evaluate((el) => el.scrollTop)) > 1000);
+  }
   await sample({ text: "a".repeat(99999) + "🐦padding" });
   await read();
   await panel.getByText(/剪贴板内容过长/).waitFor();

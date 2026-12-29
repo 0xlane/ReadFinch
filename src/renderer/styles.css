@@ -1716,14 +1716,15 @@ details {
   display: -webkit-box;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
-  overflow: hidden;
+  /* A collapsed preview must not scroll with the expanded reading area. */
+  overflow: clip;
 }
 [data-theme="dark"] .rf-source-text {
   color: #a1a1aa;
 }
 .rf-source-row.expanded .rf-source-text {
   display: block;
-  max-height: 72px;
+  max-height: 4lh;
   overflow: auto;
 }
 .rf-inline-tools {

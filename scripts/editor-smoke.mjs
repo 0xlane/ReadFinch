@@ -134,10 +134,29 @@ try {
     await source.getAttribute("aria-keyshortcuts"),
     "Enter " + modifier,
   );
-  await source.fill("Original draft");
+  const originalDraft = Array.from(
+    { length: 120 },
+    (_, i) => "Original line " + i,
+  ).join("\n");
+  await source.fill(originalDraft);
   await button("修改措辞").click();
   await reply(1);
+  const preview = panel.locator(".rf-source-text");
   await button("展开原文").click();
+  const lastLine = await preview.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop;
+  });
+  assert.ok(lastLine > 1000);
+  await button("收起原文").click();
+  assert.equal(await preview.evaluate((el) => el.scrollTop), 0);
+  await button("展开原文").click();
+  assert.ok(
+    Math.abs((await preview.evaluate((el) => el.scrollTop)) - lastLine) < 1,
+  );
+  console.log(
+    "Collapsed source shows the beginning and expanding resumes reading",
+  );
   await button("编辑原文").click();
   await source.fill("");
   assert.match(
@@ -159,7 +178,7 @@ try {
   assert.ok(
     await button("编辑原文").evaluate((el) => el === document.activeElement),
   );
-  await panel.getByText("Original draft", { exact: true }).waitFor();
+  assert.equal(await preview.textContent(), originalDraft);
   await button("保存到本地笔记库").waitFor();
   await button("编辑原文").dispatchEvent("keydown", {
     key: "Escape",
