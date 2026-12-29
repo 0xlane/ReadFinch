@@ -175,8 +175,17 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setPhase((value) => (value === "running" ? "cancelled" : value));
   }
   useEffect(() => {
+    let clipboardOpening = 0;
+    function keepDraft() {
+      if (!clipboardOpening) return;
+      void window.readfinch.call("cancelClipboardOpen", {
+        generation: clipboardOpening,
+      });
+      clipboardOpening = 0;
+    }
     function receive(value: Interaction | null) {
       if (!value || sessionId.current === value.id) return;
+      clipboardOpening = 0;
       stop();
       sessionId.current = value.id;
       setSession(value);
@@ -211,6 +220,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
     const offs = [
       window.readfinch.on("interaction", receive),
+      window.readfinch.on("clipboardOpening", (generation) => {
+        clipboardOpening = generation;
+      }),
       window.readfinch.on("noteSuggestions", (value) => {
         if (value.id === resultRun.current)
           setSuggestions(value.items.length ? value : null);
@@ -219,6 +231,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         shortcutAction.current(actionId),
       ),
       window.readfinch.on("hidden", () => {
+        clipboardOpening = 0;
         stop();
         stopSpeaking();
       }),
@@ -273,9 +286,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         void window.readfinch.call("window", { command: "dismiss" });
     };
     addEventListener("keydown", key);
+    const edits = ["input", "compositionstart", "paste", "drop"];
+    for (const event of edits) addEventListener(event, keepDraft, true);
     return () => {
       offs.forEach((off) => off());
       removeEventListener("keydown", key);
+      for (const event of edits) removeEventListener(event, keepDraft, true);
     };
   }, []);
   useEffect(() => {

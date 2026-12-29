@@ -145,6 +145,7 @@ export type CallMap = {
   };
   panelResize: { arg: { height: number }; result: void };
   panelFocus: { arg: { focused: boolean; sessionId: string }; result: void };
+  cancelClipboardOpen: { arg: { generation: number }; result: void };
   shortcutRecording: { arg: { id: string; active: boolean }; result: void };
   setTranslationPreference: {
     arg:
@@ -292,6 +293,7 @@ export type EventMap = {
     effective: "light" | "dark";
   };
   interaction: Interaction;
+  clipboardOpening: number;
   hidden: void;
   speechStop: string;
   nativeStatus: { message: string; state: Snapshot["nativeState"] };

@@ -150,6 +150,36 @@ try {
   assert.equal((await info()).source, "empty");
   console.log("A delayed clipboard read cannot overwrite another draft");
 
+  const typedId = (await info()).id;
+  for (const composing of [false, true]) {
+    await source.fill("");
+    await panel.evaluate(() => {
+      window.opening = false;
+      const off = window.readfinch.on("clipboardOpening", () => {
+        off();
+        window.opening = true;
+      });
+    });
+    await main.evaluate(() => {
+      window.pending = window.readfinch.call("panelOpen", {
+        source: "clipboard",
+      });
+    });
+    await panel.waitForFunction(() => window.opening);
+    if (composing) await source.dispatchEvent("compositionstart");
+    else await source.fill("Typing before the clipboard was ready");
+    await app.evaluate(() => globalThis.pendingRead.resolve("Late clipboard"));
+    await main.evaluate(() => window.pending);
+    assert.equal((await info()).id, typedId);
+    assert.equal(
+      await source.inputValue(),
+      composing ? "" : "Typing before the clipboard was ready",
+    );
+    if (composing) await source.dispatchEvent("compositionend");
+  }
+  await source.fill("New draft");
+  console.log("Typing and IME composition supersede a read in the same window");
+
   const transfer = (kind, options = {}) =>
     source.evaluate(
       async (el, { kind, png, options }) => {

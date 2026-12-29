@@ -1141,6 +1141,10 @@ async function clipboardInteraction(): Promise<Interaction> {
 async function openClipboard() {
   if (quitting || captureBusy) return;
   const generation = ++shortcutGeneration;
+  // A slow read can reuse the current input window. Let new edits supersede
+  // it without sending any draft content or per-keystroke IPC to this process.
+  if (panel?.isVisible() && !panels.get(panel)?.pinned)
+    send(panel, "clipboardOpening", generation);
   const value = await clipboardInteraction().catch(() =>
     clipboardFallback(t("无法读取剪贴板，请重试或直接输入。")),
   );
@@ -2070,6 +2074,14 @@ async function handle(
         actionId: arg.actionId ? z.string().parse(arg.actionId) : undefined,
       });
     }
+    case "cancelClipboardOpen":
+      if (
+        win === panel &&
+        !panels.get(win)?.pinned &&
+        arg.generation === shortcutGeneration
+      )
+        shortcutGeneration++;
+      return;
     case "panelFocus": {
       const state = panels.get(win);
       if (state && arg.sessionId === state.interaction.id)
