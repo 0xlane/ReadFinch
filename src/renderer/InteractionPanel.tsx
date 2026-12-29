@@ -199,7 +199,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const missingKey = missingProviderKey(provider, snapshot.credentialIds);
   const configured =
     !!provider &&
-    (!!provider.model || isTranslationOnly(provider)) &&
+    (!!provider.model.trim() || isTranslationOnly(provider)) &&
     !missingKey;
 
   // A retry must not replace a reviewed draft with a partial or empty answer.
@@ -552,9 +552,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       providerId: selectedId,
     });
     if (
-      !selected ||
+      !selected?.enabled ||
+      !providerCanServe(selected, "action:" + action.id) ||
       missingProviderKey(selected, snapshot.credentialIds) ||
-      (!binding.model && !isTranslationOnly(selected))
+      (!binding.model.trim() && !isTranslationOnly(selected))
     ) {
       setPhase("setup");
       return;
@@ -730,6 +731,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     );
   const chooserProvider =
     inputProvider ?? (differentProviders ? null : firstProvider);
+  // A speech-only account is a valid setup for reading aloud. Never offer
+  // an empty text provider menu, even before the first command is run.
+  const needsTextSetup =
+    (unavailableProvider || (choosing && !differentProviders)) &&
+    !cfg.providers.some(
+      (item) =>
+        item.enabled &&
+        providerCanServe(item, providerPurpose) &&
+        (item.model.trim() ||
+          isTranslationOnly(item) ||
+          (choosing && item.id === chooserProvider)),
+    );
   const ocrInput = !!image && !working;
   const ocrBusy = running && kind === "ocr";
   const ocrPreview = ocrInput && !ocrBusy && startedOcrProfile !== ocrProfile;
@@ -894,6 +907,35 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         ? t("请为「{0}」填写 API Key。", provider.name)
         : t("请为「{0}」选择文字模型。", provider.name)
       : "";
+  const configureText = (
+    <button
+      className="text-button"
+      onClick={() => {
+        const target =
+          provider ??
+          cfg.providers.find(
+            (item) => item.enabled && providerCanServe(item, providerPurpose),
+          ) ??
+          cfg.providers.find(
+            (item) => item.id === (selectedProviderId ?? chooserProvider),
+          );
+        void window.readfinch.call("settingsOpen", {
+          tab: "text",
+          provider: target && {
+            id: target.id,
+            field:
+              providerCanServe(target, providerPurpose) &&
+              missingProviderKey(target, snapshot.credentialIds)
+                ? "key"
+                : "model",
+          },
+        });
+      }}
+    >
+      {t("配置文字模型")}
+      <ArrowUpRight size={14} />
+    </button>
+  );
   function regenerate() {
     // A failed refresh can leave an older complete answer in the cache.
     if (ocrInput) void recognize(true);
@@ -959,31 +1001,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       {(setupIssue || error) && (
         <div className="panel-error" role="alert">
           <p>{setupIssue || t(error)}</p>
-          {working && !blocked && !configured ? (
-            <button
-              className="text-button"
-              onClick={() =>
-                void window.readfinch.call("settingsOpen", {
-                  tab: "text",
-                  provider: provider && {
-                    id: provider.id,
-                    field: missingKey ? "key" : "model",
-                  },
-                })
-              }
-            >
-              {t("配置文字模型")}
-              <ArrowUpRight size={14} />
-            </button>
-          ) : (
-            phase === "error" &&
-            !blocked && (
-              <button className="text-button" onClick={regenerate}>
-                <RotateCcw size={14} />
-                {t("重试")}
-              </button>
-            )
-          )}
+          {working && !blocked && !configured
+            ? configureText
+            : phase === "error" &&
+              !blocked && (
+                <button className="text-button" onClick={regenerate}>
+                  <RotateCcw size={14} />
+                  {t("重试")}
+                </button>
+              )}
           {restoreButton}
           {kind === "ocr" && (
             <button
@@ -1696,7 +1722,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       <div className="rf-notices" ref={notices}>
         {unavailableProvider && (
           <p className="panel-note" role="status">
-            {t("所选提供商已不可用，请在下方重新选择。")}
+            {needsTextSetup
+              ? t("先配置此指令使用的文字模型，即可开始处理。")
+              : t("所选提供商已不可用，请在下方重新选择。")}
             {choosing && (
               <button
                 className="text-button"
@@ -1772,6 +1800,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               </option>
             ))}
           </select>
+        ) : needsTextSetup ? (
+          configureText
         ) : (
           <ProviderSelect
             config={cfg}

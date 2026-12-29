@@ -4,7 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
-import { defaultConfig } from "../src/shared/config.ts";
+import { defaultConfig, OFFLINE_OCR_ID } from "../src/shared/config.ts";
 
 const dir = path.resolve(".local/provider-setup-" + Date.now());
 await mkdir(dir, { recursive: true });
@@ -313,6 +313,65 @@ try {
   assert.deepEqual(errors, []);
   console.log(
     "OCR management and a missing model both open the intended provider without sending text",
+  );
+
+  // A speech-only account can be the only provider on a fresh installation.
+  await main.evaluate(
+    async ({ id, offline }) => {
+      const { config, revision } = await window.readfinch.call("snapshot");
+      config.providers = config.providers.filter((p) => p.id === id);
+      Object.assign(config.providers[0], {
+        model: "tts-fixture",
+        modelKind: "speech",
+      });
+      config.defaults.ocrProfileId = offline;
+      config.tts.onlineProviderId = id;
+      await window.readfinch.call("saveConfig", { config, revision });
+    },
+    { id: first.id, offline: OFFLINE_OCR_ID },
+  );
+  await input();
+  await source.fill("Recover from voice only");
+  await configure.waitFor();
+  assert.equal(
+    await panel.getByLabel("文字提供商", { exact: true }).count(),
+    0,
+  );
+  await source.press("Enter");
+  await panel.getByText("先配置此指令使用的文字模型，即可开始处理。").waitFor();
+  assert.equal(
+    await panel.getByLabel("文字提供商", { exact: true }).count(),
+    0,
+  );
+  assert.equal(await panel.locator(".panel-error").count(), 0);
+  await button(panel, "展开原文").click();
+  await context.fill("Keep the context too");
+  await configure.click();
+  await selected(first.id);
+  await focused('.provider-model-control [role="combobox"]');
+  const field = main.locator('.provider-model-control [role="combobox"]');
+  await field.fill("gpt-4.1-mini");
+  await field.press("Enter");
+  await back.click();
+  await run.waitFor();
+  assert.equal(await visible(), true);
+  assert.equal(await context.inputValue(), "Keep the context too");
+  assert.equal(requests.length, 2);
+  await run.click();
+  await panel.getByText("Fixture translation").waitFor();
+  assert.equal(requests.length, 3);
+  assert.equal(requests.at(-1).model, "gpt-4.1-mini");
+  assert.match(
+    JSON.stringify(requests.at(-1).messages),
+    /Recover from voice only/,
+  );
+  assert.match(
+    JSON.stringify(requests.at(-1).messages),
+    /Keep the context too/,
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "A speech-only setup offers the model editor instead of an empty provider menu and keeps the draft",
   );
 } catch (error) {
   if (main && !main.isClosed() && (await main.evaluate(() => !document.hidden)))
