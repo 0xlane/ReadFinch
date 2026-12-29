@@ -129,6 +129,34 @@ try {
   await panel.waitForFunction(() =>
     document.activeElement?.classList.contains("source-editor"),
   );
+  async function checkInputLimit(field) {
+    const notice = panel.getByText(/部分内容未插入/);
+    await field.fill("abcd");
+    await field.evaluate((el) => el.setSelectionRange(1, 3));
+    await panel.keyboard.insertText("A".repeat(99997) + "🐦 end");
+    await notice.waitFor();
+    const value = await field.inputValue();
+    assert.equal(value.length, 99999);
+    assert.ok(value.endsWith("Ad"));
+    assert.equal(
+      await field.getAttribute("aria-describedby"),
+      await notice.getAttribute("id"),
+    );
+    await field.press("ControlOrMeta+z");
+    await notice.waitFor({ state: "hidden" });
+    assert.equal(await field.inputValue(), "abcd");
+    // Exact fit, accounting for the two characters being replaced.
+    await field.evaluate((el) => el.setSelectionRange(1, 3));
+    await panel.keyboard.insertText("B".repeat(99996) + "🐦");
+    assert.equal((await field.inputValue()).length, 100000);
+    assert.equal(await notice.count(), 0);
+    await panel.keyboard.insertText("x");
+    await notice.waitFor();
+    await field.fill("");
+    await notice.waitFor({ state: "hidden" });
+  }
+  await checkInputLimit(source);
+  assert.equal(requests.length, 0);
   assert.match(await source.getAttribute("placeholder"), /Enter 翻译/);
   assert.equal(
     await source.getAttribute("aria-keyshortcuts"),
@@ -229,6 +257,11 @@ try {
   assert.match(requests.at(-1)[1].content, /Revised draft/);
   console.log("Enter after editing repeats the active command");
 
+  await checkInputLimit(context);
+  assert.equal(requests.length, 2);
+  console.log(
+    "Source and context report truncated text without breaking selection replacement or native undo.",
+  );
   await context.fill("More formal");
   await context.press("Enter");
   assert.equal(await context.inputValue(), "More formal\n");

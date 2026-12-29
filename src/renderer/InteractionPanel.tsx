@@ -13,6 +13,7 @@ import {
 } from "./keyboard";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
+import { PanelTextArea } from "./PanelTextArea";
 import { OcrLineJoin } from "./OcrLineJoin";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -1444,7 +1445,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 </div>
               )}
               {editing || !text ? (
-                <textarea
+                <PanelTextArea
+                  key={session?.id}
                   ref={sourceEditor}
                   className="source-editor"
                   onPaste={imageInput.paste}
@@ -1460,7 +1462,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   placeholder={sourcePlaceholder()}
                   rows={ocrInput ? 5 : 3}
                   readOnly={ocrBusy}
-                  maxLength={100000}
                   value={text}
                   onChange={(event) => changeSource(event.target.value)}
                   onKeyDown={submitEditor}
@@ -1520,9 +1521,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 <div className="source-supplement">
                   <label>
                     {t("补充说明（可选）")}
-                    <textarea
+                    <PanelTextArea
+                      key={session?.id}
+                      aria-label={t("补充说明（可选）")}
                       rows={2}
-                      maxLength={100000}
                       value={context}
                       onChange={(e) => {
                         translationIntent.current++;

@@ -136,6 +136,7 @@
   "请一次添加一张图片。": "Add one image at a time.",
   "正在读取图片…": "Reading image…",
   "剪贴板内容过长，仅保留了开头的部分。": "The clipboard text was too long. Only the beginning was kept.",
+  "输入已超出上限，部分内容未插入。请分段处理。": "Some text didn't fit. Try shorter sections.",
   "剪贴板中没有文字或图片。": "No text or image on the clipboard.",
   "无法读取剪贴板。": "Couldn’t read the clipboard.",
   "重新读取剪贴板": "Read clipboard again",
