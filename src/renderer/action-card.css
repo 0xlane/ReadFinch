@@ -99,9 +99,27 @@ summary:focus-visible,
 [tabindex]:focus-visible {
   outline: 2px solid var(--accent);
 }
-button[data-speak] {
+button:where([data-speak]) {
   color: var(--muted);
   border: 1px solid var(--line);
+  max-width: 100%;
+  border-radius: 6px;
+  padding: 0.2em 0.55em;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+button:where([data-speak]:enabled:hover) {
+  color: var(--text);
+  background: var(--subtle);
+}
+:where(button[data-speak]:not([data-speak-icon])) {
+  margin-block: 2px;
+}
+:where(button[data-speak] + button[data-speak]) {
+  margin-inline-start: 4px;
+}
+button:where([data-speak-icon]) {
+  padding: 0;
   width: 25px;
   height: 25px;
   border-radius: 50%;

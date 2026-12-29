@@ -24,7 +24,10 @@ export function cardReaders(
     const text = el.textContent?.trim() ?? "";
     const icon = !text || text === "♪";
     const words = el.dataset.speak?.trim() || (icon ? "" : text);
-    if (el instanceof HTMLButtonElement) el.disabled = !enabled || !words;
+    if (el instanceof HTMLButtonElement) {
+      el.disabled = !enabled || !words;
+      if (icon) el.dataset.speakIcon = "";
+    }
     readers.set(el, {
       key: prefix + ":" + readers.size,
       words,

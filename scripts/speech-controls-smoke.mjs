@@ -57,7 +57,8 @@ config.actions.push({
   layout:
     '<button data-speak="ReadFinch" data-speak-lang="en" title="Listen in English">English</button>' +
     '<button data-speak="ReadFinch" data-speak-lang="zh-CN">中文</button>' +
-    '<button data-speak="">♪</button>',
+    '<button data-speak="">♪</button>' +
+    "<p><button data-speak>Pronounce supercalifragilisticexpialidocious in British English</button></p>",
 });
 Object.assign(config.providers[0], {
   model: "test-translate",
@@ -346,6 +347,18 @@ try {
   await preview("bilingual");
   const english = button(card, "English");
   const chinese = button(card, "中文");
+  await english.waitFor();
+  await button(card, "320 px").click();
+  for (const control of [english, chinese, card.getByText(/^Pronounce /)]) {
+    assert.ok(
+      await control.evaluate(
+        (el) =>
+          el.scrollWidth <= el.clientWidth &&
+          el.scrollHeight <= el.clientHeight,
+      ),
+      "custom reading labels should fit even in a narrow card",
+    );
+  }
   await english.click();
   await until(() => speech.length === 10, "first language");
   await chinese.click();
