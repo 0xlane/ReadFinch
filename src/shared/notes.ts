@@ -3,7 +3,7 @@ import {
   OutputViewSchema,
   parseOutput,
   snapshotOutput,
-  renameLayoutField,
+  renameLayoutFields,
   fieldNameError,
 } from "./action-output";
 import type { Action } from "./config";
@@ -71,22 +71,15 @@ export function noteOutput(
   )
     throw Error(t("笔记字段名必须有效且唯一"));
   const fields = view.outputSchema.map((f, i) => ({ ...f, name: names[i] }));
-  let layout = view.layout;
-  const changes = view.outputSchema
-    .map((f, i) => ({ from: f.name, to: names[i], temp: "_readfinch_" + f.id }))
-    .filter((c) => c.from !== c.to);
-  if (layout) {
-    for (const c of changes) {
-      while (
-        view.outputSchema.some((f) => f.name === c.temp) ||
-        names.includes(c.temp) ||
-        layout.includes(c.temp)
-      )
-        c.temp += "_";
-      layout = renameLayoutField(layout, c.from, c.temp);
-    }
-    for (const c of changes) layout = renameLayoutField(layout, c.temp, c.to);
-  }
+  const changes = new Map(
+    view.outputSchema
+      .map((f, i) => [f.name, names[i]] as const)
+      .filter(([from, to]) => from !== to),
+  );
+  const layout =
+    view.layout && changes.size
+      ? renameLayoutFields(view.layout, changes)
+      : view.layout;
   return {
     title:
       title === null || title === undefined

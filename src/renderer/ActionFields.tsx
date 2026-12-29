@@ -13,6 +13,7 @@ import type { LocalNotebase } from "../shared/notebases";
 import { NoteColumnSelect } from "./NoteColumnSelect";
 import {
   fieldNameError,
+  layoutFieldReferences,
   MAX_LAYOUT_LENGTH,
   renameLayoutField,
   type OutputField,
@@ -199,13 +200,17 @@ export function ActionFields({
     !book.columns.some((c) => c.id === previousColumn && c.type === draft.type)
   );
   const name = draft?.name.trim() ?? "";
-  const layout = useMemo(
+  const refs = useMemo(
     () =>
-      before && action.layout && name && before.name !== name
-        ? renameLayoutField(action.layout, before.name, name)
-        : action.layout,
-    [action.layout, before?.name, name],
+      before && action.layout
+        ? layoutFieldReferences(action.layout)
+        : undefined,
+    [action.layout, before],
   );
+  const layout =
+    before && action.layout && name && before.name !== name
+      ? renameLayoutField(action.layout, before.name, name, refs)
+      : action.layout;
   function validate(field: OutputField) {
     const error = fieldNameError(name);
     if (error) return error;

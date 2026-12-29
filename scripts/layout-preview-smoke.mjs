@@ -137,6 +137,45 @@ async function checkLayoutLimit() {
     "Oversized snippets and field renames leave the last valid layout editable.",
   );
 }
+async function checkScopedRename() {
+  const loop = "{% for 词义 in ctx.fields %}<i>{{ 词义.name }}</i>{% endfor %}";
+  const lookup = "<p>{{ 缺省 | default: 词义 }}</p>";
+  await edit();
+  const code = studio.getByRole("textbox", {
+    name: "HTML + Liquid",
+    exact: true,
+  });
+  await code.press("ControlOrMeta+a");
+  await main.keyboard.insertText(loop + lookup);
+  await inStudio
+    .locator(".action-card p")
+    .filter({ hasText: "New sample" })
+    .waitFor();
+  await btn(studio, "关闭").click();
+  await btn(main, "编辑字段「词义」").click();
+  const editor = dialog("编辑输出字段");
+  await editor.getByLabel("字段名", { exact: true }).fill("说明");
+  await btn(editor, "保存").click();
+  await waitForConfig(
+    main,
+    (c) =>
+      c.actions.find((a) => a.id === "preview-test")?.layout ===
+      loop + '<p>{{ 缺省 | default: ["说明"] }}</p>',
+  );
+  assert.equal(await preview.locator(".layout-warning").count(), 0);
+  assert.deepEqual(await preview.locator(".action-card i").allTextContents(), [
+    "原文",
+    "说明",
+    "分数",
+  ]);
+  assert.match(
+    await preview.locator(".action-card p").innerText(),
+    /New sample/,
+  );
+  console.log(
+    "Renaming a field preserves a same-named loop variable and updates fallback values.",
+  );
+}
 try {
   await main.locator(".settings-content").waitFor();
   await main.evaluate(() =>
@@ -216,6 +255,7 @@ try {
   await studio.waitFor({ state: "detached" });
   await checkView(preview, 320, "dark");
   await checkLayoutLimit();
+  await checkScopedRename();
   await main.evaluate(() =>
     window.readfinch.call("settingsOpen", {
       tab: "actions",

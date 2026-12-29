@@ -128,6 +128,49 @@ test("renames rewrite references without touching literals, member names or plai
     'Title: Word {{ ["a \\"b\\""] }} {{ ["a \\"b\\""] }} {% if ["a \\"b\\""] != "Word" %}{{ f.Word }}{% endif %}',
   );
 });
+test("layout renames respect loop and assignment scope, filters and comments", () => {
+  const local = "{% for Word in ctx.fields %}{{ Word.name }}{% endfor %}";
+  const comment = "{% comment %}{{ Word }}{% endcomment %}";
+  const source =
+    local +
+    "\r\n🐦{{ item | default: Word }}" +
+    comment +
+    "{% assign Word = Word %}{{ Word }}";
+  assert.equal(
+    renameLayoutField(source, "Word", "解释"),
+    local +
+      '\r\n🐦{{ item | default: ["解释"] }}' +
+      comment +
+      '{% assign Word = ["解释"] %}{{ Word }}',
+  );
+  assert.equal(
+    renameLayoutField('{% if ["if"] %}{{ if }}{% endif %}', "if", "Yes"),
+    '{% if ["Yes"] %}{{ ["Yes"] }}{% endif %}',
+  );
+  const partial = "{{ Word }}{% if";
+  assert.equal(renameLayoutField(partial, "Word", "changed"), partial);
+});
+test("note column renames swap field names once without changing filters or loop variables", () => {
+  const view = noteOutput(
+    {
+      ...command,
+      outputSchema: [
+        { ...fields[1], name: "Word" },
+        { ...fields[2], name: "Score" },
+      ],
+      layout:
+        '{% for Word in ctx.fields %}{{ Word.name }}{% endfor %}{{ ["Word"] | default: Score }}{{ Score }}',
+      noteLabels: { gloss: "Score", score: "Word" },
+    },
+    "source",
+    '{"Word":"book","Score":0}',
+  );
+  assert.deepEqual(JSON.parse(view.result), { Score: "book", Word: 0 });
+  assert.equal(
+    view.outputView?.layout,
+    '{% for Word in ctx.fields %}{{ Word.name }}{% endfor %}{{ ["Score"] | default: ["Word"] }}{{ ["Word"] }}',
+  );
+});
 test("mapped local notes and recommendations snapshot numeric data and original text after command removal", () => {
   const action = {
     ...command,

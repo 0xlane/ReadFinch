@@ -1,3 +1,4 @@
+import { Liquid } from "liquidjs";
 import { z } from "zod";
 import { t } from "./i18n";
 
@@ -182,37 +183,61 @@ export function fieldExpression(name: string) {
 export const defaultLayout = `{% for f in ctx.fields %}{% if f.value != nil and f.value != "" %}
 <section><small>{{ f.name }}</small><p>{{ f.value }}</p></section>
 {% endif %}{% endfor %}`;
+type FieldReference = { name: string; start: number; end: number };
+const analyzer = new Liquid({ templates: {}, parseLimit: MAX_LAYOUT_LENGTH });
+
+// A name can refer to a field, an assignment or a loop variable in the same
+// layout. Only rewrite global reads, at the positions identified by Liquid.
+export function layoutFieldReferences(layout: string) {
+  const refs: FieldReference[] = [];
+  const lines = [0];
+  for (let i = 0; i < layout.length; i++)
+    if (layout[i] === "\n") lines.push(i + 1);
+  const bracket = /\[\s*(?:"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*\]/y;
+  try {
+    const { globals } = analyzer.parseAndAnalyzeSync(layout, undefined, {
+      partials: false,
+    });
+    for (const group of Object.values(globals)) {
+      for (const { segments, location } of group) {
+        const name = segments[0];
+        if (typeof name !== "string" || !name) continue;
+        const start = lines[location.row - 1] + location.col - 1;
+        bracket.lastIndex = start;
+        const token =
+          bracket.exec(layout)?.[0] ??
+          (layout.startsWith(name, start) ? name : "");
+        if (token) refs.push({ name, start, end: start + token.length });
+      }
+    }
+  } catch {
+    // Don't guess which parts of a syntactically incomplete layout to change.
+    return [];
+  }
+  return refs.sort((a, b) => a.start - b.start);
+}
+
+export function renameLayoutFields(
+  layout: string,
+  names: ReadonlyMap<string, string>,
+  refs = layoutFieldReferences(layout),
+) {
+  let result = "",
+    offset = 0;
+  for (const { name, start, end } of refs) {
+    const next = names.get(name);
+    if (!next || next === name || start < offset) continue;
+    result += layout.slice(offset, start) + fieldExpression(next);
+    offset = end;
+  }
+  return result + layout.slice(offset);
+}
+
 export function renameLayoutField(
   layout: string,
   oldName: string,
   newName: string,
+  refs?: FieldReference[],
 ) {
-  // Change variable references inside Liquid tags only. Leave HTML, quoted
-  // comparison literals and local loop keys (f.name) alone.
-  return layout.replace(/{{[\s\S]*?}}|{%[\s\S]*?%}/g, (tag) =>
-    tag.replace(
-      /\[\s*("(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*')\s*\]|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|[\p{L}_][\p{L}\p{N}_-]*/gu,
-      (token, quoted: string | undefined, index: number) => {
-        if (quoted) {
-          let key: string;
-          try {
-            key =
-              quoted[0] === '"'
-                ? JSON.parse(quoted)
-                : quoted.slice(1, -1).replace(/\\(['\\])/g, "$1");
-          } catch {
-            return token;
-          }
-          return key === oldName && !/[\w.)\]]/.test(tag[index - 1] ?? "")
-            ? fieldExpression(newName)
-            : token;
-        }
-        return token === oldName &&
-          tag[index - 1] !== "." &&
-          !/[|.:]\s*$/.test(tag.slice(0, index))
-          ? fieldExpression(newName)
-          : token;
-      },
-    ),
-  );
+  return renameLayoutFields(layout, new Map([[oldName, newName]]), refs);
 }
