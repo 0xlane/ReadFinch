@@ -58,7 +58,9 @@ config.actions.push({
     '<button data-speak="ReadFinch" data-speak-lang="en" title="Listen in English">English</button>' +
     '<button data-speak="ReadFinch" data-speak-lang="zh-CN">中文</button>' +
     '<button data-speak="">♪</button>' +
-    "<p><button data-speak>Pronounce supercalifragilisticexpialidocious in British English</button></p>",
+    "<p><button data-speak>Pronounce supercalifragilisticexpialidocious in British English</button></p>" +
+    `<p><span data-speak data-marks='[{"text":"bloom"}]'>Flowers bloom in spring.</span></p>` +
+    '<span data-speak data-marks="[]" data-original="First blossom"></span>',
 });
 Object.assign(config.providers[0], {
   model: "test-translate",
@@ -376,8 +378,20 @@ try {
   assert.equal(await english.getAttribute("title"), "Listen in English");
   assert.equal(await chinese.getAttribute("aria-pressed"), "true");
   assert.equal(await button(card, "朗读").isDisabled(), true);
+  await card.getByText("bloom", { exact: true }).click();
+  await until(
+    () => speech.length === 12 && speech[10].cancelled,
+    "read a marked phrase from its highlight",
+  );
+  assert.equal(speech[11].input, "Flowers bloom in spring.");
+  await card.getByText("First blossom").click();
+  await until(
+    () => speech.length === 13 && speech[11].cancelled,
+    "read a passage supplied as an annotation attribute",
+  );
+  assert.equal(speech[12].input, "First blossom");
   await preview("sentence");
-  await until(() => speech[10].cancelled, "stop the custom card");
+  await until(() => speech[12].cancelled, "stop the custom card");
   console.log(
     "Dictionary controls and bilingual readings switch independently",
   );

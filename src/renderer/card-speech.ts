@@ -21,7 +21,11 @@ export function cardReaders(
   for (const el of wrap.querySelectorAll<HTMLElement>(
     "[data-speak], [data-speak-autoplay]",
   )) {
-    const text = el.textContent?.trim() ?? "";
+    const text = (
+      (el.hasAttribute("data-marks") ? el.dataset.original : undefined) ??
+      el.textContent ??
+      ""
+    ).trim();
     const icon = !text || text === "♪";
     const words = el.dataset.speak?.trim() || (icon ? "" : text);
     if (el instanceof HTMLButtonElement) {

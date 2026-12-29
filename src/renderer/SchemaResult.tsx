@@ -103,6 +103,9 @@ export function SchemaResult({
     const style = document.createElement("style");
     style.textContent = cardStyles + "\n" + css;
     wrap.append(body);
+    // An annotation slot replaces its text with an empty React mount below.
+    // Read the original passage before that happens, including for autoplay.
+    const controls = cardReaders(wrap, prefix, state === "done");
     const scope = previousScope.current;
     if (scope && scope.source === source && scope.layout === layout) {
       const previous = disclosures(root);
@@ -139,7 +142,6 @@ export function SchemaResult({
     if (focused instanceof HTMLElement && root.contains(focused))
       focused.focus({ preventScroll: true });
     setSlots(nextSlots);
-    const controls = cardReaders(wrap, prefix, state === "done");
     readers.current = controls;
     const old = speaking.current;
     if (
