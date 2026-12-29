@@ -122,6 +122,8 @@ export function Settings({
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [autoState, setAutoState] = useState("已保存");
   const [autoError, setAutoError] = useState("");
+  const [retriedShortcuts, setRetriedShortcuts] = useState(false);
+  useEffect(() => setRetriedShortcuts(false), [tab, snapshot.revision]);
   const ocrSignature = JSON.stringify([
     draft.defaults.ocrProfileId,
     draft.providers.find((p) => p.id === draft.defaults.ocrProfileId),
@@ -377,6 +379,13 @@ export function Settings({
   const shortcutError = (id: string) =>
     shortcutErrors.find((error) => error.id === id)?.message;
   const unavailable = autoState === "已保存" && shortcutErrors.length > 0;
+  async function retryShortcuts() {
+    setRetriedShortcuts(false);
+    const state = await perform(() => window.readfinch.call("retryShortcuts"));
+    if (!state) return;
+    onSnapshot(state);
+    setRetriedShortcuts(true);
+  }
   const titles: Record<Tab, [string, string]> = {
     tts: [t("文本转语音"), t("选择不同语言使用的声音，并试听朗读效果。")],
     general: [t("通用"), t("调整外观、语言与划词方式。")],
@@ -812,7 +821,28 @@ export function Settings({
       {tab === "shortcuts" && (
         <>
           <section className="settings-card shortcuts-page">
-            <h3>{t("全局快捷键")}</h3>
+            <div className="shortcut-heading">
+              <h3>{t("全局快捷键")}</h3>
+              {unavailable && (
+                <button
+                  className="text-button"
+                  disabled={busy}
+                  onClick={() => void retryShortcuts()}
+                >
+                  <RefreshCw size={13} />
+                  {t("重试注册")}
+                </button>
+              )}
+            </div>
+            {retriedShortcuts && autoState === "已保存" && (
+              <p className="helper" role="status">
+                {unavailable
+                  ? t(
+                      "仍有快捷键未生效。请更换组合键，或关闭占用它的应用后重试。",
+                    )
+                  : t("快捷键已全部生效。")}
+              </p>
+            )}
             {autoError.includes("快捷键") && (
               <div className="alert error" role="alert">
                 {autoError}

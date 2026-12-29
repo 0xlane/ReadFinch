@@ -148,6 +148,7 @@ export type CallMap = {
   panelFocus: { arg: { focused: boolean; sessionId: string }; result: void };
   cancelClipboardOpen: { arg: { generation: number }; result: void };
   shortcutRecording: { arg: { id: string; active: boolean }; result: void };
+  retryShortcuts: { arg: void; result: Snapshot };
   setTranslationPreference: {
     arg:
       | { sourceLanguage: string }

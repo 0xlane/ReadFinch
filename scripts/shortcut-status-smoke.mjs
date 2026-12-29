@@ -105,9 +105,43 @@ try {
       .shortcut,
     "",
   );
-  assert.deepEqual(errors, []);
   console.log(
     "Both occupied shortcuts are flagged inline. Escape keeps the warning. Rebinding or clearing resolves it",
+  );
+  await record("读取剪贴板", inputKey);
+  await main.getByText("已保存 · 1 个快捷键未生效", { exact: true }).waitFor();
+  await record("翻译", actionKey);
+  await main.getByText("已保存 · 2 个快捷键未生效", { exact: true }).waitFor();
+  const saved = await snapshot();
+  const retry = main.getByRole("button", { name: "重试注册", exact: true });
+  const release = (key) =>
+    app.evaluate(
+      ({ globalShortcut }, key) => globalShortcut.unregister(key),
+      key,
+    );
+  await release(inputKey);
+  await retry.click();
+  await main.getByText(/仍有快捷键未生效/).waitFor();
+  assert.equal(await field("读取剪贴板").getAttribute("aria-invalid"), null);
+  assert.equal(await field("翻译").getAttribute("aria-invalid"), "true");
+  await release(actionKey);
+  await retry.click();
+  await main.getByText("快捷键已全部生效。").waitFor();
+  assert.equal(await retry.count(), 0);
+  const recovered = await snapshot();
+  assert.equal(recovered.revision, saved.revision);
+  assert.deepEqual(recovered.config, saved.config);
+  assert.deepEqual(recovered.shortcutErrors, []);
+  assert.ok(
+    await app.evaluate(
+      ({ globalShortcut }, keys) =>
+        keys.every((key) => globalShortcut.isRegistered(key)),
+      [inputKey, actionKey, freeKey],
+    ),
+  );
+  assert.deepEqual(errors, []);
+  console.log(
+    "Retry restores newly available shortcuts without rewriting configuration",
   );
 } catch (error) {
   console.error(

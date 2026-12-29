@@ -2102,6 +2102,10 @@ async function handle(
       }
       return;
     }
+    case "retryShortcuts":
+      if (win !== main) throw Error(t("仅设置窗口可重试注册快捷键"));
+      registerShortcuts();
+      return snapshot();
     case "shortcutRecording": {
       if (win !== main) throw Error(t("仅设置窗口可录制快捷键"));
       const value = z

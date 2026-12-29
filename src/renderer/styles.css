@@ -1989,6 +1989,12 @@ details {
 .rf-footer > .microcopy {
   font-size: 11px;
 }
+.shortcut-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
 .shortcut-section-label {
   color: var(--muted);
   font-size: 11px;
