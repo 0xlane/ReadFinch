@@ -31,6 +31,8 @@ import { ProviderSwitch } from "./provider-ui";
 import { ActionDialog, ActionFields, TextTokens } from "./ActionFields";
 import { ActionLayoutEditor } from "./ActionLayoutEditor";
 import { ActionAIHelper } from "./ActionAIHelper";
+import { isComposing } from "./keyboard";
+import { useSettingsRail } from "./useSettingsRail";
 import "./commands.css";
 
 export function Actions({
@@ -137,6 +139,7 @@ export function Actions({
     if (focusId && config.actions.some((a) => a.id === focusId))
       select(focusId);
   }, [focusId, focusRequest]);
+  const listRef = useSettingsRail(current?.id, focusRequest);
   function move(id: string, to: string) {
     if (id === to || builtinId(id) || builtinId(to)) return;
     const actions = [...config.actions],
@@ -179,6 +182,7 @@ export function Actions({
             }}
             onDragEnd={() => (dragging.current = "")}
             onKeyDown={(e) => {
+              if (isComposing(e.nativeEvent)) return;
               if (e.key === "ArrowUp" || e.key === "ArrowDown") {
                 e.preventDefault();
                 const list = items.filter((i) => !builtinId(i.id)),
@@ -187,7 +191,13 @@ export function Actions({
                       list.findIndex((i) => i.id === a.id) +
                         (e.key === "ArrowUp" ? -1 : 1)
                     ];
-                if (other) move(a.id, other.id);
+                if (!other) return;
+                const handle = e.currentTarget;
+                move(a.id, other.id);
+                requestAnimationFrame(() => {
+                  if (document.activeElement === handle)
+                    handle.parentElement?.scrollIntoView({ block: "nearest" });
+                });
               }
             }}
           >
@@ -220,7 +230,7 @@ export function Actions({
         <p>{t("为选中的文字添加结构化 AI 指令。")}</p>
       </div>
       <section aria-label={t("指令配置")} className="commands-workspace">
-        <aside className="command-rail">
+        <aside className="command-rail" ref={listRef}>
           <button
             className="provider-add"
             disabled={full}

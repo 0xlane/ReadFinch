@@ -32,6 +32,13 @@ config.actions.push({
     },
   ],
 });
+const originalAction = config.actions.at(-1);
+for (let i = 1; i <= 24; i++)
+  config.actions.push({
+    ...originalAction,
+    id: "entry-" + i,
+    name: "指令 " + i,
+  });
 config.appearance.theme = "light";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
@@ -99,6 +106,19 @@ async function checkDialogFocus(trigger, title, target) {
     trigger,
   );
 }
+async function visibleChoice(name) {
+  await main.waitForFunction((name) => {
+    const rail = document.querySelector(".command-rail");
+    const row = rail?.querySelector('[data-selected="true"]');
+    if (row?.querySelector("button")?.ariaLabel !== name) return false;
+    const bounds = rail.getBoundingClientRect();
+    const item = row.getBoundingClientRect();
+    return (
+      item.top >= bounds.top - 1 &&
+      item.bottom <= Math.min(bounds.bottom, innerHeight) + 1
+    );
+  }, name);
+}
 try {
   await main.locator(".settings-content").waitFor();
   await main.evaluate(
@@ -107,6 +127,42 @@ try {
     id,
   );
   await area.waitFor();
+  const grip = btn(main, "移动指令「提示词测试」");
+  await grip.focus();
+  await grip.dispatchEvent("keydown", { key: "ArrowDown", isComposing: true });
+  await grip.dispatchEvent("keydown", { key: "ArrowDown", keyCode: 229 });
+  for (let i = 0; i < 16; i++) await main.keyboard.press("ArrowDown");
+  await waitForConfig(
+    main,
+    (c) =>
+      c.actions.filter((a) => a.id === id || a.id.startsWith("entry-"))[16]
+        ?.id === id,
+  );
+  await visibleChoice("提示词测试");
+  assert.ok(await grip.evaluate((el) => el === document.activeElement));
+  assert.equal(
+    await main.locator(".settings-content").evaluate((el) => el.scrollTop),
+    0,
+  );
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", {
+      tab: "actions",
+      actionId: "entry-1",
+    }),
+  );
+  await visibleChoice("指令 1");
+  assert.ok(
+    await btn(main, "指令 1").evaluate((el) => el === document.activeElement),
+  );
+  await main.evaluate(
+    (actionId) =>
+      window.readfinch.call("settingsOpen", { tab: "actions", actionId }),
+    id,
+  );
+  await visibleChoice("提示词测试");
+  console.log(
+    "Reordering and navigating reveal the entire command without scrolling the editor.",
+  );
   await checkDialogFocus("添加 AI 指令", "添加指令", (d) => btn(d, "词典"));
   await checkDialogFocus("添加字段", "添加输出字段", (d) =>
     d.getByLabel("字段名", { exact: true }),
@@ -191,6 +247,12 @@ try {
     await waitForConfig(main, (c) =>
       c.actions.some((a) => a.name === expected && a.prompt === prompt),
     );
+    await visibleChoice(expected);
+    assert.ok(await name.evaluate((el) => el === document.activeElement));
+    await main
+      .locator(".settings-content")
+      .evaluate((page) => page.scrollTo({ top: 0 }));
+    await visibleChoice(expected);
   }
   console.log(
     "Numbered copies of a full-length command retain their suffix and save.",
