@@ -84,7 +84,16 @@ async function checkView(scope, width, theme) {
     "true",
   );
   const card = scope.locator(".preview-card");
-  assert.equal(await card.evaluate((el) => el.style.width), width + "px");
+  const dimensions = await card.evaluate((el) => {
+    const stage = el.parentElement.getBoundingClientRect();
+    const rect = el.getBoundingClientRect();
+    return {
+      layoutWidth: el.offsetWidth,
+      fits: rect.left >= stage.left && rect.right <= stage.right,
+    };
+  });
+  assert.equal(dimensions.layoutWidth, width);
+  assert.ok(dimensions.fits, "both edges of the preview must remain visible");
   assert.equal(await card.getAttribute("data-theme"), theme);
   assert.equal(await main.locator("html").getAttribute("data-theme"), "light");
 }
@@ -106,7 +115,15 @@ try {
   await btn(inStudio, "浅色预览").click();
   await btn(studio, "关闭").click();
   await checkView(preview, 500, "light");
+  const native = await app.browserWindow(main);
+  await native.evaluate((win) => win.setSize(760, 620));
+  await main.waitForFunction(() => window.innerWidth < 780);
+  await checkView(preview, 500, "light");
   await edit();
+  await checkView(inStudio, 500, "light");
+  await btn(inStudio, "320 px").click();
+  await checkView(inStudio, 320, "light");
+  await btn(inStudio, "500 px").click();
   await checkView(inStudio, 500, "light");
   const replay = btn(inStudio, "重放");
   const streaming = inStudio.locator('.action-card[data-status="streaming"]');

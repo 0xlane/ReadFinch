@@ -157,7 +157,11 @@ function Preview({
         </button>
       </div>
       <div className="preview-stage" data-theme={resolved}>
-        <div style={{ width }} className="preview-card" data-theme={resolved}>
+        <div
+          style={{ width, zoom: `min(1, 100cqi / ${width}px)` }}
+          className="preview-card"
+          data-theme={resolved}
+        >
           <SchemaResult
             view={{
               outputSchema: fields,
