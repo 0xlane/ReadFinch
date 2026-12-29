@@ -1,9 +1,23 @@
+import { useRef } from "react";
 import { t } from "../shared/i18n";
 import { providerName } from "../shared/provider-labels";
-import { ScanLine, ExternalLink, LoaderCircle, Square } from "lucide-react";
-import { ocrProfiles, OFFLINE_OCR_ID, type Config } from "../shared/config";
+import {
+  ChevronRight,
+  ExternalLink,
+  LoaderCircle,
+  RotateCcw,
+  ScanLine,
+  Square,
+} from "lucide-react";
+import {
+  OCR_INSTRUCTION,
+  ocrProfiles,
+  OFFLINE_OCR_ID,
+  type Config,
+} from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
-import { Field, Badge } from "./ui";
+import { Badge } from "./ui";
+import { replaceEditorText } from "./replaceEditorText";
 import type { useOcrTest } from "./useOcrTest";
 export function OcrSettings({
   config,
@@ -23,6 +37,23 @@ export function OcrSettings({
   const profiles = ocrProfiles(config);
   const selected =
     profiles.find((p) => p.id === config.defaults.ocrProfileId) ?? profiles[0];
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const custom = selected.instruction !== OCR_INSTRUCTION;
+  const blank = !selected.instruction.trim();
+  function updateInstruction(instruction: string) {
+    onChange({
+      ...config,
+      providers: config.providers.map((p) =>
+        p.id === selected.id ? { ...p, instruction } : p,
+      ),
+    });
+  }
+  function restoreInstruction() {
+    const field = editor.current;
+    if (!field || !replaceEditorText(field, OCR_INSTRUCTION))
+      updateInstruction(OCR_INSTRUCTION);
+    field?.setSelectionRange(0, 0);
+  }
   const english = /ReadFinch\s*OCR\s*123/i.test(result);
   const chinese = /你好[\p{P}\s]*世界/u.test(result.replace(/\s+/g, ""));
   return (
@@ -82,25 +113,40 @@ export function OcrSettings({
           </button>
         </div>
         {selected.kind === "openai" && (
-          <details className="provider-advanced">
-            <summary>{t("识别指令")}</summary>
-            <Field label={t("识别指令")}>
-              <textarea
-                key={selected.id}
-                rows={4}
-                value={selected.instruction}
-                onChange={(e) =>
-                  onChange({
-                    ...config,
-                    providers: config.providers.map((p) =>
-                      p.id === selected.id
-                        ? { ...p, instruction: e.target.value }
-                        : p,
-                    ),
-                  })
-                }
-              />
-            </Field>
+          <details className="provider-advanced ocr-instruction">
+            <summary>
+              <ChevronRight size={15} />
+              {t("识别指令")}
+              {custom && (
+                <Badge tone={blank ? "amber" : "neutral"}>
+                  {blank ? t("空白") : t("已自定义")}
+                </Badge>
+              )}
+            </summary>
+            <textarea
+              key={selected.id}
+              ref={editor}
+              aria-label={t("识别指令")}
+              aria-describedby="ocr-instruction-help"
+              rows={4}
+              value={selected.instruction}
+              onChange={(event) => updateInstruction(event.target.value)}
+            />
+            <div className="inline">
+              <span className="helper" id="ocr-instruction-help">
+                {blank
+                  ? t("指令为空，模型可能只返回图片描述。")
+                  : t("仅用于当前提供商的图片识别。")}
+              </span>
+              <button
+                className="provider-help-link"
+                disabled={!custom}
+                onClick={restoreInstruction}
+              >
+                <RotateCcw size={13} />
+                {t("恢复默认")}
+              </button>
+            </div>
           </details>
         )}
       </section>

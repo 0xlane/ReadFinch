@@ -198,6 +198,29 @@ try {
   console.log(
     "Undo never mixes instructions or autosaves edits across OCR providers.",
   );
+  const restore = button("恢复默认");
+  const custom = "Keep <tags> and whitespace.\n只提取原文。";
+  await instruction.fill(custom);
+  await restore.press("Enter");
+  assert.ok(await restore.isDisabled());
+  assert.equal(await instruction.inputValue(), original);
+  assert.ok(await instruction.evaluate((el) => document.activeElement === el));
+  await main.keyboard.press(undo);
+  assert.equal(await instruction.inputValue(), custom);
+  await main.keyboard.press(
+    process.platform === "darwin" ? "Meta+Shift+z" : "Control+Shift+z",
+  );
+  assert.equal(await instruction.inputValue(), original);
+  await instruction.fill("");
+  await main.getByText("指令为空，模型可能只返回图片描述。").waitFor();
+  await restore.click();
+  assert.equal(await instruction.inputValue(), original);
+  await method.selectOption("image-b");
+  assert.equal(await instruction.inputValue(), "Second column.");
+  assert.equal(requests.length, 6);
+  console.log(
+    "Restoring the built-in instruction is scoped, undoable and local.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error(requests, errors);

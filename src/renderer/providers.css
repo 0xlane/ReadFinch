@@ -1071,6 +1071,22 @@
 .ocr-provider-details p {
   margin: 8px 0;
 }
+.ocr-providers .ocr-instruction {
+  margin-bottom: 20px;
+}
+.ocr-instruction > summary {
+  width: fit-content;
+  min-height: 30px;
+}
+.ocr-instruction > summary:hover {
+  color: var(--api-accent);
+}
+.ocr-instruction > .inline {
+  margin-top: 6px;
+}
+.ocr-instruction .provider-help-link {
+  margin-left: auto;
+}
 .provider-advanced textarea {
   width: 100%;
   font:
