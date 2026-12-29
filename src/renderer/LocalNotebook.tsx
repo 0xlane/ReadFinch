@@ -49,9 +49,9 @@ export function LocalNotebook({
   const [confirming, setConfirming] = useState<NoteSummary | null>(null);
   const { copy, copied, copyError } = useCopyFeedback(selected);
   const page = useRef<HTMLDivElement>(null);
-  const reveal = useRef<"page" | "note" | "link" | null>(
-    noteId ? "link" : null,
-  );
+  const reveal = useRef<
+    "page" | "note" | "link" | { deleted: string; position: number } | null
+  >(noteId ? "link" : null);
   function changePage(next: number) {
     reveal.current = "page";
     setSelected("");
@@ -108,7 +108,21 @@ export function LocalNotebook({
       }
     }
     if (!reveal.current) return;
-    if (reveal.current === "page") {
+    if (typeof reveal.current === "object") {
+      const { deleted, position } = reveal.current;
+      // Wait for the refreshed page, including a step back from an empty
+      // final page. Don't steal focus if the reader already moved on.
+      if (data.offset !== offset || data.notes.some((n) => n.id === deleted))
+        return;
+      if (document.activeElement === document.body) {
+        const rows =
+          page.current.querySelectorAll<HTMLButtonElement>(".note-row");
+        const index = Math.min(position - data.offset, rows.length - 1);
+        const target = rows[index] ?? searchInput.current;
+        target?.focus({ preventScroll: true });
+        target?.scrollIntoView({ block: "nearest" });
+      }
+    } else if (reveal.current === "page") {
       if (data.offset !== offset) return;
       page.current.scrollIntoView({ block: "start" });
       page.current.querySelector<HTMLButtonElement>(".note-row")?.focus({
@@ -404,6 +418,13 @@ export function LocalNotebook({
           note={confirming}
           close={() => setConfirming(null)}
           deleted={() => {
+            if (data)
+              reveal.current = {
+                deleted: confirming.id,
+                position:
+                  data.offset +
+                  data.notes.findIndex((n) => n.id === confirming.id),
+              };
             setConfirming(null);
             setSelected("");
           }}

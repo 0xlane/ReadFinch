@@ -124,15 +124,36 @@ try {
   await search.dispatchEvent("keydown", { key: "Enter", isComposing: true });
   await main.getByText("共 11 条笔记", { exact: true }).waitFor();
   assert.equal(await main.locator(".note-row[aria-expanded=true]").count(), 0);
+  const remove = main.getByRole("button", { name: "删除笔记", exact: true });
+  const dialog = main.getByRole("dialog", { name: "删除笔记？" });
+  const confirm = dialog.getByRole("button", { name: "确认删除" });
+  const removeAndCheckFocus = async (index, neighbor) => {
+    await open(ids[index]);
+    await main
+      .locator(".note-detail")
+      .getByText("Passage " + index, { exact: true })
+      .waitFor();
+    await remove.click();
+    await confirm.press("Enter");
+    const focused = main.locator(".note-row:focus");
+    await focused.getByText("Passage " + neighbor, { exact: true }).waitFor();
+    await assertInView(focused);
+    assert.equal(await focused.getAttribute("aria-expanded"), "false");
+    assert.ok(await focused.evaluate((el) => el.matches(":focus-visible")));
+  };
+  await removeAndCheckFocus(0, 1);
+  await main.getByText("2 / 2", { exact: true }).waitFor();
+  await removeAndCheckFocus(35, 34);
+  console.log(
+    "Deleting a note focuses its neighbor even when the last page disappears",
+  );
+  await main.keyboard.press(find);
   await search.fill("été");
   await main.keyboard.press("Enter");
   await main.locator(".note-detail").getByText("Passage 12").waitFor();
   assert.equal(await rows.count(), 1);
   console.log("Find, replace query, clear and IME-safe Enter passed");
 
-  const remove = main.getByRole("button", { name: "删除笔记", exact: true });
-  const dialog = main.getByRole("dialog", { name: "删除笔记？" });
-  const confirm = dialog.getByRole("button", { name: "确认删除" });
   const getNote = (id) =>
     main.evaluate((id) => window.readfinch.call("noteGet", { id }), id);
   await remove.dblclick();
@@ -163,6 +184,8 @@ try {
   await main.getByRole("heading", { name: "没有匹配的笔记" }).waitFor();
   assert.equal(await getNote(ids[12]), null);
   assert.ok(await getNote(ids[11]));
+  assert.ok(await search.evaluate((input) => input === document.activeElement));
+  assert.equal(await search.inputValue(), "été");
   console.log("Only an explicit confirmation deletes the named note");
   assert.deepEqual(errors, []);
 } catch (error) {

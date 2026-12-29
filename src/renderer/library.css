@@ -481,6 +481,10 @@
   gap: 13px;
   text-align: left;
   padding: 13px 15px;
+  scroll-margin-block: 8px;
+}
+.note-row:focus-visible {
+  outline-offset: -3px;
 }
 .note-row:hover,
 .note-list article[data-open="true"] .note-row {
