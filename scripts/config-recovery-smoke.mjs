@@ -124,6 +124,75 @@ for (const expired of [true, false]) {
   });
 }
 
+for (const mode of ["settings", "tray", "resume"]) {
+  const config = make("Timed pause");
+  config.selection.automatic = mode === "resume";
+  const until = Date.now() + 50 * 60_000;
+  await run(
+    "reenable-" + mode,
+    JSON.stringify(config),
+    null,
+    ["--settings"],
+    async ({ main, app, call, data }) => {
+      // Inspect the actual Electron menu without opening the system tray.
+      await app.evaluate(({ Menu }) => {
+        const build = Menu.buildFromTemplate;
+        Menu.buildFromTemplate = function (...args) {
+          const menu = build.apply(this, args);
+          const item = menu.items.find((item) => item.label === "划词工具栏");
+          if (item) globalThis.toolbarItem = item;
+          return menu;
+        };
+      });
+      await call("setTheme", { theme: "light" });
+      const toggle = main.getByRole("switch", {
+        name: "自动显示划词工具栏",
+        exact: true,
+      });
+      const status = main.locator(".native-state");
+      const paused = main.getByText(/暂停至/);
+      const checked = () => app.evaluate(() => globalThis.toolbarItem.checked);
+      await paused.waitFor();
+      assert.equal(await checked(), false);
+      assert.equal(
+        await status.innerText(),
+        config.selection.automatic ? "自动划词已暂停" : "自动划词已关闭",
+      );
+      const before = await call("snapshot");
+      assert.equal(before.toolbarPausedUntil, until);
+      if (mode === "settings") {
+        const stale = structuredClone(before.config);
+        stale.selection.automatic = true;
+        await assert.rejects(
+          call("saveConfig", { config: stale, revision: "stale" }),
+        );
+        assert.equal((await call("snapshot")).toolbarPausedUntil, until);
+        await toggle.click();
+      } else {
+        await app.evaluate(() => {
+          const item = globalThis.toolbarItem;
+          item.click(item, null, {});
+        });
+      }
+      await paused.waitFor({ state: "hidden" });
+      const after = await call("snapshot");
+      assert.equal(after.config.selection.automatic, true);
+      assert.equal(after.toolbarPausedUntil, 0);
+      assert.equal(await checked(), true);
+      assert.equal(await toggle.getAttribute("aria-checked"), "true");
+      assert.doesNotMatch(await status.innerText(), /已关闭|已暂停/);
+      assert.deepEqual(
+        JSON.parse(
+          await readFile(path.join(data, "device-toolbar.json"), "utf8"),
+        ),
+        { until: 0 },
+      );
+      console.log("One action resumes the toolbar from " + mode + ".");
+    },
+    { "device-toolbar.json": JSON.stringify({ until }) },
+  );
+}
+
 for (const [kind, contents] of [
   ["invalid", broken],
   ["shape", '{"enabled":true,"url":3}'],

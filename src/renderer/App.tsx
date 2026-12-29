@@ -1,6 +1,7 @@
 import { t, setLocale } from "../shared/i18n";
 import { useSpeechEvents } from "./speech";
 import { SelectionToolbar } from "./SelectionToolbar";
+import { toolbarInactiveReason } from "../shared/toolbar";
 
 import { useEffect, useState, useRef } from "react";
 import {
@@ -100,6 +101,10 @@ function SettingsApp({
       window.removeEventListener("blur", dismissPanelSelect);
     };
   }, []);
+  const inactive = toolbarInactiveReason(
+    snapshot.config,
+    snapshot.toolbarPausedUntil,
+  );
   return (
     <div className="settings-shell" {...panelSelectEvents}>
       <header className="window-titlebar">
@@ -198,17 +203,14 @@ function SettingsApp({
               size={7}
               fill="currentColor"
               className={
-                snapshot.config.selection.automatic &&
-                snapshot.toolbarPausedUntil <= Date.now() &&
-                snapshot.nativeState === "ready"
+                !inactive && snapshot.nativeState === "ready"
                   ? "available"
                   : "muted"
               }
             />
             <span>
-              {!snapshot.config.selection.automatic ||
-              snapshot.toolbarPausedUntil > Date.now()
-                ? t("自动划词已暂停")
+              {inactive
+                ? t(inactive)
                 : snapshot.nativeState === "ready"
                   ? t("划词服务运行中")
                   : snapshot.nativeState === "starting"

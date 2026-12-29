@@ -113,6 +113,15 @@ export function appExclusion(
   });
 }
 
+export function toolbarInactiveReason(
+  config: Config,
+  pausedUntil: number,
+  now = Date.now(),
+) {
+  if (!config.selection.automatic) return "自动划词已关闭";
+  if (pausedUntil > now) return "自动划词已暂停";
+}
+
 export function toolbarEnabled(
   config: Config,
   app: string,
@@ -121,8 +130,7 @@ export function toolbarEnabled(
 ) {
   const name = app.trim().toLowerCase();
   return (
-    config.selection.automatic &&
-    pausedUntil <= now &&
+    !toolbarInactiveReason(config, pausedUntil, now) &&
     !appExclusion(config, name) &&
     !config.selection.disabledToolbarApps.some(
       (excluded) => name === excluded.toLowerCase(),

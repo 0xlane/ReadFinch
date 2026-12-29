@@ -96,6 +96,7 @@ import { createToolbarEditor } from "../core/toolbar-edits";
 import {
   appExclusion,
   toolbarEnabled,
+  toolbarInactiveReason,
   toolbarItems,
   type ToolbarMenu,
   type ToolbarSpeech,
@@ -534,10 +535,9 @@ function trayIcon() {
     image.setTemplateImage(true);
     return image;
   }
-  const name =
-    store.config.selection.automatic && toolbarPausedUntil <= Date.now()
-      ? "tray"
-      : "tray-paused";
+  const name = toolbarInactiveReason(store.config, toolbarPausedUntil)
+    ? "tray-paused"
+    : "tray";
   return path.join(
     base,
     name + (process.platform === "win32" ? ".ico" : "-24.png"),
@@ -545,10 +545,9 @@ function trayIcon() {
 }
 function updateTray() {
   if (!tray || tray.isDestroyed()) return;
-  const automatic =
-    store.config.selection.automatic && toolbarPausedUntil <= Date.now();
-  const description = !automatic
-    ? t("自动划词已暂停")
+  const inactive = toolbarInactiveReason(store.config, toolbarPausedUntil);
+  const description = inactive
+    ? t(inactive)
     : native.state === "ready"
       ? t("自动划词已开启")
       : t(native.status);
@@ -558,7 +557,7 @@ function updateTray() {
     {
       label: t("划词工具栏"),
       type: "checkbox",
-      checked: automatic,
+      checked: !inactive,
       click: () => {
         if (
           toolbarPausedUntil > Date.now() &&
@@ -571,12 +570,10 @@ function updateTray() {
         }
         const config = store.config;
         config.selection.automatic = !config.selection.automatic;
-        void store
-          .save(config, store.revision)
-          .then(configChanged)
-          .catch((error) =>
-            dialog.showErrorBox(t("无法更改划词状态"), error.message),
-          );
+        void savePreferences(config, store.revision).catch((error) => {
+          updateTray();
+          dialog.showErrorBox(t("无法更改划词状态"), error.message);
+        });
       },
     },
     {
@@ -1068,9 +1065,28 @@ function armToolbarResume() {
   resumeTimer.unref();
 }
 async function saveToolbarPause(until: number) {
-  await pauseFile.save({ until });
+  try {
+    await pauseFile.save({ until });
+  } catch (error) {
+    // Restore the tray checkmark and publish any preference already saved.
+    await configChanged();
+    throw error;
+  }
   toolbarPausedUntil = until;
   armToolbarResume();
+  return configChanged();
+}
+async function savePreferences(input: unknown, revision: string) {
+  const wasEnabled = store.config.selection.automatic;
+  const saved = await store.save(input, revision);
+  // Only a local off-to-on action overrides this device's timed pause.
+  // A failed save, an import or a sync must leave the pause intact.
+  if (
+    !wasEnabled &&
+    saved.selection.automatic &&
+    toolbarPausedUntil > Date.now()
+  )
+    return saveToolbarPause(0);
   return configChanged();
 }
 function ensureToolbarWindow() {
@@ -2333,8 +2349,7 @@ async function handle(
       return;
     }
     case "saveConfig":
-      await store.save(arg.config, z.string().parse(arg.revision));
-      return configChanged();
+      return savePreferences(arg.config, z.string().parse(arg.revision));
     case "providerHeaders": {
       if (win !== main) throw Error(t("仅设置窗口可编辑请求头"));
       const p = store.config.providers.find(
