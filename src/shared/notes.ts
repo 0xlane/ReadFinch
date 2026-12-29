@@ -23,7 +23,7 @@ export function noteSourceApp(session: Interaction | null) {
 
 export const notebookKey = legacyBookName;
 export function notebookName(action: Action) {
-  return t(notebookKey(action));
+  return action.notebook?.trim() || t(notebookKey(action));
 }
 const MAX_NOTE_RESULT_LENGTH = 1_000_000;
 export const NoteInputSchema = z

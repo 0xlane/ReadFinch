@@ -446,7 +446,7 @@ export function LocalNotebook({
                     <span className="note-identity">
                       <strong>{n.source}</strong>
                       <small>
-                        {t(n.notebook)} · {n.actionName}
+                        {n.notebook} · {n.actionName}
                       </small>
                     </span>
                     <time>
@@ -606,7 +606,7 @@ function DeleteNoteDialog({
         {note.source}
       </p>
       <p className="note-delete-warning">
-        {t("将从「{0}」中删除这条笔记，删除后无法撤销。", t(note.notebook))}
+        {t("将从「{0}」中删除这条笔记，删除后无法撤销。", note.notebook)}
       </p>
       {error && (
         <p className="alert error" role="alert">

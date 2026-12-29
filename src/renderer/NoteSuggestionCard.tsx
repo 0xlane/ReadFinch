@@ -103,13 +103,13 @@ export function NoteSuggestionCard({ data }: { data: SuggestionCardData }) {
             }
           >
             <BookOpen size={14} />
-            {t(data.notebook)}
+            {data.notebook}
             <ArrowUpRight size={13} />
           </button>
         ) : (
           <span className="suggestion-book">
             <BookOpen size={14} />
-            {t(data.notebook)}
+            {data.notebook}
           </span>
         )}
         <button

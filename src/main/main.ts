@@ -67,7 +67,13 @@ import {
   mapNoteToBook,
   type NoteInput,
 } from "../shared/notes";
-import { getLocale, resolveLocale, setLocale, t } from "../shared/i18n";
+import {
+  actionLabel,
+  getLocale,
+  resolveLocale,
+  setLocale,
+  t,
+} from "../shared/i18n";
 import { providerName } from "../shared/provider-labels";
 import { uniqueName } from "../shared/names";
 import {
@@ -1589,7 +1595,7 @@ function publishSuggestions(run: PendingSuggestion) {
   if (state) state.lastSuggestions = run;
   send(run.win, "noteSuggestions", {
     id: run.id,
-    notebook: connectedBook(cfg, action)?.name ?? action.name,
+    notebook: connectedBook(cfg, action)?.name ?? actionLabel(action),
     needsConnection: !action.noteConnection,
     items: run.notes.map(({ note, summary }) => ({
       term: note.source,

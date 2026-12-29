@@ -1668,7 +1668,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                         savedNote
                           ? t("在笔记库中查看")
                           : destination
-                            ? t("保存到「{0}」", t(destination.name))
+                            ? t("保存到「{0}」", destination.name)
                             : t("保存到本地笔记库")
                       }
                       disabled={savingNote}

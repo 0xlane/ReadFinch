@@ -26,7 +26,7 @@ const translatedField = noteFields(
 ).find((field) => field.id === "result");
 const examples = {
   1: { result: "Long note\n\n".repeat(80) },
-  4: { result: literal },
+  4: { result: literal, notebook: "取消" },
   5: {
     actionId: "custom",
     actionName: "Markdown",
@@ -355,6 +355,33 @@ try {
   assert.equal(await main.evaluate(() => getSelection().toString()), reading);
   await assertInView(selectedSource);
   console.log("Reading follows an open note when it moves between pages");
+
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.appearance.language = "en";
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  await open(ids[4]);
+  const filter = main.getByRole("combobox", { name: "Filter by notebook" });
+  await filter.waitFor();
+  assert.ok(
+    (await filter.locator("option").allTextContents()).includes("取消"),
+  );
+  await main
+    .locator(".note-detail")
+    .getByText("Passage 4", { exact: true })
+    .waitFor();
+  const identity = main.locator(".note-row[aria-expanded=true] small");
+  assert.equal(await identity.innerText(), "取消 · 翻译");
+  await main.getByRole("button", { name: "Delete note", exact: true }).click();
+  assert.match(
+    await main.locator(".note-delete-warning").innerText(),
+    /“取消”/,
+  );
+  await main.keyboard.press("Escape");
+  console.log(
+    "Notebook names stay literal in filters, rows and delete dialogs across locales",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   await main.screenshot({ path: path.join(dir, "failure.png") });
