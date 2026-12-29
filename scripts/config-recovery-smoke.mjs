@@ -510,5 +510,36 @@ await run(
     console.log(
       "Restoring unchanged settings cannot create duplicate recovery points.",
     );
+    const changes = make("Current");
+    changes.appearance.fontSize = 22;
+    changes.appearance.theme = "dark";
+    changes.defaults.targetLanguage = "日本語";
+    const eventName = "2026-01-02T11-01-01-123Z-before-download-b5b5b5.json";
+    await writeFile(
+      path.join(folder, eventName),
+      JSON.stringify(parseConfig(changes)),
+    );
+    await group.getByRole("button", { name: "刷新备份列表" }).click();
+    await rows
+      .filter({ hasText: "下载远程配置前" })
+      .getByRole("button")
+      .click();
+    await restore.waitFor();
+    assert.match(await review.innerText(), /指令 \(4\) 相同/);
+    const general = review.locator(".import-settings");
+    await general.locator("summary").click();
+    const comparison = await general.innerText();
+    assert.match(comparison, /英语 → 日语/);
+    assert.match(comparison, /15 → 22/);
+    assert.match(comparison, /跟随系统 → 深色/);
+    await restore.click();
+    await review.waitFor({ state: "hidden" });
+    const after = (await call("snapshot")).config;
+    assert.equal(after.appearance.fontSize, 22);
+    assert.equal(after.appearance.theme, "dark");
+    assert.equal(after.defaults.targetLanguage, "日本語");
+    console.log(
+      "Target language, theme and font size are previewed without mislabeling localized example changes.",
+    );
   },
 );

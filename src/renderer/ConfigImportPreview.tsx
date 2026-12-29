@@ -5,12 +5,15 @@ import { sameDraft } from "../shared/draft";
 import { actionLabel, t } from "../shared/i18n";
 import { providerName } from "../shared/provider-labels";
 import { backupLabel } from "./ConfigBackups";
+import { ConfigSettingChanges } from "./ConfigSettingChanges";
 import "./config-import.css";
 
 type Named = { id: string; name: string };
 
 function changes<T extends Named>(local: T[], incoming: T[]) {
   const remaining = new Map(local.map((entry) => [entry.id, entry]));
+  const shared = incoming.filter((entry) => remaining.has(entry.id));
+  const ids = new Set(shared.map((entry) => entry.id));
   const rows = incoming.map((entry) => {
     const previous = remaining.get(entry.id);
     remaining.delete(entry.id);
@@ -25,6 +28,9 @@ function changes<T extends Named>(local: T[], incoming: T[]) {
     added: rows.filter((r) => r.status === "新增").length,
     updated: rows.filter((r) => r.status === "更新").length,
     localOnly: remaining.size,
+    reordered: local
+      .filter((entry) => ids.has(entry.id))
+      .some((entry, i) => entry.id !== shared[i].id),
     rows: [
       ...rows,
       ...Array.from(remaining.values(), (entry) => ({
@@ -52,6 +58,7 @@ function ItemList<T extends Named>({
     items.added ? t("新增 {0}", items.added) : "",
     items.updated ? t("更新 {0}", items.updated) : "",
     items.localOnly ? t("仅本机 {0}", items.localOnly) : "",
+    items.reordered ? t("顺序不同") : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -156,6 +163,7 @@ export function ConfigImportPreview({
       />
       <ItemList title={t("指令")} items={actions} label={actionLabel} />
       <ItemList title={t("笔记本")} items={books} />
+      <ConfigSettingChanges local={local} incoming={config} />
       {preview.shortcuts.length > 0 && (
         <details>
           <summary>

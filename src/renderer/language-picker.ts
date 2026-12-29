@@ -46,6 +46,13 @@ function languageOptions(locale: Locale, value: string) {
   return options;
 }
 
+export function languageCaption(value: string) {
+  return (
+    languageOptions(getLocale(), value).find((o) => o.value === value)?.local ??
+    value
+  );
+}
+
 export function useLanguagePicker(value: string) {
   const locale = getLocale();
   const choices = useMemo(

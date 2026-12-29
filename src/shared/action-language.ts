@@ -100,8 +100,12 @@ export function localizeBuiltinAction(
   }
   return next;
 }
-export function localizeBuiltinConfig(config: Config, locale: Locale): Config {
-  const target = resultLanguageName(config.defaults.targetLanguage);
+export function localizeBuiltinConfig(
+  config: Config,
+  locale: Locale,
+  sampleLanguage = config.defaults.targetLanguage,
+): Config {
+  const target = resultLanguageName(sampleLanguage);
   return {
     ...config,
     actions: config.actions.map((a) =>

@@ -2854,8 +2854,13 @@ async function handle(
       return {
         ...pendingImport,
         mergeError: preview.mergeError && t(preview.mergeError),
-        // Compare against the same localized defaults shown in settings.
-        config: localizeBuiltinConfig(config, interfaceLocale()),
+        // Compare generated examples in the same language. A target-language
+        // change alone should not mark all built-in commands as edited.
+        config: localizeBuiltinConfig(
+          config,
+          interfaceLocale(),
+          store.config.defaults.targetLanguage,
+        ),
         fileName,
         shortcuts: shortcutPreview(config, process.platform),
         missingProviderIds: config.providers
