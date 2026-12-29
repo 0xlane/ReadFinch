@@ -4,6 +4,7 @@ import {
   diffWordsWithSpace,
   type ChangeObject,
 } from "diff";
+import { printedText } from "./writing-format";
 
 const characters = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 const words = new Intl.Segmenter(undefined, { granularity: "word" });
@@ -48,14 +49,6 @@ function compareWords(source: string, revision: string) {
 
 type WritingPart = ChangeObject<string> & { formatting?: boolean };
 
-function printed(value: string) {
-  return value
-    .normalize("NFC")
-    .replace(/[\u00ad\u200b\u2060\ufeff]/gu, "")
-    .replace(/\u00a0/g, " ")
-    .replace(/\r\n/g, "\n");
-}
-
 // Keep both exact versions for copying. When the model merely normalizes
 // text from a PDF, avoid striking out a word and inserting its visual twin.
 function describe(parts: WritingPart[], byLine: boolean) {
@@ -67,11 +60,11 @@ function describe(parts: WritingPart[], byLine: boolean) {
     if (
       part.removed &&
       next?.added &&
-      printed(part.value) === printed(next.value)
+      printedText(part.value) === printedText(next.value)
     ) {
       part.formatting = next.formatting = true;
       i++;
-    } else if (printed(part.value) === "") {
+    } else if (printedText(part.value) === "") {
       part.formatting = true;
     } else onlyFormatting = false;
   }

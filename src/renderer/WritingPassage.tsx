@@ -11,6 +11,7 @@ import {
   type locateAnnotations,
 } from "../shared/annotations";
 import { t } from "../shared/i18n";
+import { printedText, spaceLabel } from "../shared/writing-format";
 import { isComposing } from "./keyboard";
 
 export function WritingFix({
@@ -25,14 +26,14 @@ export function WritingFix({
   // an empty replacement to mean the author should remove the phrase.
   if (
     replacement === undefined ||
-    replacement === text ||
+    printedText(replacement) === printedText(text) ||
     (tier === "good" && !replacement.trim())
   )
     return null;
   return (
     <>
       {inline && " → "}
-      <b>{replacement || t("删掉")}</b>
+      <b>{spaceLabel(replacement) ?? (replacement || t("删掉"))}</b>
     </>
   );
 }

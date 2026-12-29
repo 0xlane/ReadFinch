@@ -159,7 +159,12 @@ try {
   await word.waitFor();
   await button("重新生成").waitFor();
   const win = await app.browserWindow(panel);
-  await win.evaluate((w) => w.setContentSize(320, 520));
+  await win.evaluate((w) => {
+    // Match a manual resize so a pending content measurement won't
+    // restore the automatic width as the writing card settles.
+    w.emit("will-resize", {}, w.getBounds());
+    w.setContentSize(320, 520);
+  });
   await panel.waitForFunction(() => innerWidth < 325);
   await word.hover();
   await tip.waitFor();
@@ -279,6 +284,29 @@ try {
   assert.equal(await panel.getByText("查看修改对比").count(), 1);
   console.log(
     "An unchanged revision stays copyable without a redundant diff or replacement",
+  );
+  annotations = [
+    { text: "·", type: "punctuation", fix: " " },
+    { text: "café", type: "good", fix: "café" },
+    { text: "|", type: "punctuation", fix: "\n" },
+  ];
+  revision = "Read the café menu.\nThen rest.";
+  await select(8, "Read·the cafe\u0301 menu.|Then rest.");
+  await details.nth(2).waitFor();
+  await button("重新生成").waitFor();
+  assert.deepEqual(await details.locator("b").allTextContents(), [
+    "空格",
+    "换行",
+  ]);
+  await word.first().focus();
+  await tip.waitFor();
+  assert.equal(await tip.locator("b").innerText(), "空格");
+  await word.nth(1).focus();
+  assert.equal(await tip.locator("b").count(), 0);
+  await word.nth(2).focus();
+  assert.equal(await tip.locator("b").innerText(), "换行");
+  console.log(
+    "Whitespace suggestions are visible and a typeset equivalent is not a correction.",
   );
   assert.deepEqual(errors, []);
 } catch (error) {
