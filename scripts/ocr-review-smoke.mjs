@@ -13,6 +13,7 @@ console.log(dir);
 let mode = "stream";
 const longReading = "OCR line.\n".repeat(10000) + "🐦 END";
 const wrappedReading = "等待\r\n春天。\r\n\r\nSmall things\rmatter.";
+const paragraphs = 'Read <b>this</b>\n& "that"\t🐦\n\n'.repeat(3500) + "END";
 const requests = [];
 const server = createServer(async (req, res) => {
   let body = "";
@@ -25,6 +26,7 @@ const server = createServer(async (req, res) => {
   res.writeHead(200, { "content-type": "text/event-stream" });
   const content = {
     large: longReading,
+    paragraphs,
     wrapped: wrappedReading,
     stream: "Partial result",
     success: "New complete text",
@@ -239,6 +241,23 @@ try {
   assert.equal(requests.length, 8);
   console.log(
     "Mixed line endings join and undo on refresh and cached recognition.",
+  );
+  mode = "paragraphs";
+  await button("重新识别").click();
+  await panel.waitForFunction(() =>
+    document.querySelector(".source-editor")?.value.endsWith("END"),
+  );
+  const joinedParagraphs = paragraphs.replaceAll("\n&", " &");
+  await button("合并断行").click();
+  assert.ok((await source.inputValue()) === joinedParagraphs);
+  await button("撤销合并").click();
+  assert.ok((await source.inputValue()) === paragraphs);
+  await source.press(modifier + "+Shift+z");
+  assert.ok((await source.inputValue()) === joinedParagraphs);
+  await source.press(modifier + "+z");
+  assert.ok((await source.inputValue()) === paragraphs);
+  console.log(
+    "Thousands of paragraphs keep literal markup, spacing and undo history.",
   );
   mode = "large";
   await button("重新识别").click();
