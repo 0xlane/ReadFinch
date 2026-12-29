@@ -1,4 +1,4 @@
-import { createElement, type KeyboardEvent } from "react";
+import { createElement, type FocusEvent, type KeyboardEvent } from "react";
 import { isComposing } from "./keyboard";
 import "./panel-select.css";
 
@@ -12,7 +12,7 @@ export function SelectCaption() {
   );
 }
 
-export function panelSelectKey(event: KeyboardEvent) {
+function panelSelectKey(event: KeyboardEvent) {
   const target = event.target;
   if (target instanceof HTMLOptionElement) {
     if (event.key === "Escape") event.stopPropagation();
@@ -64,3 +64,14 @@ export function dismissPanelSelect() {
   void getComputedStyle(select).appearance;
   select.style.removeProperty("appearance");
 }
+
+export const panelSelectEvents = {
+  onKeyDownCapture: panelSelectKey,
+  onBlurCapture(event: FocusEvent) {
+    // Shortcuts and programmatic navigation move focus without a click.
+    // Moving between options in the same picker must keep it open.
+    const select = event.target.closest("select:open");
+    if (select && event.relatedTarget && !select.contains(event.relatedTarget))
+      dismissPanelSelect();
+  },
+};

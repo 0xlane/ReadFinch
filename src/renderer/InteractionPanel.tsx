@@ -48,7 +48,7 @@ import type { Action } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
 import {
   dismissPanelSelect,
-  panelSelectKey,
+  panelSelectEvents,
   SelectCaption,
 } from "./panel-select";
 import { CommandChooser, CommandSwitch } from "./CommandChooser";
@@ -1093,7 +1093,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         "interaction-shell rf-popover" + (choosing ? " command-launcher" : "")
       }
       data-image-drop={imageInput.dragging}
-      onKeyDownCapture={panelSelectKey}
+      {...panelSelectEvents}
       onPointerDownCapture={(event) => {
         clickedText.current = readingBlock(event.nativeEvent.composedPath()[0]);
       }}

@@ -224,6 +224,16 @@ try {
     assert.equal(await field.inputValue(), original);
   };
   await cancelChoice(target, "ArrowDown");
+  await target.press("d");
+  await focusedOption("Deutsch");
+  const sourceLanguage = combo("源语言");
+  await sourceLanguage.focus();
+  assert.equal(await main.locator("select:open").count(), 0);
+  assert.equal(
+    await sourceLanguage.evaluate((s) => s === document.activeElement),
+    true,
+  );
+  assert.equal(await target.inputValue(), config.defaults.targetLanguage);
   if (await combo("缓存时长").isDisabled()) await cache.click();
   await cancelChoice(combo("缓存时长"), "End");
   await target.press("d");

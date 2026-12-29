@@ -25,7 +25,7 @@ import { InteractionPanel } from "./InteractionPanel";
 import { BrandMark } from "./ui";
 import { useDesktop } from "./useDesktop";
 import { PermissionNotice } from "./PermissionNotice";
-import { dismissPanelSelect, panelSelectKey } from "./panel-select";
+import { dismissPanelSelect, panelSelectEvents } from "./panel-select";
 
 const navigation = [
   ["general", "通用", SlidersHorizontal],
@@ -99,7 +99,7 @@ function SettingsApp({
     };
   }, []);
   return (
-    <div className="settings-shell" onKeyDownCapture={panelSelectKey}>
+    <div className="settings-shell" {...panelSelectEvents}>
       <header className="window-titlebar">
         <BrandMark />
         <span>

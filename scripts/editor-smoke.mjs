@@ -299,6 +299,12 @@ try {
   assert.equal(await highlighted(), "English");
   await panel.keyboard.press("Escape");
   assert.equal(await to.inputValue(), "简体中文");
+  await to.press("End");
+  assert.equal(await highlighted(), "Español");
+  await context.focus();
+  assert.equal(await panel.locator("select:open").count(), 0);
+  assert.ok(await context.evaluate((e) => e === document.activeElement));
+  assert.equal(await to.inputValue(), "简体中文");
   await provider.click();
   await panel.keyboard.press("ArrowDown");
   assert.equal(await highlighted(), "second-editor");
