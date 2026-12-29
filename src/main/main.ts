@@ -1291,7 +1291,15 @@ async function clipboardInteraction(): Promise<Interaction> {
       return clipboardFallback(t("图片格式或大小无效"));
     }
   }
-  return clipboardFallback(t("剪贴板中没有文字或图片，可以直接输入。"));
+  return clipboardFallback(t("剪贴板中没有文字或图片。"));
+}
+function currentInputPanel() {
+  const win = panel;
+  if (!win || win.isDestroyed()) return;
+  const state = panels.get(win);
+  if (!state || state.pinned) return;
+  if (win.isVisible() || (state.inputDraft && state.hiddenOnBlur))
+    return { win, state };
 }
 async function openClipboard() {
   if (quitting || captureBusy) return;
@@ -1301,26 +1309,28 @@ async function openClipboard() {
   if (panel?.isVisible() && !panels.get(panel)?.pinned)
     send(panel, "clipboardOpening", generation);
   const value = await clipboardInteraction().catch(() =>
-    clipboardFallback(t("无法读取剪贴板，请重试或直接输入。")),
+    clipboardFallback(t("无法读取剪贴板。")),
   );
-  if (generation === shortcutGeneration && !quitting && !captureBusy)
-    openPanel(value);
+  if (generation !== shortcutGeneration || quitting || captureBusy) return;
+  // An unsuccessful read must not cancel a translation or replace a draft.
+  const current = currentInputPanel();
+  if (current && value.source === "empty" && value.clipboardNotice) {
+    hideToolbar();
+    focusPanel(current.win, current.state);
+    send(current.win, "clipboardError", value.clipboardNotice);
+    return;
+  }
+  openPanel(value);
 }
 function openInput() {
   if (quitting || captureBusy) return;
-  if (panel && !panel.isDestroyed()) {
-    const state = panels.get(panel);
-    if (
-      state?.inputDraft &&
-      !state.pinned &&
-      (panel.isVisible() || state.hiddenOnBlur)
-    ) {
-      shortcutGeneration++;
-      hideToolbar();
-      focusPanel(panel, state);
-      send(panel, "focusInputDraft", state.interaction.id);
-      return;
-    }
+  const current = currentInputPanel();
+  if (current?.state.inputDraft) {
+    shortcutGeneration++;
+    hideToolbar();
+    focusPanel(current.win, current.state);
+    send(current.win, "focusInputDraft", current.state.interaction.id);
+    return;
   }
   openPanel({
     id: randomUUID(),

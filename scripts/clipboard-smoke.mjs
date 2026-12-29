@@ -141,16 +141,52 @@ try {
   await sample({ text: " \r\n " });
   await read();
   await panel.getByText(/剪贴板中没有文字或图片/).waitFor();
+  assert.equal((await info()).id, truncated.id);
+  assert.ok((await preview.innerText()).startsWith("aaaa"));
+  const retry = panel.getByRole("button", { name: "重新读取剪贴板" });
+  await retry.waitFor();
+  await panel.evaluate(() =>
+    window.readfinch.call("window", { command: "dismiss" }),
+  );
+  await read();
+  await panel
+    .getByRole("button", { name: "读取剪贴板", exact: true })
+    .waitFor();
   await panel.waitForFunction(() =>
     document.activeElement?.classList.contains("source-editor"),
   );
+  await panel.getByText(/剪贴板中没有文字或图片/).waitFor();
+  assert.equal(await retry.count(), 0);
   await capturePanel(app, panel, path.join(dir, "empty.png"));
   await panel.keyboard.insertText("Manual text");
   assert.equal(await source.inputValue(), "Manual text");
+  assert.equal(await retry.count(), 0);
   assert.equal(await panel.getByText(/剪贴板中没有文字或图片/).count(), 0);
+  await source.evaluate((el) => el.setSelectionRange(2, 6));
+  const manual = await info();
   await sample({ busy: true });
   await read();
   await panel.getByText(/无法读取剪贴板/).waitFor();
+  assert.equal((await info()).id, manual.id);
+  assert.equal(await source.inputValue(), "Manual text");
+  assert.deepEqual(
+    await source.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+    [2, 6],
+  );
+  await capturePanel(app, panel, path.join(dir, "busy.png"));
+  await panel.getByRole("button", { name: "关闭通知" }).click();
+  await retry.waitFor({ state: "hidden" });
+  assert.ok(await source.evaluate((el) => document.activeElement === el));
+  await sample({ invalid: true });
+  await read();
+  await panel.getByText("图片格式或大小无效").waitFor();
+  assert.equal(await source.inputValue(), "Manual text");
+  await sample({ text: "Read on retry" });
+  await retry.click();
+  await panel.getByText("Read on retry", { exact: true }).waitFor();
+  assert.notEqual((await info()).id, manual.id);
+  assert.equal(await retry.count(), 0);
+  assert.equal(requests.length, 0);
   console.log(
     "Clipboard prefers text, reports truncation, recovers from empty and busy states",
   );
@@ -365,10 +401,12 @@ try {
   await sample({ invalid: true });
   await read();
   await panel.getByText("图片格式或大小无效").waitFor();
-  assert.equal((await info()).source, "empty");
+  assert.equal((await info()).id, imported.id);
+  assert.equal((await info()).source, "image");
+  await panel.getByAltText("文字来源原图").waitFor();
   assert.equal(requests.length, 0);
   await sample({ image: true });
-  await read();
+  await retry.click();
   await panel.getByText("剪贴板图片", { exact: true }).waitFor();
   await panel.getByAltText("文字来源原图").waitFor();
   const recognize = panel.getByRole("button", {

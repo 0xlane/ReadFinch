@@ -13,9 +13,11 @@ import { clearSpeechError, useSpeechStatus } from "./speech";
 export function ReadingNotice({
   children,
   onDismiss,
+  tone = "error",
 }: {
   children: ReactNode;
   onDismiss: () => void;
+  tone?: "error" | "info";
 }) {
   const root = useRef<HTMLDivElement>(null);
   const previous = useRef<HTMLElement | null>(null);
@@ -31,8 +33,8 @@ export function ReadingNotice({
   }, []);
   return (
     <div
-      className="alert error reading-notice"
-      role="alert"
+      className={`alert ${tone} reading-notice`}
+      role={tone === "error" ? "alert" : "status"}
       ref={root}
       onFocus={({ currentTarget, relatedTarget }) => {
         if (

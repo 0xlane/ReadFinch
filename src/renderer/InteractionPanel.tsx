@@ -82,6 +82,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [result, setResult] = useState("");
   const [thinking, setThinking] = useState<ThinkingState | null>(null);
   const [thinkingRun, setThinkingRun] = useState("");
+  const [clipboardError, setClipboardError] = useState("");
   const [submitted, setSubmitted] = useState<{
     text: string;
     context: string;
@@ -254,6 +255,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       if (!value || sessionId.current === value.id) return;
       dismissPanelSelect();
       clipboardOpening = 0;
+      setClipboardError(
+        value.source === "empty" ? (value.clipboardNotice ?? "") : "",
+      );
       stop();
       sessionId.current = value.id;
       clickedText.current = null;
@@ -296,6 +300,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       window.readfinch.on("focusInputDraft", (id) => focusInputDraft(id)),
       window.readfinch.on("clipboardOpening", (generation) => {
         clipboardOpening = generation;
+        setClipboardError("");
+      }),
+      window.readfinch.on("clipboardError", (message) => {
+        clipboardOpening = 0;
+        setClipboardError(message);
       }),
       window.readfinch.on("noteSuggestions", (value) => {
         if (value.id === resultRun.current)
@@ -307,6 +316,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       window.readfinch.on("hidden", () => {
         dismissPanelSelect();
         clipboardOpening = 0;
+        setClipboardError("");
         setPrevious(null);
         stop();
         stopSpeaking();
@@ -870,6 +880,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   }
   const missingSelection =
     session?.source === "selection-unavailable" && !image && !text && !editing;
+  const emptyInput = choosing && !image && !text && !missingSelection;
+  const clipboardHint = emptyInput
+    ? clipboardError
+    : session?.source === "clipboard" && text === session.text
+      ? session.clipboardNotice
+      : undefined;
   const imageInput = useOcrImageInput(
     choosing && !image ? session?.id : undefined,
     !!text || !!context,
@@ -882,6 +898,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     )
     .replace(/\+/g, " + ");
   function changeSource(value: string) {
+    setClipboardError("");
     if (working) {
       translationIntent.current++;
       resetCopy();
@@ -1267,14 +1284,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           )}
           {!missingSelection && (
             <section className="rf-source">
-              {choosing &&
-                !imageInput.notice &&
-                session?.clipboardNotice &&
-                text === session.text && (
-                  <p className="microcopy" role="status">
-                    {session.clipboardNotice}
-                  </p>
-                )}
+              {choosing && !imageInput.notice && clipboardHint && (
+                <p className="microcopy" role="status">
+                  {clipboardHint}
+                </p>
+              )}
               {choosing && !image && (
                 <div className="command-source-heading">
                   <span>{t("原文")}</span>
@@ -1482,6 +1496,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       value={context}
                       onChange={(e) => {
                         translationIntent.current++;
+                        setClipboardError("");
                         setContext(e.target.value);
                       }}
                       onKeyDown={submitEditor}
@@ -1568,7 +1583,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   {t("测试「{0}」", actionLabel(testAction))}
                 </button>
               )}
-              {!image && !text && (
+              {emptyInput && (
                 <div className="empty-context-tools">
                   <button
                     className="secondary"
@@ -1804,6 +1819,23 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         )}
         <SpeechNotice />
         <CaptureNotice />
+        {clipboardError && !emptyInput && (
+          <ReadingNotice tone="info" onDismiss={() => setClipboardError("")}>
+            {clipboardError}{" "}
+            {!missingSelection && (
+              <button
+                className="text-button"
+                onClick={() =>
+                  void window.readfinch.call("panelOpen", {
+                    source: "clipboard",
+                  })
+                }
+              >
+                {t("重新读取剪贴板")}
+              </button>
+            )}
+          </ReadingNotice>
+        )}
       </div>
       <footer className="rf-footer">
         {missingSelection ? (

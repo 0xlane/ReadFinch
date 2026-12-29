@@ -351,6 +351,7 @@ export type EventMap = {
   };
   interaction: Interaction;
   clipboardOpening: number;
+  clipboardError: string;
   focusInputDraft: string;
   hidden: void;
   captureError: string;

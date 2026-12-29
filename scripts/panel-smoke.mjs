@@ -178,6 +178,21 @@ try {
   assert.equal(requests.length, 0);
   await editor.press("Enter");
   await until(() => requests.length === 1, "first request");
+  const translating = await info(first);
+  await app.evaluate(({ clipboard }) => {
+    const busy = async () => {
+      throw Error("fixture clipboard busy");
+    };
+    clipboard.readText = busy;
+    if (clipboard.readText !== busy) throw Error("Cannot isolate clipboard");
+  });
+  await call(main, "panelOpen", { source: "clipboard" });
+  await first.getByText(/无法读取剪贴板/).waitFor();
+  assert.equal((await info(first)).id, translating.id);
+  await first.getByRole("button", { name: "关闭通知" }).click();
+  checks.push(
+    "A busy clipboard leaves the pending translation in its original window",
+  );
   await first.getByRole("button", { name: "保持浮窗", exact: true }).click();
   const firstSession = await info(first);
   assert.equal(firstSession.pinned, true);
