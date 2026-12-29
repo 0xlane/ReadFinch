@@ -70,11 +70,21 @@ const visiblePanels = () =>
 async function checkLauncherKeyboard(main, page) {
   const { config, revision } = await call(main, "snapshot");
   const sample = config.actions.find((a) => a.id === "translate");
+  const longName =
+    "英文论文与技术文档精读助手（保留原文格式、公式和代码） · 梳理结构";
+  const academic = {
+    ...config.providers[0],
+    id: "academic",
+    name: "ReadFinch 学术阅读服务 · 华东区域 · 账号一",
+    model: "academic-long-context-v4-preview-latest-2026-pro",
+  };
+  config.providers.push(academic);
   for (let i = 0; i < 13; i++) {
     config.actions.push({
       ...sample,
       id: "reading-" + i,
-      name: "练习 " + i,
+      name: i === 0 ? longName : "练习 " + i,
+      providerId: i === 0 ? academic.id : sample.providerId,
       shortcut: "",
       pinned: false,
       system: "Practice " + i,
@@ -118,6 +128,14 @@ async function checkLauncherKeyboard(main, page) {
   await page.keyboard.up("Enter");
   assert.equal(await more.getAttribute("aria-expanded"), "true");
   await focus("ArrowDown", "reading-0");
+  const card = page.locator('[data-command="reading-0"]');
+  await card.locator('.rail-label[data-tail$="梳理结构"]').waitFor();
+  await card.locator('.toolbar-label[data-tail$="账号一"]').waitFor();
+  await card.locator('.toolbar-label[data-tail$="-pro"]').waitFor();
+  assert.equal(await card.getAttribute("aria-label"), longName);
+  const assignment = academic.name + " · " + academic.model;
+  assert.ok((await card.getAttribute("aria-description")).endsWith(assignment));
+  await capturePanel(app, page, path.join(dir, "long-commands.png"));
   await focus("ArrowUp", "更多指令");
   await focus("End", "reading-12");
   await focus("Home", "translate");
@@ -136,6 +154,17 @@ async function checkLauncherKeyboard(main, page) {
   await page.getByText("第二个窗口独立完成", { exact: true }).waitFor();
   assert.equal(requests.length, before + 1);
   assert.match(requests.at(-1), /Text from a reader/);
+  await page.getByRole("button", { name: "切换指令" }).click();
+  const choice = page
+    .locator(".command-options")
+    .getByRole("button", { name: longName });
+  await choice.locator('.toolbar-label[data-tail$="-pro"]').waitFor();
+  assert.equal(await choice.getAttribute("aria-description"), assignment);
+  await page.keyboard.press("Escape");
+  assert.equal(requests.length, before + 1);
+  checks.push(
+    "Long command, provider and model names retain their identifying endings in both choosers",
+  );
   checks.push(
     "Selection commands follow the visible grid, including More and a narrow window, without sending until Enter",
   );

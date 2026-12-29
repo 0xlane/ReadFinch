@@ -5,6 +5,8 @@ import { actionLabel, t } from "../shared/i18n";
 import { actionModel } from "../shared/models";
 import { formatShortcut } from "../shared/shortcuts";
 import { guardToggleKey, isComposing } from "./keyboard";
+import { RailLabel } from "./RailLabel";
+import { ToolbarLabel } from "./ToolbarLabel";
 import { ActionIcon } from "./ui";
 import "./command-chooser.css";
 
@@ -33,9 +35,44 @@ function serviceLabel(
     override ? { providerId: override } : undefined,
   );
   const provider = config.providers.find((p) => p.id === providerId);
-  return provider
-    ? [provider.name, model].filter(Boolean).join(" · ")
-    : t("提供商不可用");
+  const name = provider?.name ?? t("提供商不可用");
+  return {
+    name,
+    model: provider ? model : "",
+    label: provider && model ? name + " · " + model : name,
+  };
+}
+
+function CommandService({
+  service,
+}: {
+  service: ReturnType<typeof serviceLabel>;
+}) {
+  const line = useRef<HTMLSpanElement>(null);
+  const [split, setSplit] = useState(false);
+  useLayoutEffect(() => {
+    const el = line.current!;
+    const observer = new ResizeObserver(() => {
+      setSplit(el.scrollWidth > el.clientWidth);
+    });
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [service.label]);
+  // Names often differ only by account number or model version. Keep each
+  // ending visible when a single line would hide the account or model.
+  return (
+    <>
+      <span ref={line} className="command-service-line" data-split={split}>
+        {service.label}
+      </span>
+      {split && (
+        <>
+          <ToolbarLabel name={service.name} />
+          {service.model && <ToolbarLabel name={service.model} />}
+        </>
+      )}
+    </>
+  );
 }
 
 function navigateCommands(event: React.KeyboardEvent<HTMLElement>) {
@@ -118,8 +155,8 @@ export function CommandChooser({
         data-command={action.id}
         autoFocus={focusOnOpen && action === primary[0]}
         aria-label={label}
-        aria-description={description + " · " + service}
-        title={[label, description, service, shortcut]
+        aria-description={description + " · " + service.label}
+        title={[label, description, service.label, shortcut]
           .filter(Boolean)
           .join(" · ")}
         disabled={disabled}
@@ -130,13 +167,17 @@ export function CommandChooser({
           <ActionIcon icon={action.icon} size={22} />
         </span>
         <span className="launcher-command-copy">
-          <span className="launcher-command-name">{label}</span>
+          <span className="launcher-command-name">
+            <RailLabel name={label} />
+          </span>
           <span className="launcher-command-detail" data-shortcut={!!shortcut}>
             <span className="launcher-command-description">{description}</span>
             {shortcut && <kbd>{shortcut}</kbd>}
           </span>
           {showProviders && (
-            <span className="launcher-command-service">{service}</span>
+            <span className="launcher-command-service">
+              <CommandService service={service} />
+            </span>
           )}
         </span>
         <ChevronRight
@@ -292,8 +333,8 @@ export function CommandSwitch({
                   type="button"
                   key={action.id}
                   aria-label={label}
-                  aria-description={service}
-                  title={[label, service].filter(Boolean).join(" · ")}
+                  aria-description={service.label}
+                  title={[label, service.label].filter(Boolean).join(" · ")}
                   onClick={() => {
                     menu.current?.close();
                     onRun(action);
@@ -302,7 +343,9 @@ export function CommandSwitch({
                   <ActionIcon icon={action.icon} size={18} />
                   <span>
                     <strong>{label}</strong>
-                    <small>{service}</small>
+                    <small>
+                      <CommandService service={service} />
+                    </small>
                   </span>
                   {action.shortcut && (
                     <kbd>{formatShortcut(action.shortcut)}</kbd>

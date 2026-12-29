@@ -125,20 +125,31 @@
   gap: 2px;
 }
 .launcher-command-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  min-width: 0;
   font-size: 13px;
   font-weight: 600;
   line-height: 20px;
 }
+.launcher-command-name .rail-label {
+  display: block;
+  white-space: normal;
+  line-height: inherit;
+}
 .launcher-command-service {
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  min-width: 0;
   color: var(--muted);
   font-size: 11px;
   line-height: 16px;
+}
+.command-service-line {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.command-service-line[data-split="true"] {
+  visibility: hidden;
+  height: 0;
 }
 .launcher-command-detail {
   display: grid;
@@ -342,9 +353,6 @@
 }
 .command-options small {
   display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .command-options small,
 .command-options kbd {
