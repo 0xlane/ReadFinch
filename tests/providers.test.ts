@@ -18,6 +18,7 @@ import {
   JobGate,
 } from "../src/core/providers";
 import { readFile } from "node:fs/promises";
+import { getLocale, setLocale } from "../src/shared/i18n";
 import { providerAuth } from "../src/core/provider-http";
 import { hasAuthHeader, missingProviderKey } from "../src/shared/headers";
 import {
@@ -224,6 +225,50 @@ test("invalid JSON responses never leak their response text", async () => {
   } finally {
     await f.close();
   }
+});
+test("English provider errors distinguish invalid data from a disconnected stream", async (context) => {
+  const locale = getLocale();
+  context.after(() => setLocale(locale));
+  setLocale("en");
+  const profile = {
+    ...defaultConfig().providers[0],
+    model: "fixture",
+    requiresKey: false,
+  };
+  let streaming = false;
+  context.mock.method(globalThis, "fetch", async () => {
+    if (!streaming) return new Response("private-response-body");
+    let sent = false;
+    return new Response(
+      new ReadableStream({
+        pull(controller) {
+          if (sent) throw new Error("private-transport-error");
+          sent = true;
+          controller.enqueue(
+            new TextEncoder().encode(
+              'data: {"choices":[{"delta":{"content":"partial"}}]}\n\n',
+            ),
+          );
+        },
+      }),
+      { headers: { "Content-Type": "text/event-stream" } },
+    );
+  });
+  let output = "";
+  const run = () =>
+    complete(profile, [], undefined, new AbortController().signal, (text) => {
+      output = text;
+    });
+  await assert.rejects(run, {
+    code: "protocol",
+    message: /format.*invalid.*compatibility/i,
+  });
+  streaming = true;
+  await assert.rejects(run, {
+    code: "network",
+    message: /connection interrupted.*partial result/i,
+  });
+  assert.equal(output, "partial");
 });
 test("provider failures are useful and never echo authorization or raw response", async () => {
   for (const [status, pattern] of [
