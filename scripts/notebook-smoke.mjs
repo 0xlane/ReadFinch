@@ -52,6 +52,20 @@ const examples = {
     notebook: "A".repeat(80),
     actionName: "Z".repeat(100),
   },
+  10: {
+    format: "dictionary",
+    actionId: "dictionary",
+    actionName: "词典",
+    result: JSON.stringify(
+      {
+        term: "Keep",
+        definition: "**标记** <example>文字</example>",
+        extra: "附加字段",
+      },
+      null,
+      2,
+    ),
+  },
 };
 const ids = notes.saveMany(
   Array.from({ length: count }, (_, i) => ({
@@ -69,6 +83,13 @@ const ids = notes.saveMany(
   })),
 );
 notes.close();
+const db = new DatabaseSync(path.join(dir, "local-notes.sqlite"));
+db.prepare("UPDATE notes SET outputView=? WHERE id=?").run(
+  '{"outputSchema":[null]}',
+  ids[10],
+);
+db.prepare("UPDATE notes SET cells=? WHERE id=?").run("{", ids[6]);
+db.close();
 
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -272,6 +293,25 @@ try {
   ]);
   console.log(
     "Source copy uses the displayed excerpt, keeps result feedback separate and recovers from a busy clipboard",
+  );
+  await rows.filter({ hasText: "Passage 10" }).click();
+  await detail
+    .getByRole("status")
+    .filter({ hasText: "无法还原这条笔记的版式" })
+    .waitFor();
+  assert.equal(
+    await detail.locator(".rf-translation").innerText(),
+    examples[10].result,
+  );
+  await resultCopy.click();
+  await detail.getByRole("button", { name: "已复制", exact: true }).waitFor();
+  assert.equal(
+    await app.evaluate(() => globalThis.notebookCopies.at(-1)),
+    examples[10].result,
+  );
+  await main.screenshot({ path: path.join(dir, "raw-note.png") });
+  console.log(
+    "A broken layout shows and copies all saved fields as literal text",
   );
   await rows.filter({ hasText: "Passage 5" }).click();
   await detail

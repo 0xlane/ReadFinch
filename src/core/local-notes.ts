@@ -2,7 +2,7 @@ import type { Config } from "../shared/config";
 import { legacyBookId, type LocalNotebase } from "../shared/notebases";
 import { DatabaseSync } from "node:sqlite";
 import { digest } from "./store";
-import { parseOutput, type OutputView } from "../shared/action-output";
+import { parseOutput } from "../shared/action-output";
 import {
   NoteInputSchema,
   NOTE_PAGE_SIZE,
@@ -12,6 +12,20 @@ import {
   type NoteQuery,
   type NoteSummary,
 } from "../shared/notes";
+
+function storedJson(json: unknown): unknown {
+  if (typeof json !== "string") return;
+  try {
+    return JSON.parse(json);
+  } catch {
+    // Read each stored field independently. Leave malformed bytes in place.
+    return;
+  }
+}
+
+function storedView(json: unknown) {
+  return NoteInputSchema.shape.outputView.safeParse(storedJson(json)).data;
+}
 
 // SQLite's lower() only folds ASCII. Keep the original note, including its
 // spelling and accents, and normalize just the text used for comparison.
@@ -95,9 +109,7 @@ export class LocalNotes {
       if (config.localNotebases.some((b) => b.id === id)) continue;
       const book =
         books.get(id) ?? ({ id, name, columns: [] } as LocalNotebase);
-      const view: OutputView | undefined = row.outputView
-        ? JSON.parse(String(row.outputView))
-        : undefined;
+      const view = storedView(row.outputView);
       for (const f of view?.outputSchema ?? [
         { name: "原文", type: "string" as const },
         { name: "结果", type: "string" as const },
@@ -262,13 +274,27 @@ export class LocalNotes {
     const row = this.db().prepare("SELECT * FROM notes WHERE id = ?").get(id);
     if (!row) return null;
     const { outputView, cells, notebaseId, ...note } = row;
+    const mapped = NoteInputSchema.shape.cells.safeParse(
+      storedJson(cells),
+    ).data;
+    let view = storedView(outputView);
+    if (view) {
+      try {
+        parseOutput(String(note.result), view.outputSchema);
+      } catch {
+        // Do not render a partial card that could silently omit saved text.
+        view = undefined;
+      }
+    }
     return {
       ...note,
       ...(notebaseId ? { notebaseId: String(notebaseId) } : {}),
-      ...(cells ? { cells: JSON.parse(String(cells)) } : {}),
-      ...(outputView
-        ? { outputView: JSON.parse(String(outputView)) as OutputView }
-        : {}),
+      ...(mapped ? { cells: mapped } : {}),
+      ...(view
+        ? { outputView: view }
+        : outputView != null
+          ? { invalidOutput: true }
+          : {}),
     } as LocalNote;
   }
   delete(id: string) {

@@ -191,7 +191,11 @@ export type SuggestionCardData = {
   needsConnection?: boolean;
   items: { term: string; summary: string }[];
 };
-export type LocalNote = NoteInput & { id: string; created: number };
+export type LocalNote = NoteInput & {
+  id: string;
+  created: number;
+  invalidOutput?: true;
+};
 export type NoteSummary = Pick<
   LocalNote,
   "id" | "created" | "source" | "actionName" | "notebook"

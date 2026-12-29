@@ -98,13 +98,16 @@ export function LocalNotebook({
   const copiedSource = copied?.target === "source";
   const copiedResult =
     copied?.target === "result" || copied?.target === "shortcut";
-  const output = useMemo(
-    () =>
-      note
-        ? copyableResult(note.result, note.format, note.outputView, note.source)
-        : "",
-    [note],
-  );
+  const output = useMemo(() => {
+    if (!note) return "";
+    if (note.invalidOutput) return note.result;
+    return copyableResult(
+      note.result,
+      note.format,
+      note.outputView,
+      note.source,
+    );
+  }, [note]);
   const pageRef = useRef<HTMLDivElement>(null);
   const clickedText = useRef<Element | null>(null);
   const restoreReading = useRef<(() => void) | undefined>(undefined);
@@ -630,9 +633,15 @@ export function LocalNotebook({
                       </div>
                       <p className="note-source">{original}</p>
                       <h3>{t("保存的结果")}</h3>
-                      {note.actionId === "translate" &&
-                      note.format === "markdown" &&
-                      !note.outputView ? (
+                      {note.invalidOutput && (
+                        <p className="alert" role="status">
+                          {t("无法还原这条笔记的版式，已显示保存的原始结果。")}
+                        </p>
+                      )}
+                      {note.invalidOutput ||
+                      (note.actionId === "translate" &&
+                        note.format === "markdown" &&
+                        !note.outputView) ? (
                         <p className="rf-translation">{note.result}</p>
                       ) : (
                         <Result

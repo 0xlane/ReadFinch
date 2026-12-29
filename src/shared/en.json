@@ -495,6 +495,7 @@
   "先检查内容和快捷键，再决定合并或替换。": "Preview settings and shortcuts before merging or replacing.",
   "选择文件": "Choose file",
   "导入预览 · schema v": "Import preview · schema v",
+  "无法还原这条笔记的版式，已显示保存的原始结果。": "Couldn’t restore the layout for this note. Showing the original saved result.",
   "将停用 {0}": "Will disable ({0})",
   "仅替换时停用 {0}": "Disabled on replace only ({0})",
   "仅替换时停用": "Disabled on replace only",

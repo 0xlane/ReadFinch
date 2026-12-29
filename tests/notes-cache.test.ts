@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtemp } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { CompletionCache } from "../src/core/completion-cache";
 import { LocalNotes } from "../src/core/local-notes";
 import { defaultConfig, parseConfig } from "../src/shared/config";
@@ -181,6 +182,92 @@ test("local notes retain structured output and provenance across restart and sup
   assert.equal(again.get(id), null);
   assert.equal(again.list({ ...q, search: "" }).total, 1);
   again.close();
+});
+test("malformed note metadata leaves the body and neighboring entries readable", async () => {
+  const file = path.join(
+    await mkdtemp(path.join(os.tmpdir(), "readfinch-note-fields-")),
+    "notes.sqlite",
+  );
+  const notes = new LocalNotes(file);
+  const input: NoteInput = {
+    notebook: "Study",
+    source: "word",
+    sourceApp: "Reader",
+    model: "model",
+    targetLanguage: "中文",
+    actionId: "dictionary",
+    actionName: "词典",
+    format: "dictionary",
+    result: '{"Meaning":"保留原文"}',
+    outputView: {
+      outputSchema: [
+        {
+          id: "meaning",
+          name: "Meaning",
+          source: "model",
+          description: "",
+          type: "string",
+        },
+      ],
+    },
+    cells: { label: "保留原文", count: 0, extra: null },
+  };
+  const ids = Array.from({ length: 6 }, (_, i) =>
+    notes.save({ ...input, source: "word " + i }),
+  );
+  notes.close();
+  const broken = new DatabaseSync(file);
+  const views = ["{", '{"outputSchema":[null]}'];
+  for (const [index, view] of views.entries())
+    broken
+      .prepare("UPDATE notes SET outputView = ? WHERE id = ?")
+      .run(view, ids[index]);
+  broken
+    .prepare("UPDATE notes SET result = ? WHERE id = ?")
+    .run('{"unexpected":"完整的值"}', ids[2]);
+  broken
+    .prepare("UPDATE notes SET cells = ? WHERE id = ?")
+    .run("invalid", ids[3]);
+  broken
+    .prepare("UPDATE notes SET cells = ? WHERE id = ?")
+    .run('{"count":[]}', ids[4]);
+  broken.close();
+  try {
+    const books = notes.legacyBooks(defaultConfig());
+    assert.equal(books.length, 1);
+    assert.ok(books[0].columns.some((c) => c.name === "Meaning"));
+    notes.indexLegacyBooks(books);
+    assert.equal(notes.list({ search: "", notebook: "", offset: 0 }).total, 6);
+    for (const [i, id] of ids.entries()) {
+      const row = notes.get(id)!;
+      assert.equal(row.source, "word " + i);
+      assert.equal(
+        row.result,
+        i === 2 ? '{"unexpected":"完整的值"}' : input.result,
+      );
+      assert.equal(row.invalidOutput, i < 3 ? true : undefined);
+      assert.deepEqual(row.outputView, i < 3 ? undefined : input.outputView);
+      assert.deepEqual(row.cells, i === 3 || i === 4 ? undefined : input.cells);
+    }
+  } finally {
+    notes.close();
+  }
+  const original = new DatabaseSync(file, { readOnly: true });
+  try {
+    for (const [index, view] of views.entries())
+      assert.equal(
+        original
+          .prepare("SELECT outputView FROM notes WHERE id=?")
+          .get(ids[index])?.outputView,
+        view,
+      );
+    assert.equal(
+      original.prepare("SELECT cells FROM notes WHERE id=?").get(ids[3])?.cells,
+      "invalid",
+    );
+  } finally {
+    original.close();
+  }
 });
 test("notebook search matches displayed titles and multilingual content literally", () => {
   const notes = new LocalNotes(":memory:");
