@@ -400,8 +400,9 @@ async function configChanged() {
   for (const win of BrowserWindow.getAllWindows()) win.setTitle(t("伴读雀"));
   nativeTheme.themeSource = store.config.appearance.theme;
   applyTheme();
-  const selection = native.current;
-  if (
+  const selection = allowedSelection();
+  if (native.current && !selection) native.invalidate();
+  else if (
     !selection ||
     !toolbarEnabled(store.config, selection.app, toolbarPausedUntil)
   )
@@ -1104,6 +1105,14 @@ function showPill(selection: Selection, anchor = selectionAnchor(selection)) {
   toolbarMenu = "none";
   ensureToolbarWindow();
   showLoadedToolbar();
+}
+// Pausing the toolbar still allows a manual command. An application exclusion
+// also blocks reading the selection or writing a result back to its source.
+function allowedSelection() {
+  const selection = native.current;
+  return selection && !appExclusion(store.config, selection.app)
+    ? selection
+    : null;
 }
 function openSelection(
   actionId?: string,
@@ -2700,6 +2709,7 @@ async function handle(
       await clipboard.writeText(clipboardText.parse(arg.text));
       return;
     case "replace":
+      if (!allowedSelection()) throw Error(t("原选区已失效，请复制结果"));
       return native.replace(
         z.string().parse(arg.token),
         safeText.parse(arg.text),
@@ -2716,7 +2726,7 @@ async function handle(
           : z.string().parse(arg.actionId),
       );
     case "selectionGet":
-      return native.current ?? null;
+      return allowedSelection();
     case "exportConfig": {
       const result = await dialog.showSaveDialog(win, {
         defaultPath: APP_NAME + "-config.json",

@@ -130,6 +130,37 @@ try {
   console.log(
     "Invalid lists remain editable without blocking other changes. Escape reverts and valid corrections save.",
   );
+  const selectMail = () =>
+    app.evaluate(() =>
+      globalThis.__readfinchTest.select({
+        app: "Mail",
+        token: "mail-fixture",
+        text: "Synthetic mail selection",
+        x: 320,
+        y: 180,
+        canReplace: false,
+      }),
+    );
+  const hasSelection = (page) =>
+    page.evaluate(
+      async () => (await window.readfinch.call("selectionGet")) !== null,
+    );
+  await selectMail();
+  assert.ok(
+    await main.evaluate(
+      async () =>
+        (await window.readfinch.call("selectionGet"))?.token === "mail-fixture",
+    ),
+    "manual selection still works with automatic selection paused",
+  );
+  await excluded.fill("Mail");
+  await persisted(["Mail"]);
+  assert.equal(await hasSelection(main), false);
+  await selectMail();
+  assert.equal(await hasSelection(main), false);
+  console.log(
+    "Application exclusions also block selection reads from settings",
+  );
   if (process.platform === "win32") {
     const names = [
       ...Array.from({ length: 12 }, (_, i) => "sample-" + i),
@@ -138,26 +169,10 @@ try {
     await excluded.fill(names.join("\n"));
     await persisted(names);
     await button("快捷键").click();
-    await app.evaluate(() =>
-      globalThis.__readfinchTest.select({
-        app: "Mail",
-        token: "excluded-fixture",
-        text: "Synthetic excluded text",
-        x: 320,
-        y: 180,
-        canReplace: false,
-      }),
+    await selectMail();
+    await main.evaluate(() =>
+      window.readfinch.call("selectionOpen", { token: "mail-fixture" }),
     );
-    await main.evaluate(async () => {
-      if (
-        (await window.readfinch.call("selectionGet"))?.token !==
-        "excluded-fixture"
-      )
-        throw Error("Synthetic selection expired");
-      await window.readfinch.call("selectionOpen", {
-        token: "excluded-fixture",
-      });
-    });
     const fallback =
       app.windows().find((w) => w.url().includes("mode=panel")) ??
       (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
@@ -168,6 +183,7 @@ try {
     );
     assert.equal(session.text, "");
     assert.equal(session.selection, undefined);
+    assert.equal(await hasSelection(fallback), false);
     await fallback.screenshot({ path: path.join(dir, "excluded.png") });
     await fallback.getByRole("button", { name: "查看排除名单" }).click();
     await excluded.waitFor();
