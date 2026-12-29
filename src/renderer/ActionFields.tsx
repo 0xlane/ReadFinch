@@ -97,18 +97,23 @@ export function TextTokens({
 }) {
   const area = useRef<HTMLTextAreaElement>(null),
     id = useId();
+  const [insertionBlocked, setInsertionBlocked] = useState(false);
   return (
     <div className="action-prompt">
       <label htmlFor={id}>{label}</label>
       <textarea
         id={id}
         ref={area}
+        aria-describedby={insertionBlocked ? id + "-limit" : undefined}
         rows={rows}
         value={value}
         maxLength={limit}
         readOnly={locked}
         spellCheck={false}
-        onChange={(e) => change(e.target.value)}
+        onChange={(e) => {
+          setInsertionBlocked(false);
+          change(e.target.value);
+        }}
       />
       {!locked && (
         <div className="prompt-tokens">
@@ -123,7 +128,11 @@ export function TextTokens({
                   token = "{{" + key + "}}",
                   start = a.selectionStart,
                   end = a.selectionEnd;
-                if (value.length - (end - start) + token.length > limit) return;
+                if (value.length - (end - start) + token.length > limit) {
+                  setInsertionBlocked(true);
+                  return;
+                }
+                setInsertionBlocked(false);
                 // Let Chromium record the insertion as one native undo step,
                 // including the original selection when activated by keyboard.
                 a.focus({ preventScroll: true });
@@ -142,6 +151,14 @@ export function TextTokens({
             </button>
           ))}
         </div>
+      )}
+      {insertionBlocked && (
+        <small id={id + "-limit"} className="form-error" role="alert">
+          {t(
+            "未插入变量。此处最多可输入 {0} 个字符，请缩短文字或选中要替换的内容。",
+            limit,
+          )}
+        </small>
       )}
     </div>
   );

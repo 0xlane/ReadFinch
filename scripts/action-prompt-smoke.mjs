@@ -91,6 +91,17 @@ try {
     id,
   );
   await area.waitFor();
+  const max = await area.evaluate((el) => el.maxLength);
+  const full = "x".repeat(max - 6);
+  await area.fill(full);
+  await area.press(mod + "+End");
+  await token(area, "selection").click();
+  const alert = main.locator(".action-prompt").getByRole("alert");
+  assert.ok((await alert.innerText()).includes(String(max)));
+  assert.equal(await area.inputValue(), full);
+  await checkInsertion(area, "selection", 0, 7);
+  assert.equal((await area.inputValue()).length, max);
+  assert.equal(await alert.count(), 0);
   await area.fill("Explain word in my context");
   await checkInsertion(area, "selection", 8, 12);
   await area.press("End");

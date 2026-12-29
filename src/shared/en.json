@@ -853,6 +853,7 @@
   "删除输出字段？": "Delete output field?",
   "将从本指令移除「{0}」。": "Remove “{0}” from this command.",
   "请输入字段名": "Enter a field name",
+  "未插入变量。此处最多可输入 {0} 个字符，请缩短文字或选中要替换的内容。": "Variable not inserted. This field allows up to {0} characters. Shorten the text or select some to replace.",
   "此名称已被版式保留": "This name is reserved by the layout engine",
   "已有同名字段": "A field with this name already exists",
   "字段名和 ID 必须唯一": "Field names and IDs must be unique",
