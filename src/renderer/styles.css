@@ -1134,6 +1134,9 @@ details {
 .panel-error .text-button {
   margin-top: 4px;
 }
+.panel-error .text-button + .text-button {
+  margin-inline-start: 16px;
+}
 .panel-note {
   font-size: 11px;
   color: var(--faint);

@@ -658,6 +658,63 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setPhase(text.trim() ? "done" : "idle");
     editSource();
   }
+  const jobNotice = (
+    <>
+      {error && (
+        <div className="panel-error" role="alert">
+          <p>{t(error)}</p>
+          {working && !configured ? (
+            <button
+              className="text-button"
+              onClick={() =>
+                void window.readfinch.call("settingsOpen", { tab: "text" })
+              }
+            >
+              {t("配置文字模型")}
+              <ArrowUpRight size={14} />
+            </button>
+          ) : (
+            phase === "error" && (
+              <button
+                className="text-button"
+                onClick={() =>
+                  kind === "ocr"
+                    ? void recognize()
+                    : activeAction && void run(activeAction)
+                }
+              >
+                <RotateCcw size={14} />
+                {t("重试")}
+              </button>
+            )
+          )}
+          {kind === "ocr" && (
+            <button
+              className="text-button"
+              onClick={() =>
+                void window.readfinch.call("settingsOpen", { tab: "ocr" })
+              }
+            >
+              {t("检查识别设置")}
+              <ArrowUpRight size={14} />
+            </button>
+          )}
+        </div>
+      )}
+      {phase === "cancelled" && (
+        <p className="panel-note" role="status">
+          {t("已停止")}
+          {kind === "ocr"
+            ? text
+              ? !keptOcrText && t("，已识别的部分可继续校对。")
+              : t("，可重新识别或框选其他区域。")
+            : result
+              ? t("，已生成的内容仍可复制。")
+              : ""}
+        </p>
+      )}
+    </>
+  );
   const displayTitle = working
     ? activeAction.id === "translate"
       ? t("翻译")
@@ -882,6 +939,19 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                           ? t(" · 置信度 {0}%", Math.round(confidence))
                           : ""}
                       </p>
+                      {ocrBusy && (
+                        <div className="job-progress" role="status">
+                          <LoaderCircle size={16} className="spin" />
+                          {t("正在识别文字")}
+                          {progress > 0
+                            ? ` · ${Math.round(progress * 100)}%`
+                            : ""}
+                          <button className="text-button" onClick={stop}>
+                            {t("取消")}
+                          </button>
+                        </div>
+                      )}
+                      {jobNotice}
                       {ocrPreview && (
                         <button
                           className="secondary ocr-start"
@@ -1114,16 +1184,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               )}
             </>
           )}
-          {running && kind === "ocr" && (
-            <div className="job-progress" role="status">
-              <LoaderCircle size={16} className="spin" />
-              {t("正在识别文字")}
-              {progress > 0 ? ` · ${Math.round(progress * 100)}%` : ""}
-              <button className="text-button" onClick={stop}>
-                {t("取消")}
-              </button>
-            </div>
-          )}
           {working && (
             <section
               key={"result-" + thinkingRun}
@@ -1326,59 +1386,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               {t("复制失败，请重试")}
             </p>
           )}
-          {error && (
-            <div className="panel-error" role="alert">
-              <p>{t(error)}</p>
-              {working && !configured ? (
-                <button
-                  className="text-button"
-                  onClick={() =>
-                    void window.readfinch.call("settingsOpen", { tab: "text" })
-                  }
-                >
-                  {t("配置文字模型")}
-                  <ArrowUpRight size={14} />
-                </button>
-              ) : (
-                phase === "error" && (
-                  <button
-                    className="text-button"
-                    onClick={() =>
-                      kind === "ocr"
-                        ? void recognize()
-                        : activeAction && void run(activeAction)
-                    }
-                  >
-                    <RotateCcw size={14} />
-                    {t("重试")}
-                  </button>
-                )
-              )}
-              {kind === "ocr" && (
-                <button
-                  className="text-button"
-                  onClick={() =>
-                    void window.readfinch.call("settingsOpen", { tab: "ocr" })
-                  }
-                >
-                  {t("检查识别设置")}
-                  <ArrowUpRight size={14} />
-                </button>
-              )}
-            </div>
-          )}
-          {phase === "cancelled" && (
-            <p className="panel-note" role="status">
-              {t("已停止")}
-              {kind === "ocr"
-                ? text
-                  ? !keptOcrText && t("，已识别的部分可继续校对。")
-                  : t("，可重新识别或框选其他区域。")
-                : result
-                  ? t("，已生成的内容仍可复制。")
-                  : ""}
-            </p>
-          )}
+          {!ocrInput && jobNotice}
         </div>
       </div>
       <footer className="rf-footer">

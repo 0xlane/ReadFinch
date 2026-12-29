@@ -71,6 +71,16 @@ try {
     (await app.waitForEvent("window", (w) => w.url().includes("mode=panel")));
   panel.setDefaultTimeout(10000);
   const button = (name) => panel.getByRole("button", { name, exact: true });
+  const inView = async (name) => {
+    const control = button(name);
+    await control.waitFor();
+    const visible = await control.evaluate((el) => {
+      const view = el.closest(".panel-scroll").getBoundingClientRect();
+      const rect = el.getBoundingClientRect();
+      return rect.top >= view.top && rect.bottom <= view.bottom;
+    });
+    assert.ok(visible, name + " should be visible without scrolling");
+  };
   const source = panel.getByLabel("原文", { exact: true });
   await button("识别文字").waitFor();
   await panel.evaluate(() => {
@@ -83,6 +93,7 @@ try {
   await source.fill(draft);
   await button("识别文字").click();
   await panel.waitForFunction(() => window.partial === 1);
+  await inView("取消");
   assert.equal(await source.inputValue(), draft);
   assert.ok(!(await source.isEditable()));
   await button("停止").click();
@@ -91,7 +102,15 @@ try {
   assert.ok(await source.isEditable());
   mode = "fail";
   await button("重新识别").click();
-  await button("重试").waitFor();
+  await inView("重试");
+  await inView("检查识别设置");
+  const retry = await button("重试").boundingBox();
+  const settings = await button("检查识别设置").boundingBox();
+  assert.ok(
+    settings.x - (retry.x + retry.width) >= 10 ||
+      settings.y >= retry.y + retry.height,
+    "Retry and settings should read as separate actions",
+  );
   assert.equal(await source.inputValue(), draft);
   await panel.screenshot({ path: path.join(dir, "review-error.png") });
   mode = "success";
