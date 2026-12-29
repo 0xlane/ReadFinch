@@ -97,16 +97,36 @@ try {
     "A saved translation must retain literal markup, blank lines and text after tags",
   );
   await main.screenshot({ path: path.join(dir, "linked.png") });
+  const selectAll = async () => {
+    await main.keyboard.press(
+      process.platform === "darwin" ? "Meta+a" : "Control+a",
+    );
+    return main.evaluate(() => getSelection().toString());
+  };
+  assert.equal(await selectAll(), literal);
+  await detail.locator(".note-source").click();
+  assert.equal(await selectAll(), "Passage 4");
+  await detail.locator(".rf-translation").click();
+  assert.equal(await selectAll(), literal);
   await rows.filter({ hasText: "Passage 5" }).click();
   await detail
     .locator(".markdown strong")
     .filter({ hasText: "Custom emphasis" })
     .waitFor();
+  assert.equal(await selectAll(), "Custom emphasis");
   await rows.filter({ hasText: "Passage 6" }).click();
   await detail
     .locator(".schema-result")
     .getByText("Mapped translation")
     .waitFor();
+  const mapped = await selectAll();
+  assert.match(mapped, /Mapped translation/);
+  assert.doesNotMatch(mapped, /Passage|Fixture|偏好设置|笔记库/);
+  await main.evaluate(() => getSelection().removeAllRanges());
+  await main.keyboard.press("ArrowDown");
+  await main.locator('.note-row[aria-expanded="false"]:focus').waitFor();
+  assert.equal(await selectAll(), "");
+  console.log("Select all stays inside the active note and skips closed rows");
   console.log(
     "Translation notes keep literal text. Custom Markdown and mapped fields retain their layouts",
   );
@@ -150,6 +170,12 @@ try {
       (input) =>
         input.selectionStart === 0 && input.selectionEnd === input.value.length,
     ),
+  );
+  await search.press("End");
+  await selectAll();
+  assert.deepEqual(
+    await search.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+    [0, "Translation 47".length],
   );
   await main.keyboard.insertText("missing");
   await main.keyboard.press("Enter");

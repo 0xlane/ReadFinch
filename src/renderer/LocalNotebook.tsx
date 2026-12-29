@@ -25,7 +25,12 @@ import {
 } from "../shared/notes";
 import type { LocalNotebase } from "../shared/notebases";
 import { currentShortcutPlatform, formatShortcut } from "../shared/shortcuts";
-import { isComposing } from "./keyboard";
+import {
+  isComposing,
+  readingBlock,
+  readingShortcut,
+  selectReadingBlock,
+} from "./keyboard";
 import { ActionDialog } from "./ActionFields";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { Result, copyableResult } from "./Result";
@@ -79,6 +84,7 @@ export function LocalNotebook({
   const [confirming, setConfirming] = useState<NoteSummary | null>(null);
   const { copy, copied, copyError } = useCopyFeedback(selected);
   const pageRef = useRef<HTMLDivElement>(null);
+  const clickedText = useRef<Element | null>(null);
   const restoreReading = useRef<(() => void) | undefined>(undefined);
   const reveal = useRef<
     | "page"
@@ -149,7 +155,29 @@ export function LocalNotebook({
     setOffset(0);
   }
   useEffect(() => {
-    function find(event: KeyboardEvent) {
+    function shortcut(event: KeyboardEvent) {
+      if (readingShortcut(event, mac) === "select") {
+        const detail = pageRef.current?.querySelector(".note-detail");
+        const focused = document.activeElement;
+        // A closed or still loading row has no readable body yet. Native
+        // Select All would include the previous note and the settings sidebar.
+        if (focused?.matches(".note-row")) event.preventDefault();
+        if (
+          !detail ||
+          (focused !== document.body &&
+            !detail.closest("article")?.contains(focused))
+        )
+          return;
+        if (
+          selectReadingBlock(
+            clickedText.current,
+            detail,
+            detail.querySelector(".note-source"),
+          )
+        )
+          event.preventDefault();
+        return;
+      }
       if (
         event.defaultPrevented ||
         isComposing(event) ||
@@ -168,8 +196,8 @@ export function LocalNotebook({
       searchInput.current?.focus();
       searchInput.current?.select();
     }
-    window.addEventListener("keydown", find);
-    return () => window.removeEventListener("keydown", find);
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
   }, []);
   // List and detail arrive independently. Only scroll for an explicit navigation,
   // never when a background save refreshes the notebook.
@@ -289,6 +317,7 @@ export function LocalNotebook({
   // unrelated saves must not remount the result and discard text selections.
   useEffect(() => {
     let current = true;
+    clickedText.current = null;
     setNote(null);
     if (selected)
       void window.readfinch
@@ -310,7 +339,13 @@ export function LocalNotebook({
     ),
   ];
   return (
-    <div className="page providers-page notebook-page" ref={pageRef}>
+    <div
+      className="page providers-page notebook-page"
+      ref={pageRef}
+      onPointerDownCapture={(event) => {
+        clickedText.current = readingBlock(event.nativeEvent.composedPath()[0]);
+      }}
+    >
       <header className="page-heading">
         <div>
           <h1>{t("本地笔记库")}</h1>

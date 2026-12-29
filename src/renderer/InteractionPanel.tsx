@@ -783,7 +783,14 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const readingKey = useEffectEvent((event: KeyboardEvent) => {
     if (session?.id !== sessionId.current) return;
     const shortcut = readingShortcut(event, mac);
-    if (shortcut === "select" && selectReadingBlock(clickedText.current))
+    if (
+      shortcut === "select" &&
+      selectReadingBlock(
+        clickedText.current,
+        resultArea.current,
+        sourceText.current,
+      )
+    )
       event.preventDefault();
     if (shortcut !== "copy" || !resultShortcut) return;
     const output = resultText();

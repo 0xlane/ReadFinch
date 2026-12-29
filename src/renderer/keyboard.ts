@@ -54,11 +54,17 @@ export function readingBlock(target: EventTarget | null) {
   const root = target.getRootNode();
   const host = root instanceof ShadowRoot ? root.host : element;
   return (
-    host?.closest(`.rf-source-text, .thinking-content, ${answers}`) ?? null
+    host?.closest(
+      `.rf-source-text, .note-source, .thinking-content, ${answers}`,
+    ) ?? null
   );
 }
 
-export function selectReadingBlock(clicked: Element | null) {
+export function selectReadingBlock(
+  clicked: Element | null,
+  result: Element | null,
+  source: Element | null,
+) {
   const selection = document.getSelection();
   if (!selection) return false;
   // Enter can leave a collapsed caret in the original even after the
@@ -68,8 +74,8 @@ export function selectReadingBlock(clicked: Element | null) {
     (clicked?.isConnected && !clicked.closest("[hidden], [inert]")
       ? clicked
       : null) ??
-    document.querySelector(`.rf-result > :is(${answers})`) ??
-    document.querySelector(".rf-source-text");
+    result?.querySelector(`:scope > :is(${answers})`) ??
+    source;
   if (!block) return false;
   // Selecting the host skips the rendered definition inside its shadow tree.
   const card = block.shadowRoot?.querySelector(".action-card") ?? block;
