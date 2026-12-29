@@ -280,14 +280,14 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   useEffect(() => {
     if (
       !session?.capture ||
-      !["capture", "image"].includes(session.source) ||
+      !["capture", "image", "clipboard"].includes(session.source) ||
       autoRecognized.current === session.id
     )
       return;
     // One recognition per explicit image acquisition. Background config updates
     // and returning to this card must not restart a cancelled job or upload an image.
     autoRecognized.current = session.id;
-    if (selectedOcr && selectedOcr.kind !== "openai") void recognize();
+    if (selectedOcr?.kind === "offline") void recognize();
   }, [session?.id]);
   useEffect(() => {
     const element = sourceText.current;
@@ -558,9 +558,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       ? t("翻译")
       : actionLabel(activeAction)
     : image
-      ? session?.source === "image"
-        ? t("图片取词")
-        : t("屏幕取词")
+      ? session?.source === "capture"
+        ? t("屏幕取词")
+        : t("图片取词")
       : missingSelection
         ? t("选取文字")
         : session?.source === "empty" && session.actionId === "translate"
@@ -678,6 +678,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           )}
           {!missingSelection && (
             <section className="rf-source">
+              {choosing &&
+                session?.clipboardNotice &&
+                text === session.text && (
+                  <p className="microcopy" role="status">
+                    {session.clipboardNotice}
+                  </p>
+                )}
               {choosing && !image && (
                 <div className="command-source-heading">
                   <span>{t("原文")}</span>
@@ -711,9 +718,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <div className="ocr-source-heading">
                     <span>
                       <ScanLine size={13} />
-                      {session?.source === "image"
-                        ? t("来自图片")
-                        : t("来自屏幕截图")}
+                      {session?.source === "clipboard"
+                        ? t("剪贴板图片")
+                        : session?.source === "image"
+                          ? t("来自图片")
+                          : t("来自屏幕截图")}
                     </span>
                     <button
                       className="text-button"

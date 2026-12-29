@@ -89,6 +89,7 @@ export type Interaction = {
   text: string;
   selection?: Selection;
   javaBridgeUnavailable?: boolean;
+  clipboardNotice?: string;
   capture?: Capture;
   actionId?: string;
   error?: string;

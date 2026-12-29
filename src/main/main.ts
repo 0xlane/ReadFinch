@@ -1092,9 +1092,59 @@ function openSelection(
     screen.getCursorScreenPoint(),
   );
 }
+function clipboardFallback(clipboardNotice: string): Interaction {
+  return {
+    id: randomUUID(),
+    source: "empty",
+    actionId: "translate",
+    text: "",
+    clipboardNotice,
+  };
+}
+async function clipboardInteraction(): Promise<Interaction> {
+  const raw = await clipboard.readText();
+  const text = raw.slice(0, 100000).replace(/[\uD800-\uDBFF]$/, "");
+  if (text.trim())
+    return {
+      id: randomUUID(),
+      source: "clipboard",
+      text,
+      clipboardNotice:
+        text.length < raw.length
+          ? t("剪贴板内容过长，仅保留了开头的部分。")
+          : undefined,
+    };
+
+  // Prefer plain text when an app also puts a preview image on the clipboard.
+  for (const item of await clipboard.read()) {
+    const type = (["image/png", "image/jpeg"] as const).find((mime) =>
+      item.types.includes(mime),
+    );
+    if (!type) continue;
+    const blob = await item.getType(type);
+    if (!blob.size || blob.size > 24_000_000)
+      return clipboardFallback(t("图片为空或尺寸过大"));
+    try {
+      const capture = imageCapture(
+        nativeImage.createFromBuffer(Buffer.from(await blob.arrayBuffer())),
+      );
+      if (capture.dataUrl.length > 32_000_000)
+        return clipboardFallback(t("图片为空或尺寸过大"));
+      return { id: randomUUID(), source: "clipboard", text: "", capture };
+    } catch {
+      return clipboardFallback(t("图片格式或大小无效"));
+    }
+  }
+  return clipboardFallback(t("剪贴板中没有文字或图片，可以直接输入。"));
+}
 async function openClipboard() {
-  const text = (await clipboard.readText()).slice(0, 100000);
-  openPanel({ id: randomUUID(), source: "clipboard", text });
+  if (quitting || captureBusy) return;
+  const generation = ++shortcutGeneration;
+  const value = await clipboardInteraction().catch(() =>
+    clipboardFallback(t("无法读取剪贴板，请重试或直接输入。")),
+  );
+  if (generation === shortcutGeneration && !quitting && !captureBusy)
+    openPanel(value);
 }
 function openInput() {
   openPanel({
