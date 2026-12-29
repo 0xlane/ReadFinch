@@ -359,6 +359,9 @@ function ProviderEditor({
   replacements: Replacement[];
 }) {
   const [advanced, setAdvanced] = useState(false);
+  const [invalidOptions, setInvalidOptions] = useState(false);
+  const [invalidHeaders, setInvalidHeaders] = useState(false);
+  const hasDraft = invalidOptions || invalidHeaders;
   const [showHelp, setShowHelp] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [headerVersion, setHeaderVersion] = useState(0);
@@ -380,7 +383,10 @@ function ProviderEditor({
         provider,
         credentialVersions["text:" + provider.id] ?? 0,
         headerVersion,
+        invalidOptions,
+        invalidHeaders,
       ])}
+      hasDraft={hasDraft}
       disabled={busy || (!model && !translationOnly) || !provider.enabled}
       run={() => test(provider.id)}
     />
@@ -455,8 +461,11 @@ function ProviderEditor({
         <summary>
           <ChevronRight size={15} />
           {t("高级选项")}
+          {hasDraft && (
+            <small className="provider-draft">{t("草稿未保存")}</small>
+          )}
         </summary>
-        {advanced && (
+        {(advanced || hasDraft) && (
           <div className="provider-advanced-fields">
             {!translationOnly &&
               modelKind(provider, catalog.directory) !== "speech" && (
@@ -489,6 +498,7 @@ function ProviderEditor({
                     />
                   </div>
                   <ProviderOptionsField
+                    onInvalidChange={setInvalidOptions}
                     options={provider.providerOptions}
                     preset={provider.preset}
                     onChange={(providerOptions) => change({ providerOptions })}
@@ -497,6 +507,8 @@ function ProviderEditor({
               )}
             {savedEndpoints[provider.id] === provider.endpoint && (
               <RequestHeaders
+                expanded={advanced}
+                onInvalidChange={setInvalidHeaders}
                 onChange={() => setHeaderVersion((v) => v + 1)}
                 key={provider.id + "|" + provider.endpoint}
                 provider={provider}

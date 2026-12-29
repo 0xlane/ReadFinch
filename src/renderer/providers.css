@@ -755,10 +755,22 @@
 .provider-json-field[data-invalid="true"] .provider-json-editor {
   border-color: var(--error);
 }
-.provider-json-field [role="alert"] {
-  display: block;
+.provider-json-error {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 10px;
   margin-top: 5px;
   color: var(--error);
+}
+.provider-draft {
+  color: var(--error);
+  font-size: 12px;
+  font-weight: 400;
+}
+.provider-field-heading .provider-draft {
+  margin-left: auto;
+  text-align: right;
 }
 .provider-proxy-error {
   color: var(--danger, #d92d20);

@@ -196,6 +196,7 @@ try {
     .filter({ hasText: "请输入有效的 JSON 对象" })
     .waitFor();
   const probeButton = (name) => page.getByRole("button", { name, exact: true });
+  await page.getByText("测试将沿用上次有效值").waitFor();
   await probeButton("测试连接").click();
   const failure = page.getByRole("alert", { name: "连接失败" });
   await failure.waitFor();
@@ -232,7 +233,11 @@ try {
   await probeButton("成功").waitFor();
   assert.equal(await failure.count(), 0);
   await page.locator(".provider-advanced summary").click();
+  await page.getByText("草稿未保存").waitFor();
   await page.locator(".provider-advanced summary").click();
+  assert.equal(await providerOptions.innerText(), '{"seed":');
+  await probeButton("恢复上次有效值 · 提供商选项").click();
+  await page.getByText("草稿未保存").waitFor({ state: "detached" });
   assert.deepEqual(JSON.parse(await providerOptions.innerText()), {
     reasoningEffort: "low",
     seed: 42,
@@ -319,12 +324,11 @@ try {
   assert.equal(await modelList(page).getByRole("option").count(), ids.length);
   responseIds = [];
   await page.getByRole("button", { name: "获取模型列表", exact: true }).click();
-  await page.locator(".model-fetch-note[role=status]").waitFor();
+  const emptyMessage = "接口未返回模型，可直接输入自定义 ID。";
+  await modelList(page).getByText(emptyMessage, { exact: true }).waitFor();
   const requestsBeforeRestart = modelRequests;
   page = await restartProviders();
-  await modelList(page)
-    .getByText("没有匹配的模型，可直接输入自定义 ID。")
-    .waitFor();
+  await modelList(page).getByText(emptyMessage, { exact: true }).waitFor();
   assert.equal(await modelList(page).getByRole("option").count(), 0);
   assert.equal(modelRequests, requestsBeforeRestart);
   assert.deepEqual(errors, []);

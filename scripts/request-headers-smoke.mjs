@@ -97,6 +97,44 @@ try {
     "Invalid edits survive concealment without overwriting the saved headers",
   );
 
+  const options = main.getByRole("textbox", {
+    name: "提供商选项",
+    exact: true,
+  });
+  const summary = advanced.locator("summary");
+  const unsaved = summary.getByText("草稿未保存");
+  const testHint = main.getByText("测试将沿用上次有效值");
+  const optionsDraft = '{"seed":';
+  await options.fill('{"seed":42}');
+  await options.fill(optionsDraft);
+  await show.click();
+  await field.fill('{"X-Project":"header-fixture-incomplete"');
+  await error.waitFor();
+  await unsaved.waitFor();
+  await summary.click();
+  await advanced
+    .locator(".provider-advanced-fields")
+    .waitFor({ state: "hidden" });
+  assert.ok(await unsaved.isVisible());
+  assert.ok(await testHint.isVisible());
+  await summary.click();
+  await masked();
+  assert.equal(await options.innerText(), optionsDraft);
+  await show.click();
+  assert.match(await field.innerText(), /header-fixture-incomplete/);
+  await button("恢复上次有效值 · 自定义请求头").click();
+  await masked();
+  assert.equal(await options.innerText(), optionsDraft);
+  assert.ok(await unsaved.isVisible());
+  await button("恢复上次有效值 · 提供商选项").click();
+  await unsaved.waitFor({ state: "detached" });
+  assert.equal(await testHint.count(), 0);
+  assert.deepEqual(JSON.parse(await options.innerText()), { seed: 42 });
+  assert.deepEqual(JSON.parse(await saved()), JSON.parse(text));
+  console.log(
+    "Both drafts survive collapsing advanced settings. Restoring each field leaves the other intact",
+  );
+
   for (const command of ["close", "minimize"]) {
     await show.click();
     await field.waitFor();

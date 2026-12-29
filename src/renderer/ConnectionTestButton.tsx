@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Check, Hourglass } from "lucide-react";
 import { ProviderErrorNotice } from "./ProviderNotifications";
 import { t } from "../shared/i18n";
@@ -6,14 +6,17 @@ type Feedback = "success" | "slow";
 
 export function ConnectionTestButton({
   identity,
+  hasDraft,
   disabled,
   run,
 }: {
   identity: string;
+  hasDraft: boolean;
   disabled: boolean;
   run: () => Promise<{ durationMs: number }>;
 }) {
   const [pending, setPending] = useState(false);
+  const hintId = useId();
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [error, setError] = useState("");
   const trigger = useRef<HTMLButtonElement>(null);
@@ -69,12 +72,18 @@ export function ConnectionTestButton({
   const Icon = feedback === "slow" ? Hourglass : Check;
   return (
     <>
+      {hasDraft && (
+        <small id={hintId} className="provider-draft">
+          {t("测试将沿用上次有效值")}
+        </small>
+      )}
       <button
         type="button"
         className="provider-small-button connection-test"
         data-feedback={feedback ?? undefined}
         disabled={disabled || pending}
         aria-label={label}
+        aria-describedby={hasDraft ? hintId : undefined}
         aria-busy={pending}
         ref={trigger}
         onClick={() => void test()}

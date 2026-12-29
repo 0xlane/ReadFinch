@@ -63,6 +63,8 @@ export function ProviderJsonField({
   value,
   message,
   onChange,
+  onInvalidChange,
+  onRestore,
   onBlur,
   ready = true,
   docs,
@@ -74,6 +76,8 @@ export function ProviderJsonField({
   value: string;
   message: string;
   onChange: (value: string) => void;
+  onInvalidChange: (invalid: boolean) => void;
+  onRestore: () => void;
   onBlur?: () => void;
   ready?: boolean;
   docs?: boolean;
@@ -86,6 +90,12 @@ export function ProviderJsonField({
 }) {
   const id = useId();
   const focusReveal = useRef(false);
+  const invalid = ready && !!message;
+  useEffect(() => {
+    if (!invalid) return;
+    onInvalidChange(true);
+    return () => onInvalidChange(false);
+  }, [invalid, onInvalidChange]);
   const loading = (
     <div className="provider-json-loading" aria-busy="true">
       {t("加载中…")}
@@ -141,7 +151,21 @@ export function ProviderJsonField({
           />
         </Suspense>
       )}
-      {message && <small role="alert">{message}</small>}
+      {message && (
+        <div className="provider-json-error">
+          <small role="alert">{message}</small>
+          {ready && (
+            <button
+              type="button"
+              className="provider-help-link"
+              aria-label={t("恢复上次有效值") + " · " + label}
+              onClick={onRestore}
+            >
+              {t("恢复上次有效值")}
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -150,10 +174,12 @@ export function ProviderOptionsField({
   options,
   preset,
   onChange,
+  onInvalidChange,
 }: {
   options?: ProviderOptions;
   preset: string;
   onChange: (options?: ProviderOptions) => void;
+  onInvalidChange: (invalid: boolean) => void;
 }) {
   const stored = JSON.stringify(options, null, 2) ?? "";
   const committed = useRef(stored);
@@ -180,6 +206,11 @@ export function ProviderOptionsField({
       example={JSON.stringify(example, null, 2)}
       value={draft}
       message={message}
+      onInvalidChange={onInvalidChange}
+      onRestore={() => {
+        setDraft(stored);
+        setMessage("");
+      }}
       onChange={(value) => {
         setDraft(value);
         try {
