@@ -236,7 +236,34 @@ try {
   await call(main, "settingsOpen", { tab: "general" });
   assert.equal(await visiblePanels(), 1);
   assert.equal((await info(first)).id, firstSession.id);
+  const font = (page, selector) =>
+    page.locator(selector).evaluate((el) => getComputedStyle(el).fontSize);
+  const slider = main.getByRole("slider", { name: /阅读字号/ });
+  const titleSize = await font(first, ".rf-header h2");
+  const beforeResize = requests.length;
+  for (const [key, size] of [
+    ["Home", "12px"],
+    ["End", "22px"],
+  ]) {
+    await slider.press(key);
+    await first.waitForFunction(
+      (size) =>
+        getComputedStyle(document.documentElement).getPropertyValue(
+          "--reading-size",
+        ) === size,
+      size,
+    );
+    assert.equal(await font(first, ".rf-source-text"), size);
+    assert.equal(await font(first, ".rf-translation"), size);
+    assert.equal(await font(first, ".rf-header h2"), titleSize);
+  }
+  await capturePanel(app, first, path.join(dir, "large-text.png"));
+  assert.equal(requests.length, beforeResize);
+  checks.push(
+    "Changing reading size updates pinned text without resizing controls or sending requests",
+  );
   await first.getByRole("button", { name: "展开原文", exact: true }).click();
+  assert.equal(await font(first, ".source-supplement textarea"), "22px");
   assert.equal(await field(first, "源语言").inputValue(), "English");
   assert.equal(await field(first, "目标语言").inputValue(), "简体中文");
   assert.equal(
@@ -279,6 +306,7 @@ try {
     "Unpinned window is reused; settings do not dismiss pinned windows",
   );
   const secondWindow = await app.browserWindow(second);
+  assert.equal(await font(second, ".source-editor"), "22px");
   await until(
     async () =>
       (await secondWindow.evaluate((win) => win.getBounds())).height > 300,

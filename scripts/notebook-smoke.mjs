@@ -92,6 +92,14 @@ try {
   await assertInView(main.locator(".note-row[aria-expanded=true]"));
   await assertInView(main.locator(".note-detail"));
   const detail = main.locator(".note-detail");
+  const readingSize = config.appearance.fontSize + "px";
+  for (const selector of [".note-source", ".rf-translation"])
+    assert.equal(
+      await detail
+        .locator(selector)
+        .evaluate((el) => getComputedStyle(el).fontSize),
+      readingSize,
+    );
   assert.ok(
     (await detail.innerText()).includes(literal),
     "A saved translation must retain literal markup, blank lines and text after tags",
@@ -120,6 +128,12 @@ try {
     .getByText("Mapped translation")
     .waitFor();
   const mapped = await selectAll();
+  assert.equal(
+    await detail
+      .locator(".action-card")
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    readingSize,
+  );
   assert.match(mapped, /Mapped translation/);
   assert.doesNotMatch(mapped, /Passage|Fixture|偏好设置|笔记库/);
   await main.evaluate(() => getSelection().removeAllRanges());

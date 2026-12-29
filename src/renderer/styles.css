@@ -975,7 +975,6 @@ details {
   width: 100%;
   background: var(--subtle);
   border-color: transparent;
-  font-size: 13px;
   line-height: 1.65;
   min-height: 58px;
   max-height: 220px;
@@ -1038,6 +1037,12 @@ details {
   color: var(--muted);
   font-size: 11px;
   margin-bottom: 12px;
+}
+.rf-body textarea,
+.rf-result .schema-result,
+.note-detail .schema-result,
+.note-source {
+  font-size: var(--reading-size);
 }
 .markdown,
 .dictionary,
@@ -1707,8 +1712,8 @@ details {
   height: 22px;
 }
 .rf-source-text {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--reading-size);
+  line-height: 1.5;
   color: #52525b;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -1735,8 +1740,8 @@ details {
   margin-top: 8px;
 }
 .rf-translation {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--reading-size);
+  line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

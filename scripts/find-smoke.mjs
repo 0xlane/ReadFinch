@@ -69,6 +69,7 @@ const server = createServer(async (req, res) => {
 await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
 const config = defaultConfig();
 config.appearance.language = "zh-CN";
+config.appearance.fontSize = 22;
 config.selection.automatic = false;
 config.defaults.sourceLanguage = "English";
 config.defaults.targetLanguage = "简体中文";
@@ -223,6 +224,12 @@ try {
   assert.equal(await selectAll(), translation);
   await button("展开思考").click();
   await panel.locator(".thinking-content p").click();
+  assert.equal(
+    await panel
+      .locator(".thinking-content p")
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    "22px",
+  );
   assert.equal(await selectAll(), "Hidden needle reasoning");
   await button("收起思考").click();
   assert.equal(await selectAll(), translation);
@@ -274,6 +281,12 @@ try {
   await source.fill("serendipity");
   await button("测试「词典」").click();
   await panel.locator(".definition").filter({ hasText: "机缘" }).waitFor();
+  assert.equal(
+    await panel
+      .locator(".action-card")
+      .evaluate((el) => getComputedStyle(el).fontSize),
+    "22px",
+  );
   assert.equal(await field.count(), 0);
   const card = await selectAll();
   assert.match(card, /意外发现美好事物的机缘/);

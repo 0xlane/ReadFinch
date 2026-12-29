@@ -73,7 +73,8 @@
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--reading-size);
+  line-height: 1.5;
 }
 .translation-loading {
   display: block;

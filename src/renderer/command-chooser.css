@@ -54,12 +54,10 @@
 }
 .command-launcher .rf-source .rf-source-text {
   color: var(--text);
-  font-size: 14px;
-  line-height: 21px;
   -webkit-line-clamp: 2;
 }
 .command-launcher .rf-source-row.expanded .rf-source-text {
-  max-height: 168px;
+  max-height: 8lh;
 }
 .command-launcher .rf-source-row > .icon-button {
   color: var(--muted);
@@ -69,7 +67,6 @@
   border: 1px solid transparent;
   border-radius: 6px;
   padding: 3px 0;
-  font-size: 14px;
 }
 .command-launcher .source-editor:focus {
   border-color: transparent;
