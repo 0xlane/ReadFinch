@@ -12,6 +12,8 @@ The eight preset translation languages are English, Simplified Chinese, Traditio
 
 ## Custom commands and saved results
 
-Use `{{sourceLanguage}}` for the input language and `{{targetLanguage}}` for the language of the answer. Existing custom commands using `{{explanationLanguage}}` still work: the token is an alias for the target language. Edited prompts, layouts, samples and saved notes are preserved. A result already streaming keeps its original schema and language; regenerating uses the current settings.
+Use `{{sourceLanguage}}` for the input language and `{{targetLanguage}}` for the language of the answer. The older `{{explanationLanguage}}` token still works as an alias for the target language. ReadFinch preserves edited prompts, layouts, samples and saved notes. A result already streaming keeps its original schema and language.
+
+Changing languages or the translation provider in one window updates the defaults for new selections. Existing translations and pinned results keep their own language and provider choices when you regenerate them. You can change these choices in the result window.
 
 An upgrade from a version with **Follow app language** saves its last effective target as a concrete language. Explicit source and target choices are kept. Exports and WebDAV carry those selections to another device without detecting them again.

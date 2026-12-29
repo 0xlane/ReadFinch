@@ -54,16 +54,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [context, setContext] = useState("");
   const [image, setImage] = useState<Capture | null>(null);
   const [target, setTarget] = useState(snapshot.config.defaults.targetLanguage);
-  useEffect(
-    () => setTarget(snapshot.config.defaults.targetLanguage),
-    [snapshot.config.defaults.targetLanguage],
-  );
   const [sourceLanguage, setSourceLanguage] = useState(
     snapshot.config.defaults.sourceLanguage,
-  );
-  useEffect(
-    () => setSourceLanguage(snapshot.config.defaults.sourceLanguage),
-    [snapshot.config.defaults.sourceLanguage],
   );
   const [ocrProfile, setOcrProfile] = useState(
     snapshot.config.defaults.ocrProfileId,
@@ -117,6 +109,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   defaults.current = snapshot.config.defaults;
   const running = phase === "running";
   const cfg = snapshot.config;
+  // Other panels write shared defaults. A retry must use this card's controls.
+  const keepChoices = pinned || activeAction?.id === "translate";
+  useEffect(() => {
+    if (keepChoices) return;
+    setTarget(cfg.defaults.targetLanguage);
+    setSourceLanguage(cfg.defaults.sourceLanguage);
+  }, [keepChoices, cfg.defaults.targetLanguage, cfg.defaults.sourceLanguage]);
   const enabled = cfg.actions.filter((action) => action.enabled);
   const provider = cfg.providers.find(
     (item) => item.enabled && item.id === providerId,
@@ -370,7 +369,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         modelChoice.current.actionId === null)
         ? modelChoice.current.ref
         : undefined;
-    const binding = actionModel(cfg, action, requested ?? remembered);
+    const currentProvider =
+      keepChoices && activeAction?.id === action.id ? { providerId } : undefined;
+    const binding = actionModel(
+      cfg,
+      action,
+      requested ?? remembered ?? currentProvider,
+    );
     modelChoice.current =
       requested || remembered
         ? { actionId: action.id, ref: binding }

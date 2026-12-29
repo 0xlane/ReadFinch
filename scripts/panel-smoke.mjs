@@ -8,6 +8,7 @@ const dir = path.resolve(".local/panel-smoke-" + Date.now());
 await mkdir(dir, { recursive: true });
 const checks = [],
   errors = [],
+  models = [],
   requests = [];
 const firstReply = Promise.withResolvers();
 const server = createServer(async (req, res) => {
@@ -16,6 +17,7 @@ const server = createServer(async (req, res) => {
   const body = JSON.parse(raw);
   const text = body.messages.at(-1).content;
   requests.push(text);
+  models.push(body.model);
   if (text.includes("First pinned")) await firstReply.promise;
   const answer = text.includes("First pinned")
     ? "第一个窗口独立完成"
@@ -74,6 +76,9 @@ try {
   const state = await call(main, "snapshot");
   state.config.appearance.language = "zh-CN";
   state.config.defaults.sourceLanguage = "English";
+  state.config.defaults.targetLanguage = "简体中文";
+  if ("secondaryLanguage" in state.config.defaults)
+    state.config.defaults.secondaryLanguage = "English";
   state.config.noteSuggestion.enabled = false;
   state.config.selection.automatic = false;
   state.config.shortcuts = {
@@ -87,6 +92,12 @@ try {
     model: "fixture",
     requiresKey: false,
     endpoint: `http://127.0.0.1:${server.address().port}/v1`,
+  });
+  state.config.providers.push({
+    ...state.config.providers[0],
+    id: "second-provider",
+    name: "Second provider",
+    model: "alternate",
   });
   await call(main, "saveConfig", {
     config: state.config,
@@ -210,9 +221,36 @@ try {
   checks.push(
     "Full-length results copy intact and oversized writes are refused",
   );
+  const field = (page, name) => page.getByLabel(name, { exact: true });
+  await field(second, "源语言").selectOption("Deutsch");
+  await field(second, "目标语言").selectOption("日本語");
+  await until(
+    () =>
+      requests.at(-1).includes("日本語") && requests.at(-1).includes("Deutsch"),
+    "second window uses the new languages",
+  );
+  await field(second, "文字提供商").selectOption("second-provider");
+  await until(() => models.at(-1) === "alternate", "new provider");
+  await second.getByText("第二个窗口独立完成", { exact: true }).waitFor();
   await call(main, "settingsOpen", { tab: "general" });
   assert.equal(await visiblePanels(), 1);
   assert.equal((await info(first)).id, firstSession.id);
+  await first.getByRole("button", { name: "展开原文", exact: true }).click();
+  assert.equal(await field(first, "源语言").inputValue(), "English");
+  assert.equal(await field(first, "目标语言").inputValue(), "简体中文");
+  assert.equal(
+    await field(first, "文字提供商").inputValue(),
+    state.config.providers[0].id,
+  );
+  const beforeRetry = requests.length;
+  await first.getByRole("button", { name: "重新生成", exact: true }).click();
+  await until(() => requests.length > beforeRetry, "regenerate pinned result");
+  assert.equal(requests.at(-1), requests[0]);
+  assert.equal(models.at(-1), models[0]);
+  await first.getByText("第一个窗口独立完成", { exact: true }).waitFor();
+  checks.push(
+    "Pinned translations keep their own languages and provider when another panel changes defaults",
+  );
   if (process.platform === "darwin") {
     await until(
       () => app.evaluate(({ app }) => app.dock.isVisible()),
@@ -269,6 +307,15 @@ try {
   await second.screenshot({ path: path.join(dir, "input-window.png") });
   checks.push(
     "Short input window stays on the cursor's display with its nearest edge within 24 DIP",
+  );
+  await field(second, "原文").fill("Another input");
+  await field(second, "原文").press("Enter");
+  await second.getByText("第二个窗口独立完成", { exact: true }).waitFor();
+  assert.match(requests.at(-1), /Deutsch/);
+  assert.match(requests.at(-1), /日本語/);
+  assert.equal(models.at(-1), "alternate");
+  checks.push(
+    "New input uses the latest saved language and provider preferences",
   );
   await first
     .getByRole("button", { name: "收起浮窗", exact: true })
