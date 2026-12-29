@@ -1396,12 +1396,20 @@ export function Settings({
                 {t("立即同步")}
               </button>
             </div>
-            <p className="helper">
-              {t("上次成功同步：")}
-              {snapshot.sync.lastSync
-                ? new Date(snapshot.sync.lastSync).toLocaleString()
-                : t("尚未同步")}
-            </p>
+            {snapshot.sync.historyUnavailable ? (
+              <p className="alert" role="status">
+                {t(
+                  "无法读取上次同步记录。下次同步时，若两端配置不同，需先选择保留哪一份。",
+                )}
+              </p>
+            ) : (
+              <p className="helper">
+                {t("上次成功同步：")}
+                {snapshot.sync.lastSync
+                  ? new Date(snapshot.sync.lastSync).toLocaleString()
+                  : t("尚未同步")}
+              </p>
+            )}
           </section>
           {syncResult?.status === "conflict" && (
             <section className="settings-card conflict">

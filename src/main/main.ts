@@ -363,7 +363,8 @@ async function snapshot(): Promise<Snapshot> {
   const baseline = await dav.state();
   let lastSync: string | undefined;
   try {
-    if (baseline?.endpoint === davUrl(settings)) lastSync = baseline.lastSync;
+    if (baseline.status === "saved" && baseline.endpoint === davUrl(settings))
+      lastSync = baseline.lastSync;
   } catch {}
   const credentialIds = await configuredCredentialIds(store.config.providers);
   return {
@@ -386,6 +387,7 @@ async function snapshot(): Promise<Snapshot> {
     sync: {
       ...settings,
       lastSync,
+      historyUnavailable: baseline.status === "unreadable",
       hasPassword: !!(await secrets.get("webdav", davScope(settings))),
     },
     recovery: store.recovery,

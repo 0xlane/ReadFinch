@@ -1,6 +1,7 @@
 import { t } from "../shared/i18n";
 import { randomUUID } from "node:crypto";
 import path from "node:path";
+import { z } from "zod";
 import type { Config } from "../shared/config";
 import { atomicWrite, readJson, digest, ConfigStore } from "./store";
 import type { SyncResult } from "../shared/api";
@@ -10,12 +11,12 @@ export type DavSettings = {
   username: string;
   remotePath: string;
 };
-type Baseline = {
-  hash: string;
-  etag: string;
-  lastSync: string;
-  endpoint: string;
-};
+const Baseline = z.object({
+  hash: z.string().regex(/^[a-f0-9]{64}$/),
+  etag: z.string(),
+  lastSync: z.string().datetime(),
+  endpoint: z.string().min(1),
+});
 type Remote = { config: Config; etag: string } | null;
 type Conflict = {
   token: string;
@@ -69,7 +70,15 @@ export class DavSync {
     return path.join(this.store.dir, "sync-baseline.json");
   }
   async state() {
-    return readJson<Baseline | null>(this.stateFile, null);
+    try {
+      const raw = await readJson<unknown>(this.stateFile, undefined);
+      if (raw === undefined) return { status: "missing" } as const;
+      return { status: "saved", ...Baseline.parse(raw) } as const;
+    } catch {
+      // A missing first-run record permits creating a remote file. An
+      // unreadable one might instead mean the user deleted it elsewhere.
+      return { status: "unreadable" } as const;
+    }
   }
   private async withConnection<T>(operation: () => Promise<T>): Promise<T> {
     if (this.busy) throw Error(t("同步或连接测试正在进行，请稍后"));
@@ -255,7 +264,10 @@ export class DavSync {
       const revision = this.store.revision;
       const remote = await this.read();
       const stored = await this.state();
-      const baseline = stored?.endpoint === this.endpoint ? stored : null;
+      const baseline =
+        stored.status === "saved" && stored.endpoint === this.endpoint
+          ? stored
+          : null;
       if (resolution) {
         const p = this.pending;
         if (
@@ -279,6 +291,16 @@ export class DavSync {
         await this.baseline(local, remote.etag);
         return { status: "synced", message: t("本机与远程配置一致。") };
       }
+      if (stored.status === "unreadable")
+        return this.conflict(
+          local,
+          remote,
+          remote
+            ? t("无法读取上次同步记录，两端配置不同。请选择保留哪一份。")
+            : t(
+                "无法读取上次同步记录，远程文件不存在。保留本机配置将创建远程文件。",
+              ),
+        );
       if (!baseline) {
         if (!remote) return this.upload(local, null);
         return this.conflict(

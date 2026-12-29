@@ -1,8 +1,8 @@
-import {defaultConfig} from "../src/shared/config";
+import { defaultConfig } from "../src/shared/config";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdtemp, readFile, readdir } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { ConfigStore, digest } from "../src/core/store";
@@ -162,7 +162,62 @@ test("an in-flight sync stays bound to its original server when settings change"
     assert.equal((await f.da.sync()).status, "synced");
     assert.equal(f.writes(), 2);
     assert.equal(JSON.parse(f.remote()!).appearance.theme, "dark");
-    assert.equal((await f.da.state())?.endpoint, endpoint);
+    const state = await f.da.state();
+    assert.equal(state.status, "saved");
+    assert.equal(state.endpoint, endpoint);
+  } finally {
+    await f.close();
+  }
+});
+test("an unreadable sync record cannot silently recreate a deleted remote file", async () => {
+  const f = await setup();
+  try {
+    assert.equal((await f.da.state()).status, "missing");
+    await f.da.sync();
+    f.deleteRemote();
+    const writes = f.writes();
+    for (const broken of ["{", "null", "{}", '{"endpoint":1}']) {
+      await writeFile(f.da.stateFile, broken);
+      assert.equal((await f.da.state()).status, "unreadable");
+      const conflict = await f.da.sync();
+      assert.equal(conflict.status, "conflict");
+      assert.equal(conflict.remoteDeleted, true);
+      assert.equal(f.writes(), writes);
+      assert.equal(f.remote(), null);
+      assert.equal(await readFile(f.da.stateFile, "utf8"), broken);
+    }
+    const conflict = await f.da.sync();
+    assert.equal((await f.da.sync("local", conflict.token)).status, "synced");
+    assert.equal(f.writes(), writes + 1);
+    assert.equal((await f.da.state()).status, "saved");
+  } finally {
+    await f.close();
+  }
+});
+test("lost sync history requires a choice for differing copies and recovers silently for matching copies", async () => {
+  const f = await setup();
+  try {
+    await f.da.sync();
+    const before = f.remote();
+    const original = JSON.parse(await readFile(f.da.stateFile, "utf8"));
+    await writeFile(f.da.stateFile, "{");
+    assert.equal((await f.da.sync()).status, "synced");
+    assert.equal((await f.da.state()).status, "saved");
+    const changed = f.a.config;
+    changed.appearance.theme = "dark";
+    await f.a.save(changed);
+    await writeFile(
+      f.da.stateFile,
+      JSON.stringify({ ...original, lastSync: "bad" }),
+    );
+    const conflict = await f.da.sync();
+    assert.equal(conflict.status, "conflict");
+    assert.equal(f.remote(), before);
+    assert.equal(f.a.config.appearance.theme, "dark");
+    assert.equal((await f.da.sync("remote", conflict.token)).status, "synced");
+    assert.equal(f.writes(), 1);
+    assert.equal(f.a.revision, original.hash);
+    assert.equal((await f.da.state()).status, "saved");
   } finally {
     await f.close();
   }

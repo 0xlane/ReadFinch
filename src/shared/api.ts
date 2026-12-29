@@ -56,6 +56,7 @@ export type Snapshot = {
     username: string;
     remotePath: string;
     lastSync?: string;
+    historyUnavailable?: boolean;
     hasPassword: boolean;
   };
   recovery?: ConfigRecovery;
