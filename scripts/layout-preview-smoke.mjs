@@ -1,0 +1,134 @@
+// Run with node --import tsx scripts/layout-preview-smoke.mjs after npm run build.
+import assert from "node:assert/strict";
+import { mkdir, writeFile } from "node:fs/promises";
+import path from "node:path";
+import { _electron as electron } from "playwright";
+import { defaultConfig } from "../src/shared/config.ts";
+
+const dir = path.resolve(".local/preview-" + Date.now());
+await mkdir(dir, { recursive: true });
+console.log(dir);
+const config = defaultConfig();
+config.appearance.language = "zh-CN";
+config.selection.automatic = false;
+for (const key in config.shortcuts) config.shortcuts[key] = "";
+for (const action of config.actions) action.shortcut = "";
+config.actions.push({
+  ...config.actions.find((a) => a.id === "dictionary"),
+  id: "preview-test",
+  name: "预览测试",
+  format: "markdown",
+  pinned: false,
+  outputSchema: [
+    {
+      id: "selected",
+      name: "原文",
+      type: "string",
+      source: "selection",
+      description: "",
+    },
+    {
+      id: "body",
+      name: "释义",
+      type: "string",
+      source: "model",
+      description: "Meaning",
+    },
+    {
+      id: "score",
+      name: "分数",
+      type: "number",
+      source: "model",
+      description: "Score",
+    },
+  ],
+  sample: {
+    selection: "An evening",
+    targetLanguage: "简体中文",
+    values: { body: "Short sample text. ".repeat(6), score: 2 },
+  },
+  layout:
+    '<article><h2>{{ ["原文"] }}</h2><p>{{ ["释义"] }}</p><b>Score · {{ ["分数"] }}</b></article>',
+});
+config.appearance.theme = "light";
+await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+const env = { ...process.env };
+delete env.ELECTRON_RUN_AS_NODE;
+const app = await electron.launch({
+  args: [".", "--settings", "--data-dir=" + dir],
+  env,
+});
+const main = await app.firstWindow();
+main.setDefaultTimeout(5000);
+const errors = [];
+main.on("pageerror", (error) => errors.push(error.message));
+const btn = (page, name) => page.getByRole("button", { name, exact: true });
+const dialog = (name) => main.getByRole("dialog", { name, exact: true });
+const preview = main.locator(".layout-field > .layout-preview");
+const studio = dialog("编辑版式");
+const inStudio = studio.locator(".layout-preview");
+const edit = async () => {
+  await btn(main, "编辑版式").click();
+  await inStudio.locator(".action-card").waitFor();
+};
+async function checkView(scope, width, theme) {
+  assert.equal(
+    await btn(scope, width + " px").getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.equal(
+    await btn(scope, theme === "dark" ? "深色预览" : "浅色预览").getAttribute(
+      "aria-pressed",
+    ),
+    "true",
+  );
+  const card = scope.locator(".preview-card");
+  assert.equal(await card.evaluate((el) => el.style.width), width + "px");
+  assert.equal(await card.getAttribute("data-theme"), theme);
+  assert.equal(await main.locator("html").getAttribute("data-theme"), "light");
+}
+try {
+  await main.locator(".settings-content").waitFor();
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", {
+      tab: "actions",
+      actionId: "preview-test",
+    }),
+  );
+  await preview.locator("h2").filter({ hasText: "An evening" }).waitFor();
+  await checkView(preview, 500, "light");
+  await btn(preview, "320 px").click();
+  await btn(preview, "深色预览").click();
+  await edit();
+  await checkView(inStudio, 320, "dark");
+  await btn(inStudio, "500 px").click();
+  await btn(inStudio, "浅色预览").click();
+  await btn(studio, "关闭").click();
+  await checkView(preview, 500, "light");
+  await edit();
+  await checkView(inStudio, 500, "light");
+  await btn(inStudio, "320 px").click();
+  await btn(inStudio, "深色预览").click();
+  await main.keyboard.press("Escape");
+  await studio.waitFor({ state: "detached" });
+  await checkView(preview, 320, "dark");
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", {
+      tab: "actions",
+      actionId: "dictionary",
+    }),
+  );
+  await main.locator(".layout-built-in-hint").waitFor();
+  await checkView(preview, 500, "light");
+  console.log(
+    "Layout preview follows the current command across the editor dialog.",
+  );
+  assert.deepEqual(errors, []);
+} catch (error) {
+  await main
+    .screenshot({ path: path.join(dir, "failure.png") })
+    .catch(() => {});
+  throw error;
+} finally {
+  await app.close();
+}

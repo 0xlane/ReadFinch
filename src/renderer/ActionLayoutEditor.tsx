@@ -61,20 +61,26 @@ function resetSample(action: Action): OutputSample {
     ),
   };
 }
+function usePreviewAppearance() {
+  const [width, setWidth] = useState(500);
+  const [theme, setTheme] = useState<"light" | "dark" | null>(null);
+  return { width, setWidth, theme, setTheme };
+}
 function Preview({
   action,
+  appearance,
   update,
   locked,
   inDialog,
 }: {
   action: Action;
+  appearance: ReturnType<typeof usePreviewAppearance>;
   update: (s: OutputSample) => void;
   locked: boolean;
   inDialog: boolean;
 }) {
-  const [width, setWidth] = useState(500),
-    [theme, setTheme] = useState<"light" | "dark" | null>(null),
-    [replay, setReplay] = useState(0),
+  const { width, setWidth, theme, setTheme } = appearance;
+  const [replay, setReplay] = useState(0),
     [count, setCount] = useState<number | null>(null),
     [edit, setEdit] = useState(false);
   const [localSample, setLocalSample] = useState<OutputSample | null>(null),
@@ -281,11 +287,13 @@ export function ActionLayoutEditor({
     [reset, setReset] = useState<TemplateId | null>(null),
     [help, setHelp] = useState(false);
   const area = useRef<LiquidHandle>(null);
+  const appearance = usePreviewAppearance();
   const value = action.layout ?? defaultLayout,
     fields = action.outputSchema!,
     preview = (inDialog: boolean) => (
       <Preview
         action={action}
+        appearance={appearance}
         locked={locked}
         inDialog={inDialog}
         update={(sample) => update({ sample })}
