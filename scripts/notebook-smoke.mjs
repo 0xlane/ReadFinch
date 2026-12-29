@@ -48,7 +48,7 @@ const examples = {
   7: { excerpt },
   8: { notebook: "取消", notebaseId: "previous-reading" },
   9: {
-    title: "X".repeat(240),
+    title: "X".repeat(235) + " Draft B",
     notebook: "A".repeat(80),
     actionName: "Z".repeat(100),
   },
@@ -688,6 +688,26 @@ try {
       "Long names and titles must stay clear of the date and arrow",
     );
     await main.screenshot({ path: path.join(dir, "long-" + width + ".png") });
+    await detail
+      .getByRole("button", { name: "Delete note", exact: true })
+      .click();
+    const preview = main.locator(".note-delete-preview");
+    assert.equal(await preview.locator("div").innerText(), examples[9].title);
+    assert.equal(
+      await preview.locator("small span").innerText(),
+      examples[9].actionName,
+    );
+    assert.ok(await preview.locator("time").innerText());
+    assert.ok(
+      await main
+        .getByRole("dialog")
+        .evaluate(
+          (el) =>
+            el.scrollHeight <= el.clientHeight + 1 &&
+            el.scrollWidth <= el.clientWidth + 1,
+        ),
+    );
+    await main.keyboard.press("Escape");
   }
   console.log(
     "Unbroken notebook and command names stay readable beside the date at both window widths",

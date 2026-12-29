@@ -8,7 +8,30 @@ import { LocalNotes } from "../src/core/local-notes";
 import { defaultConfig, parseConfig } from "../src/shared/config";
 import oldBuiltinPrompts from "../src/shared/action-default-history.json";
 import { toolbarWindowLayout } from "../src/core/toolbar-placement";
-import type { NoteInput } from "../src/shared/notes";
+import { noteDeletePreview, type NoteInput } from "../src/shared/notes";
+
+test("delete confirmation distinguishes long titles and keeps both ends of the original intact", () => {
+  const title = "同一篇阅读材料".repeat(32);
+  for (const ending of ["A", "B"]) {
+    assert.equal(
+      noteDeletePreview({ title: title + ending, source: "Reading" }),
+      title + ending,
+    );
+  }
+  const prefix = "x".repeat(159);
+  const tail = "y".repeat(79);
+  const source = prefix + "👩🏽‍💻" + "z".repeat(400) + "e\u0301" + tail;
+  for (const value of [undefined, source.slice(0, 250)]) {
+    assert.equal(
+      noteDeletePreview({ title: value, source }),
+      prefix + " … " + tail,
+    );
+  }
+  assert.equal(
+    noteDeletePreview({ source: "short original" }),
+    "short original",
+  );
+});
 
 test("complete answers are reused within TTL, scoped to actual inputs, and regeneration bypasses cache", async (t) => {
   let now = 1000,

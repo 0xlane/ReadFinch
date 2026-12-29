@@ -595,6 +595,22 @@
   background: var(--subtle);
   font-weight: 500;
 }
+.note-delete-preview small {
+  display: flex;
+  gap: 12px;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-weight: 400;
+  color: var(--muted);
+}
+.note-delete-preview small span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.note-delete-preview time {
+  flex: none;
+}
 .notes-pagination {
   display: flex;
   gap: 8px;

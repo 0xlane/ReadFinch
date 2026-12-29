@@ -9,7 +9,7 @@ import {
 } from "./action-output";
 import type { Action } from "./config";
 import { legacyBookName, resolveNoteColumns } from "./notebases";
-import { graphemePrefix } from "./names";
+import { graphemePrefix, graphemeSuffix } from "./names";
 import type { Config } from "./config";
 import { t } from "./i18n";
 import type { Interaction } from "./api";
@@ -58,6 +58,22 @@ export const NoteInputSchema = z
   })
   .strict();
 export type NoteInput = z.infer<typeof NoteInputSchema>;
+// The list only carries a short prefix. In the confirmation, keep real titles
+// intact and show both ends if the title itself was clipped from the source.
+export function noteDeletePreview({
+  title,
+  source,
+}: Pick<NoteInput, "title" | "source">) {
+  const name = title?.trim();
+  if (name && name !== noteTitle(source)?.trim()) return name;
+  const text = source.trim();
+  if (text.length <= MAX_NOTE_TITLE_LENGTH) return text;
+  return (
+    graphemePrefix(text, 160).trimEnd() +
+    " … " +
+    graphemeSuffix(text, 80).trimStart()
+  );
+}
 export function noteOutput(
   action: Action,
   source: string,

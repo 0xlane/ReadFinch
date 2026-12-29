@@ -22,6 +22,7 @@ import {
 import { getLocale, t } from "../shared/i18n";
 import {
   NOTE_PAGE_SIZE,
+  noteDeletePreview,
   type LocalNote,
   type NotePage,
   type NoteSummary,
@@ -688,7 +689,11 @@ export function LocalNotebook({
                           className="text-button danger"
                           aria-haspopup="dialog"
                           onClick={() =>
-                            setConfirming({ ...n, notebook: notebookLabel(n) })
+                            setConfirming({
+                              ...n,
+                              notebook: notebookLabel(n),
+                              source: noteDeletePreview(note),
+                            })
                           }
                         >
                           <Trash2 size={14} />
@@ -819,9 +824,17 @@ function DeleteNoteDialog({
   }
   return (
     <ActionDialog title={t("删除笔记？")} close={() => !busy && close()}>
-      <p className="note-delete-preview" dir="auto">
-        {note.source}
-      </p>
+      <div className="note-delete-preview">
+        <div dir="auto">{note.source}</div>
+        <small>
+          <span title={note.actionName}>{note.actionName}</span>
+          <time>
+            {new Date(note.created).toLocaleString(
+              document.documentElement.lang,
+            )}
+          </time>
+        </small>
+      </div>
       <p className="note-delete-warning">
         {t("将从「{0}」中删除这条笔记，删除后无法撤销。", note.notebook)}
       </p>
