@@ -112,7 +112,11 @@ async function checkLongMenu() {
     ...Array.from({ length: 10 }, (_, i) => ({
       ...template,
       id: "test-command-" + i,
-      name: "Test " + i,
+      name:
+        i === 7 || i === 8
+          ? "Translate this full passage into " +
+            (i === 7 ? "English" : "Korean")
+          : "Test " + i,
       pinned: false,
       shortcut: "",
     })),
@@ -130,6 +134,20 @@ async function checkLongMenu() {
   await until(
     () => menuWindow.evaluate((win) => win.isVisible()),
     "long menu shown",
+  );
+  for (const language of ["English", "Korean"]) {
+    const name = "Translate this full passage into " + language;
+    const command = button(popup, name);
+    assert.equal(await command.getAttribute("title"), name);
+    const label = command.locator(".toolbar-label");
+    await until(
+      async () => (await label.getAttribute("data-tail")) === language,
+      "distinct long command endings",
+    );
+    assert.equal(await label.textContent(), name);
+  }
+  check(
+    "Commands with a common prefix keep their distinguishing suffix and full tooltip",
   );
   assert.equal(
     await menuWindow.evaluate((win) => win.isFocused()),

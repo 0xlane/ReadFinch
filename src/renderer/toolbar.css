@@ -124,10 +124,19 @@
 .toolbar-command > :first-child {
   flex-shrink: 0;
 }
-.toolbar-command span:last-child {
+.toolbar-label {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  white-space: nowrap;
+}
+.toolbar-label > span {
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+}
+.toolbar-label::after {
+  content: attr(data-tail);
+  flex: none;
 }
 .toolbar-menu .toolbar-pin {
   color: var(--muted);

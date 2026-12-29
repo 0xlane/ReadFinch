@@ -21,6 +21,7 @@ import { ActionIcon, ReferenceIcon } from "./ui";
 import { speakText, stopSpeaking, useSpeechStatus } from "./speech";
 import { trackToolbarDrag } from "./toolbar-drag";
 import { navigateToolbarMenu } from "./toolbar-keyboard";
+import { ToolbarLabel } from "./ToolbarLabel";
 import { isComposing } from "./keyboard";
 
 const position = (r: ToolbarRect) => ({
@@ -58,6 +59,9 @@ export function SelectionToolbar({
   const speechToggle = useRef<() => void>(() => {});
   const itemLabel = (item: ToolbarItem) =>
     !item.action && reading ? t("停止朗读") : item.name;
+  const itemTitle = (item: ToolbarItem) =>
+    (!item.action && speech.error ? speech.error : itemLabel(item)) +
+    (item.action?.shortcut ? " · " + formatShortcut(item.action.shortcut) : "");
   const itemIcon = (item: ToolbarItem) =>
     !item.action && reading ? <Square size={15} /> : icon(item);
   const cancelDrag = useRef<(() => void) | null>(null);
@@ -240,14 +244,7 @@ export function SelectionToolbar({
                 <button
                   key={item.key}
                   aria-label={itemLabel(item)}
-                  title={
-                    (!item.action && speech.error
-                      ? speech.error
-                      : itemLabel(item)) +
-                    (item.action?.shortcut
-                      ? " · " + formatShortcut(item.action.shortcut)
-                      : "")
-                  }
+                  title={itemTitle(item)}
                   onClick={() => void run(item)}
                 >
                   {itemIcon(item)}
@@ -344,10 +341,11 @@ export function SelectionToolbar({
                 <button
                   className="toolbar-command"
                   aria-label={itemLabel(item)}
+                  title={itemTitle(item)}
                   onClick={() => void run(item)}
                 >
                   {itemIcon(item)}
-                  <span>{itemLabel(item)}</span>
+                  <ToolbarLabel name={itemLabel(item)} />
                 </button>
                 <button
                   className="toolbar-pin"
