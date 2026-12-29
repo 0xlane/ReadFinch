@@ -94,6 +94,9 @@ try {
   await reply(1);
   await button("展开原文").click();
   await button("编辑原文").click();
+  await source.fill(" ");
+  assert.ok(await button("更新结果").isDisabled());
+  assert.equal(await button("保存到本地笔记库").count(), 0);
   await source.fill("Revised draft");
   await app.evaluate(({ clipboard }) => {
     globalThis.writes = [];
@@ -139,6 +142,24 @@ try {
   assert.match(requests.at(-1)[1].content, /More formal/);
   console.log("Context keeps newlines and Ctrl+Enter submits once outside IME");
 
+  await button("保存到本地笔记库").waitFor();
+  await context.fill("More casual");
+  assert.equal(await button("保存到本地笔记库").count(), 0);
+  await button("更新结果").waitFor();
+  await panel.screenshot({ path: path.join(dir, "edited-context.png") });
+  await context.fill("More formal\n");
+  await button("保存到本地笔记库").waitFor();
+  assert.equal(await button("更新结果").count(), 0);
+  assert.equal(requests.length, 3);
+  await context.fill("More casual");
+  await button("更新结果").click();
+  await reply(4);
+  assert.match(requests.at(-1)[1].content, /More casual/);
+  await button("保存到本地笔记库").waitFor();
+  console.log(
+    "Result actions only apply to the source and context used for generation",
+  );
+
   await open("action-test", "revise");
   await panel.waitForFunction(() =>
     document.activeElement?.classList.contains("source-editor"),
@@ -147,11 +168,11 @@ try {
   await source.press("Enter");
   assert.equal(await source.inputValue(), "Test draft\n");
   await source.press("Meta+Enter");
-  await reply(4);
+  await reply(5);
   await open("empty", "translate");
   await source.fill("Translate this");
   await source.press("Control+Enter");
-  await reply(5, "translate");
+  await reply(6, "translate");
   console.log(
     "Command test focuses the editor and modified Enter targets the intended action",
   );

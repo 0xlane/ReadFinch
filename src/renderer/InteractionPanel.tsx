@@ -64,7 +64,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [result, setResult] = useState("");
   const [thinking, setThinking] = useState<ThinkingSnapshot | null>(null);
   const [thinkingRun, setThinkingRun] = useState("");
-  const [resultSource, setResultSource] = useState("");
+  const [submitted, setSubmitted] = useState<{
+    text: string;
+    context: string;
+  } | null>(null);
+  const resultSource = submitted?.text ?? "";
+  const hasEdits =
+    !!submitted && (submitted.text !== text || submitted.context !== context);
   const [phase, setPhase] = useState<
     "idle" | "running" | "done" | "cancelled" | "error"
   >("idle");
@@ -152,7 +158,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setContext("");
       setResult("");
       setThinking(null);
-      setResultSource("");
+      setSubmitted(null);
       setPhase("idle");
       setKind(value.capture ? "ocr" : "text");
       setError(value.error ?? "");
@@ -350,7 +356,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setActiveAction(action);
     setResult("");
     setThinking(null);
-    setResultSource(text);
+    setSubmitted({ text, context });
     setSavedNote("");
     setConfirmBook(false);
     setSavingNote(false);
@@ -923,7 +929,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       rows={2}
                       maxLength={100000}
                       value={context}
-                      onChange={(e) => setContext(e.target.value)}
+                      onChange={(e) => {
+                        translationIntent.current++;
+                        setContext(e.target.value);
+                      }}
                       onKeyDown={submitEditor}
                       aria-keyshortcuts={editorShortcut}
                       title={editorHint}
@@ -941,6 +950,21 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       void rememberTranslation({ sourceLanguage: value });
                     }}
                   />
+                </div>
+              )}
+              {working && hasEdits && (
+                <div className="source-changes">
+                  <span role="status">{t("输入已修改，结果尚未更新。")}</span>
+                  <button
+                    className="text-button"
+                    title={editorHint}
+                    disabled={!text.trim() || running}
+                    onClick={() =>
+                      void run(activeAction, undefined, undefined, true)
+                    }
+                  >
+                    {t("更新结果")}
+                  </button>
                 </div>
               )}
               {ocrInput && text && !ocrBusy && (
@@ -1075,7 +1099,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 )
               ) : null}
               {result && !waitingForContent && (
-                <div className="rf-inline-tools">
+                <div className="rf-inline-tools" hidden={hasEdits}>
                   <button
                     className="icon-button"
                     aria-label={t("复制结果")}
@@ -1175,7 +1199,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     )}
                 </div>
               )}
-              {confirmBook && (
+              {confirmBook && !hasEdits && (
                 <section
                   className="save-book-prompt"
                   aria-label={t("创建笔记库？")}
@@ -1220,6 +1244,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           )}
           {phase === "done" &&
             activeAction?.id === "translate" &&
+            !hasEdits &&
             cfg.noteSuggestion.enabled &&
             suggestions && (
               <NoteSuggestionCard key={suggestions.id} data={suggestions} />
