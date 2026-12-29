@@ -346,7 +346,6 @@ export function SpeechSettings({
     }
     setError("");
     try {
-      await flush();
       const forced = fallback
         ? value.defaultVoice
         : value.languageVoices[language];
@@ -363,6 +362,7 @@ export function SpeechSettings({
         examples.en;
       await speakText(sample, sampleLanguage, {
         key,
+        prepare: flush,
         voice: forced,
         config: fallback ? { ...value, languageVoices: {} } : value,
       });
@@ -382,8 +382,10 @@ export function SpeechSettings({
         type="button"
         className="secondary tts-preview"
         aria-label={label}
+        aria-pressed={playing}
+        aria-busy={playing && speech.status === "loading"}
         title={label}
-        disabled={!voices.length}
+        disabled={!playing && !voices.length}
         onKeyDown={guardToggleKey}
         onClick={() => void preview(fallback)}
       >

@@ -203,7 +203,12 @@ async function playOnlineChunk(
 export async function speakText(
   text: string,
   language?: string,
-  options: { key?: string; voice?: string; config?: SpeechConfig } = {},
+  options: {
+    key?: string;
+    voice?: string;
+    config?: SpeechConfig;
+    prepare?: () => Promise<unknown>;
+  } = {},
 ) {
   if (!text.trim()) return;
   const key = options.key ?? text;
@@ -216,6 +221,12 @@ export async function speakText(
   active = job;
   changed("loading", key);
   try {
+    // Saving a voice preview's settings can outlive its page. Register
+    // playback first so leaving, stopping or switching cancels this wait.
+    if (options.prepare) {
+      await options.prepare();
+      if (active !== job) return;
+    }
     const saved = await window.readfinch.call("speechBegin", { id: job.id });
     if (active !== job) return;
     const settings = options.config ?? saved;

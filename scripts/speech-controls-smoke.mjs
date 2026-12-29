@@ -6,6 +6,7 @@ import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { _electron as electron } from "playwright";
 import { capturePanel } from "./capture-panel.mjs";
+import { waitForConfig } from "./wait-for-config.mjs";
 import { defaultConfig } from "../src/shared/config.ts";
 import { LocalNotes } from "../src/core/local-notes.ts";
 
@@ -497,11 +498,28 @@ try {
   await main.keyboard.up("Enter");
   const stopPreview = button(main, "停止朗读");
   await stopPreview.waitFor();
+  assert.equal(await stopPreview.getAttribute("aria-busy"), "true");
+  assert.equal(await stopPreview.getAttribute("aria-pressed"), "true");
   assert.equal(speech[14].cancelled, false);
   await stopPreview.press("Enter");
   await until(() => speech[14].cancelled, "stop preview with a new press");
   assert.equal(speech.length, 15);
   console.log("Holding Enter starts only one narration or voice preview");
+  await speed.fill("19");
+  await speed.press("Enter");
+  // Leave before the save IPC can return. The edit should still be saved,
+  // but must not start a new online reading on an unrelated settings page.
+  await listen.evaluate((el) => {
+    el.click();
+    document.querySelector(".settings-sidebar nav button").click();
+  });
+  await main.locator(".tts-settings").waitFor({ state: "detached" });
+  await waitForConfig(main, (config) => config.tts.rate === 19);
+  await delay(200);
+  assert.equal(speech.length, 15);
+  console.log(
+    "Leaving during a save cancels the pending voice preview without losing the edit",
+  );
   rejectSpeech = true;
   await main.evaluate(
     (noteId) => window.readfinch.call("settingsOpen", { tab: "notes", noteId }),
