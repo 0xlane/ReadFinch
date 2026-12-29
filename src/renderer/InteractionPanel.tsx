@@ -748,6 +748,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       className="icon-button"
                       aria-label={editing ? t("完成编辑") : t("编辑原文")}
                       title={editing ? t("完成编辑") : t("编辑原文")}
+                      disabled={editing && !text}
                       onClick={editing ? () => setEditing(false) : editSource}
                     >
                       {editing ? <Check size={13} /> : <Pencil size={13} />}
@@ -859,9 +860,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     setText(event.target.value);
                   }}
                   onKeyDown={submitEditor}
-                  onBlur={() => {
-                    if (text && working) setEditing(false);
-                  }}
                 />
               ) : (
                 <div
@@ -908,11 +906,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   />
                   <button
                     className="icon-button"
-                    aria-label={t("编辑原文")}
-                    disabled={ocrBusy}
-                    onClick={editSource}
+                    aria-label={editing ? t("完成编辑") : t("编辑原文")}
+                    title={editing ? t("完成编辑") : t("编辑原文")}
+                    disabled={ocrBusy || (editing && !text)}
+                    onClick={editing ? () => setEditing(false) : editSource}
                   >
-                    <Pencil size={15} />
+                    {editing ? <Check size={15} /> : <Pencil size={15} />}
                   </button>
                 </div>
               )}

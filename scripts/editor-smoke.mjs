@@ -90,6 +90,27 @@ try {
   await button("展开原文").click();
   await button("编辑原文").click();
   await source.fill("Revised draft");
+  await app.evaluate(({ clipboard }) => {
+    globalThis.writes = [];
+    const write = async (text) => {
+      globalThis.writes.push(text);
+    };
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
+  });
+  await button("复制原文").click();
+  await panel.locator('.rf-source [title="已复制"]').waitFor();
+  assert.deepEqual(await app.evaluate(() => globalThis.writes), [
+    "Revised draft",
+  ]);
+  assert.equal(await source.inputValue(), "Revised draft");
+  await button("完成编辑").click();
+  await panel.getByText("Revised draft", { exact: true }).waitFor();
+  await button("编辑原文").click();
+  assert.equal(await source.inputValue(), "Revised draft");
+  console.log(
+    "Copy while editing succeeds on the first click and keeps the draft editable",
+  );
   await source.press("Enter");
   await reply(2);
   assert.match(requests.at(-1)[1].content, /Revised draft/);
