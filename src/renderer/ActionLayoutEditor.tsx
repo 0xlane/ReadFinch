@@ -26,6 +26,7 @@ import {
 import {
   definition,
   presetLayout,
+  restoredLayout,
   sampleTemplate,
   templateInfo,
   type TemplateId,
@@ -508,7 +509,7 @@ export function ActionLayoutEditor({
                 <button
                   className="primary"
                   onClick={() => {
-                    const layout = presetLayout(reset, fields);
+                    const layout = restoredLayout(reset, fields);
                     if (layout && layout !== value) {
                       focusAfterReset.current = true;
                       update({ layout });

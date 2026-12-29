@@ -4,6 +4,7 @@ import { Liquid } from "liquidjs";
 import {
   definition,
   presetLayout,
+  restoredLayout,
   sampleTemplate,
 } from "../src/shared/action-templates";
 
@@ -17,6 +18,35 @@ test("preview samples follow retained field IDs, not the first field or a label"
     for (const field of fields.slice(1)) {
       assert.equal(sampleTemplate([custom, { ...field, name: "Extra" }]), kind);
     }
+  }
+});
+
+test("restoring a preset appends extra fields in the current order without duplicating core fields", () => {
+  for (const kind of ["dictionary", "sentence", "polish"] as const) {
+    const { outputSchema: core, layout } = definition(kind, "en");
+    assert.equal(restoredLayout(kind, core, "en"), layout);
+    const extra = { ...core[1], id: "usage", name: "Usage <example>" };
+    const source = restoredLayout(kind, [...core, extra], "en")!;
+    assert.ok(!source.includes(extra.name));
+    const html = liquid.parseAndRenderSync(source, {
+      ...Object.fromEntries(core.map((f) => [f.name, f.id])),
+      ctx: {
+        fields: [
+          ...core.map((f) => ({ ...f, value: f.id })),
+          { id: "score", name: "Score", value: 0 },
+          { ...extra, name: "Updated <label>", value: "<tag>" },
+          { id: "empty", name: "Not present", value: "" },
+          { id: "missing", name: "Not present", value: null },
+        ],
+      },
+    });
+    const rows = html.split('class="preset-extras"')[1];
+    assert.equal((rows.match(/<section>/g) ?? []).length, 2);
+    assert.match(
+      rows,
+      /<small>Score<\/small><p>0<\/p>[\s\S]*Updated &lt;label&gt;<\/small><p>&lt;tag&gt;<\/p>/,
+    );
+    assert.doesNotMatch(rows, /Not present/);
   }
 });
 

@@ -186,9 +186,10 @@ export function snapshotOutput(action: {
 export function fieldExpression(name: string) {
   return "[" + JSON.stringify(name) + "]";
 }
-export const defaultLayout = `{% for f in ctx.fields %}{% if f.value != nil and f.value != "" %}
+export const fieldRow = `{% if f.value != nil and f.value != "" %}
 <section><small>{{ f.name }}</small><p>{{ f.value }}</p></section>
-{% endif %}{% endfor %}`;
+{% endif %}`;
+export const defaultLayout = `{% for f in ctx.fields %}${fieldRow}{% endfor %}`;
 type FieldReference = { name: string; start: number; end: number };
 const analyzer = new Liquid({ templates: {}, parseLimit: MAX_LAYOUT_LENGTH });
 

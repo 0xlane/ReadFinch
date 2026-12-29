@@ -60,6 +60,15 @@ config.actions.push({
   pinned: false,
   layout: '<b>{{ ["词条"] }}</b>',
 });
+const compact = config.actions.at(-1);
+compact.outputSchema.push({
+  id: "user-score",
+  name: "熟悉分数",
+  type: "number",
+  source: "model",
+  description: "Score",
+});
+compact.sample.values["user-score"] = 0;
 config.appearance.theme = "light";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
@@ -294,6 +303,11 @@ async function checkCompactDictionary() {
   assert.equal(await card.locator("blockquote mark").innerText(), "blossoms");
   assert.equal(await card.locator(".memory-tips").count(), 0);
   assert.equal(await card.locator("button[data-speak]").count(), 2);
+  const extras = inStudio.locator(".preset-extras");
+  assert.deepEqual(await extras.locator("small").allTextContents(), [
+    "熟悉分数",
+  ]);
+  assert.equal(await extras.locator("p").innerText(), "0");
   await waitForConfig(main, (c) => {
     const restored = c.actions.find((a) => a.id === "short-dictionary");
     return (

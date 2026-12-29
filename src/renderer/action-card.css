@@ -64,6 +64,7 @@ small {
   font-size: 0.83em;
 }
 section + section,
+.preset-extras > section:first-child,
 article > p,
 article > blockquote,
 details,

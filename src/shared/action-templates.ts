@@ -1,6 +1,7 @@
 import {
   defaultLayout,
   fieldExpression,
+  fieldRow,
   type OutputField,
   type OutputSample,
 } from "./action-output";
@@ -243,6 +244,26 @@ export function presetLayout(
   if (!marks) return;
   return `<article data-writing data-original="${source}" data-setting="${value(setting)}"
   data-marks="${value(marks)}" data-revision="${value(revision)}" data-summary="${value(summary)}"></article>`;
+}
+
+// Add custom fields only on an explicit reset. Existing layouts and saved
+// cards may intentionally hide model data and must keep doing so.
+export function restoredLayout(
+  kind: TemplateId,
+  fields: OutputField[],
+  locale: Locale = getLocale(),
+) {
+  const layout = presetLayout(kind, fields, locale);
+  if (!layout || kind === "blank") return layout;
+  const used = specs[kind].map(([id]) => id);
+  if (fields.every((field) => used.includes(field.id))) return layout;
+  // Read from ctx.fields so renames and moves retain the current labels
+  // and order, and an arbitrary custom name never becomes Liquid source.
+  const skip = used.map((id) => `f.id == "${id}"`).join(" or ");
+  return `${layout}
+<div class="preset-extras">
+{% for f in ctx.fields %}{% unless ${skip} %}${fieldRow}{% endunless %}{% endfor %}
+</div>`;
 }
 
 /** v0.10 built-in markup, retained only to recognize untouched settings during upgrade. */
