@@ -70,7 +70,7 @@ const specs: Record<TemplateId, Spec[]> = {
     [
       "dictionary-context-term",
       "句中词形",
-      "句中出现的原文片段，编码成 JSON 数组字符串，每项包含 text。",
+      '仅标出例句中属于词条的实际词形，保留原有大小写和变形。按原文顺序编码成 JSON 数组字符串。分离的词组分别逐字引用各部分，跳过中间的其他词，例如 put it on 中的 put on 写作 [{"text":"put"},{"text":"on"}]。同一片段多次出现时，用 occurrence 指明符合本义的是第几次，从 1 开始计数。',
       '[{"text":"blossoms"}]',
     ],
     [

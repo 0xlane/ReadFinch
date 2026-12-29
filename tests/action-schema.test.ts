@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { defaultConfig, parseConfig } from "../src/shared/config";
 import { definition } from "../src/shared/action-templates";
+import { localizeBuiltinAction } from "../src/shared/action-language";
+import history from "../src/shared/action-default-history.json";
+import { locateAnnotations } from "../src/shared/annotations";
 import {
   defaultLayout,
   displayFields,
@@ -75,6 +78,34 @@ test("templates ship their actual fields; upgrades preserve customized legacy co
   assert.equal(upgraded.outputSchema, undefined);
   assert.deepEqual(parseConfig(JSON.stringify(cfg)), cfg);
   assert.equal(definition("blank").outputSchema.length, 1);
+});
+test("dictionary prompts isolate separated parts and disambiguate repeated forms without overwriting custom hints", () => {
+  const id = "dictionary-context-term";
+  for (const locale of ["zh-CN", "en"] as const) {
+    const action = defaultConfig().actions.find((a) => a.id === "dictionary")!;
+    const field = action.outputSchema!.find((f) => f.id === id)!;
+    field.description = history[locale].dictionary.outputSchema.find(
+      (f) => f.id === id,
+    )!.description;
+    const current = () =>
+      localizeBuiltinAction(action, locale, "English").outputSchema!.find(
+        (f) => f.id === id,
+      )!;
+    const hint = current().description;
+    assert.match(hint, /occurrence/);
+    const example = hint.match(/\[\{.*?\}\]/)?.[0];
+    assert.deepEqual(
+      locateAnnotations("put it on", example).map((part) => part.text),
+      ["put", "on"],
+    );
+    field.description += " My own notes.";
+    assert.equal(current().description, field.description);
+  }
+  const example = "I read a book and then went online to book a room.";
+  assert.equal(
+    locateAnnotations(example, [{ text: "book", occurrence: 2 }])[0].start,
+    example.lastIndexOf("book"),
+  );
 });
 test("contracts validate localized names, numbers, nullable fields and the untouched selection; placeholders expand only once", () => {
   const vars = {

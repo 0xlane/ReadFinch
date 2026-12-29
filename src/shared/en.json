@@ -1033,7 +1033,7 @@
   "语境中的词性，例如 noun 或 verb。": "Part of speech in context, such as noun or verb.",
   "用 {{targetLanguage}} 简明解释语境中的含义。": "Briefly explain the contextual meaning in {{targetLanguage}}.",
   "从补充的上下文摘录含有该词的完整句；没有时给出一个简短例句。": "Quote a sentence containing the term from the supplied context or give a short example.",
-  "句中出现的原文片段，编码成 JSON 数组字符串，每项包含 text。": "Encode the exact quoted spans as a JSON array string of objects with a text property.",
+  "仅标出例句中属于词条的实际词形，保留原有大小写和变形。按原文顺序编码成 JSON 数组字符串。分离的词组分别逐字引用各部分，跳过中间的其他词，例如 put it on 中的 put on 写作 [{\"text\":\"put\"},{\"text\":\"on\"}]。同一片段多次出现时，用 occurrence 指明符合本义的是第几次，从 1 开始计数。": "Quote only the term as it appears in the example sentence, preserving case and inflection. Encode a JSON array as a string in reading order. For separated parts, omit intervening words, e.g. for put on in put it on use [{\"text\":\"put\"},{\"text\":\"on\"}]. For repeated spans set occurrence to the 1-based index of the one with the intended meaning.",
   "用 {{targetLanguage}} 翻译这个句子。": "Translate the sentence into {{targetLanguage}}.",
   "最多三条真正有帮助的记忆方法，每条单独一行。": "Give up to three helpful memory tips, one per line.",
   "CEFR 难度等级，未知时为 null。": "CEFR difficulty level, or null if unknown.",
