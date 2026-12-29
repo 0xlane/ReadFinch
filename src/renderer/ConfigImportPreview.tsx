@@ -93,6 +93,52 @@ function ItemList<T extends Named>({
   );
 }
 
+function ShortcutChanges({ preview }: { preview: ImportPreview }) {
+  const rows = preview.shortcuts;
+  if (!rows.length) return null;
+  const active = rows.filter((row) => row.key);
+  const added = active.filter((row) => !row.previous).length;
+  const changed = active.filter(
+    (row) => row.previous && row.previous !== row.key,
+  ).length;
+  const retained = (row: (typeof rows)[number]) =>
+    row.localOnly && !preview.backup;
+  const onReplace = rows.filter(retained).length;
+  const disabled = rows.length - active.length - onReplace;
+  const summary = [
+    added ? t("新增 {0}", added) : "",
+    changed ? t("更新 {0}", changed) : "",
+  ].filter(Boolean);
+  return (
+    <details className="import-shortcuts">
+      <summary>
+        {t("快捷键")} ({active.length}){" "}
+        {!!summary.length && <span>{summary.join(" · ")}</span>}{" "}
+        {!!disabled && <strong>{t("将停用 {0}", disabled)}</strong>}{" "}
+        {!!onReplace && <strong>{t("仅替换时停用 {0}", onReplace)}</strong>}
+      </summary>
+      {rows.map((row) => (
+        <div className="import-item" key={row.id}>
+          <bdi>{row.name}</bdi>
+          <div className="inline">
+            {row.previous && row.previous !== row.key && (
+              <>
+                <kbd>{row.previous}</kbd> →{" "}
+              </>
+            )}
+            {row.key ? (
+              <kbd>{row.key}</kbd>
+            ) : (
+              <strong>{retained(row) ? t("仅替换时停用") : t("将停用")}</strong>
+            )}
+          </div>
+        </div>
+      ))}
+      {!!active.length && <p>{t("应用后会检查系统快捷键占用情况。")}</p>}
+    </details>
+  );
+}
+
 export function ConfigImportPreview({
   preview,
   local,
@@ -164,20 +210,7 @@ export function ConfigImportPreview({
       <ItemList title={t("指令")} items={actions} label={actionLabel} />
       <ItemList title={t("笔记本")} items={books} />
       <ConfigSettingChanges local={local} incoming={config} />
-      {preview.shortcuts.length > 0 && (
-        <details>
-          <summary>
-            {t("快捷键")} ({preview.shortcuts.length})
-          </summary>
-          {preview.shortcuts.map(({ name, key }) => (
-            <div className="import-item" key={key}>
-              <kbd>{key}</kbd>
-              <bdi>{name}</bdi>
-            </div>
-          ))}
-          <p>{t("应用后会检查系统快捷键占用情况。")}</p>
-        </details>
-      )}
+      <ShortcutChanges preview={preview} />
       {removedApps.length > 0 && (
         <details>
           <summary>

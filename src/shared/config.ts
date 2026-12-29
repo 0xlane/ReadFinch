@@ -1376,11 +1376,40 @@ export function promptVariables(
       ] ?? "",
   );
 }
-export function shortcutPreview(config: Config, platform: string) {
-  return shortcutBindings(config).map(({ label, key, actionId }) => ({
-    name: actionId ? actionLabel({ id: actionId, name: label }) : label,
-    key: formatShortcut(key, platform),
-  }));
+export function shortcutPreview(
+  config: Config,
+  platform: string,
+  local?: Config,
+) {
+  const old = new Map(
+    (local ? shortcutBindings(local) : []).map((binding) => [
+      binding.id,
+      binding,
+    ]),
+  );
+  const active = shortcutBindings(config);
+  const bindings = new Map(active.map((binding) => [binding.id, binding]));
+  const actions = new Set(config.actions.map((a) => a.id));
+  return [...new Map([...old, ...bindings]).values()].map(
+    ({ id, label, actionId }) => {
+      const before = old.get(id)?.key;
+      const after = bindings.get(id)?.key;
+      const key = after ? formatShortcut(after, platform) : "";
+      return {
+        id,
+        name: actionId ? actionLabel({ id: actionId, name: label }) : label,
+        key,
+        previous: !before
+          ? ""
+          : after &&
+              shortcutIdentity(before, platform) ===
+                shortcutIdentity(after, platform)
+            ? key
+            : formatShortcut(before, platform),
+        localOnly: !!actionId && !actions.has(actionId),
+      };
+    },
+  );
 }
 export function cleanupLines(text: string) {
   return text

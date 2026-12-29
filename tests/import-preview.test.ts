@@ -4,7 +4,12 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { ConfigStore } from "../src/core/store";
-import { defaultConfig, mergeConfig, parseConfig } from "../src/shared/config";
+import {
+  defaultConfig,
+  mergeConfig,
+  parseConfig,
+  shortcutPreview,
+} from "../src/shared/config";
 
 async function fixture() {
   const dir = await mkdtemp(path.join(os.tmpdir(), "readfinch-preview-"));
@@ -12,6 +17,42 @@ async function fixture() {
   await store.init();
   return store;
 }
+
+test("shortcut preview tracks cleared bindings, disabled commands and replace-only losses by ID", () => {
+  const local = defaultConfig();
+  const incoming = structuredClone(local);
+  incoming.shortcuts.input = "Control+Shift+I";
+  incoming.shortcuts.selection = "";
+  incoming.actions[1].enabled = false;
+  incoming.actions.pop();
+  const rows = shortcutPreview(parseConfig(incoming), "win32", local);
+  const row = (id: string) => rows.find((b) => b.id === id)!;
+  assert.equal(row("input").previous, "Alt + A");
+  assert.equal(row("input").key, "Ctrl + Shift + I");
+  assert.equal(row("selection").previous, "Ctrl + Shift + Space");
+  assert.equal(row("selection").key, "");
+  assert.equal(row("action:dictionary").localOnly, false);
+  assert.equal(row("action:dictionary").key, "");
+  assert.equal(row("action:polish").localOnly, true);
+  assert.equal(row("action:polish").key, "");
+  assert.equal(row("action:polish").previous, "Alt + Shift + W");
+  assert.equal(new Set(rows.map((row) => row.id)).size, rows.length);
+});
+
+test("equivalent platform modifier aliases have no visible shortcut change", () => {
+  const local = defaultConfig(),
+    incoming = defaultConfig();
+  for (const [platform, alias] of [
+    ["win32", "Ctrl"],
+    ["darwin", "Cmd"],
+  ]) {
+    incoming.shortcuts.selection = alias + "+Shift+Space";
+    const binding = shortcutPreview(incoming, platform, local).find(
+      (b) => b.id === "selection",
+    )!;
+    assert.equal(binding.key, binding.previous);
+  }
+});
 
 test("a matching file and an unchanged merge are distinguished before writing a backup", async () => {
   const store = await fixture();

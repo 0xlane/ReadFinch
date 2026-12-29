@@ -16,7 +16,8 @@
   color: var(--muted);
   margin-left: 12px;
 }
-.config-import summary span + strong {
+.config-import summary span + strong,
+.config-import .import-shortcuts summary strong {
   margin-left: 12px;
 }
 .config-import strong {
@@ -36,6 +37,12 @@
   margin: 0 0 8px 14px;
   color: var(--muted);
 }
-.config-import .inline {
+.config-import .import-shortcuts .import-item {
+  justify-content: space-between;
+}
+.import-shortcuts .inline {
+  justify-content: flex-end;
+}
+.config-import > .inline {
   margin-top: 14px;
 }

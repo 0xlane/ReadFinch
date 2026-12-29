@@ -126,7 +126,13 @@ export type ImportPreview = {
   fileName: string;
   revision: string;
   config: Config;
-  shortcuts: { name: string; key: string }[];
+  shortcuts: {
+    id: string;
+    name: string;
+    key: string;
+    previous: string;
+    localOnly: boolean;
+  }[];
   missingProviderIds: string[];
   identical: boolean;
   mergeUnchanged: boolean;

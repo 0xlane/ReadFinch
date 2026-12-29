@@ -2850,6 +2850,7 @@ async function handle(
       const { config } = preview;
       const ids = await configuredCredentialIds(config.providers);
       if (request !== importRequest) return null;
+      const local = store.config;
       pendingImport = { token: randomUUID(), ...preview };
       return {
         ...pendingImport,
@@ -2859,10 +2860,10 @@ async function handle(
         config: localizeBuiltinConfig(
           config,
           interfaceLocale(),
-          store.config.defaults.targetLanguage,
+          local.defaults.targetLanguage,
         ),
         fileName,
-        shortcuts: shortcutPreview(config, process.platform),
+        shortcuts: shortcutPreview(config, process.platform, local),
         missingProviderIds: config.providers
           .filter((p) => p.enabled && missingProviderKey(p, ids))
           .map((p) => p.id),
