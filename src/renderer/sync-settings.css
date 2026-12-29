@@ -1,0 +1,17 @@
+.settings-card.conflict {
+  scroll-margin-top: 12px;
+  overflow-wrap: anywhere;
+  outline: none;
+}
+.settings-card.conflict h3 {
+  margin: 6px 0;
+}
+.settings-card.conflict > .inline {
+  margin-top: 14px;
+}
+.settings-card.conflict .helper {
+  margin-bottom: 0;
+}
+.sync-feedback {
+  margin: 12px 0 0;
+}

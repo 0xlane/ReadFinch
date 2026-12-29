@@ -17,6 +17,7 @@ import { ModelDirectory } from "../shared/model-directory";
 import { bundledDirectory } from "../shared/model-capabilities";
 import { ProviderSelect } from "./ProviderSelect";
 import { ConfigImportPreview } from "./ConfigImportPreview";
+import { SyncSettings } from "./SyncSettings";
 import { ConfigBackups } from "./ConfigBackups";
 import { Providers } from "./Providers";
 import { ProviderKeyField } from "./ProviderKeyField";
@@ -55,11 +56,10 @@ import type {
   Snapshot,
   ImportPreview,
   ConfigBackup,
-  SyncResult,
   SettingsTab,
   SettingsLocation,
 } from "../shared/api";
-import { Field, Toggle, Badge, LanguageSelect } from "./ui";
+import { Field, Toggle, LanguageSelect } from "./ui";
 import { LocalNotebook } from "./LocalNotebook";
 import { Actions } from "./Actions";
 import { About } from "./About";
@@ -265,7 +265,6 @@ export function Settings({
   const chooseFile = useRef<HTMLButtonElement>(null);
   const backupTrigger = useRef<HTMLButtonElement | null>(null);
   const [sync, setSync] = useState({ ...snapshot.sync, password: "" });
-  const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
   const [visionResult, setVisionResult] = useState({
     text: "",
     complete: false,
@@ -1311,164 +1310,15 @@ export function Settings({
               </p>
             </div>
           </div>
-          <section className="settings-card">
-            <div className="setting-row">
-              <div>
-                <h3>{t("启用 WebDAV 同步")}</h3>
-                <p>{t("按需手动同步，默认关闭。")}</p>
-              </div>
-              <Toggle
-                label={t("启用 WebDAV 同步")}
-                checked={sync.enabled}
-                onChange={(v) => setSync({ ...sync, enabled: v })}
-              />
-            </div>
-            <Field
-              label={t("服务器地址")}
-              hint={t("使用 HTTPS。服务器上的父目录需要预先建立。")}
-            >
-              <input
-                placeholder="https://dav.example.com/"
-                value={sync.url}
-                onChange={(e) => setSync({ ...sync, url: e.target.value })}
-              />
-            </Field>
-            <div className="form-grid">
-              <Field label={t("用户名")}>
-                <input
-                  autoComplete="off"
-                  value={sync.username}
-                  onChange={(e) =>
-                    setSync({ ...sync, username: e.target.value })
-                  }
-                />
-              </Field>
-              <Field label={t("密码 / 应用密码")}>
-                <input
-                  type="password"
-                  autoComplete="off"
-                  placeholder={
-                    snapshot.sync.hasPassword
-                      ? t("已保存，留空保持不变")
-                      : t("输入应用密码")
-                  }
-                  value={sync.password}
-                  onChange={(e) =>
-                    setSync({ ...sync, password: e.target.value })
-                  }
-                />
-              </Field>
-            </div>
-            <Field label={t("远程配置路径")}>
-              <input
-                value={sync.remotePath}
-                onChange={(e) =>
-                  setSync({ ...sync, remotePath: e.target.value })
-                }
-              />
-            </Field>
-            <div className="inline">
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() =>
-                  void perform(async () => {
-                    await saveDav();
-                    setMessage(await window.readfinch.call("testSync"));
-                  })
-                }
-              >
-                {t("测试连接")}
-              </button>
-              <button
-                className="primary"
-                disabled={busy || !sync.enabled}
-                onClick={() =>
-                  void perform(async () => {
-                    await saveDav();
-                    const result = await window.readfinch.call("sync", {});
-                    setSyncResult(result);
-                    setMessage(result.message);
-                  })
-                }
-              >
-                <RefreshCw size={16} className={busy ? "spin" : ""} />
-                {t("立即同步")}
-              </button>
-            </div>
-            {snapshot.sync.historyUnavailable ? (
-              <p className="alert" role="status">
-                {t(
-                  "无法读取上次同步记录。下次同步时，若两端配置不同，需先选择保留哪一份。",
-                )}
-              </p>
-            ) : (
-              <p className="helper">
-                {t("上次成功同步：")}
-                {snapshot.sync.lastSync
-                  ? new Date(snapshot.sync.lastSync).toLocaleString()
-                  : t("尚未同步")}
-              </p>
-            )}
-          </section>
-          {syncResult?.status === "conflict" && (
-            <section className="settings-card conflict">
-              <Badge tone="amber">{t("需要选择")}</Badge>
-              <h3>{t("两份配置，都已保留。")}</h3>
-              <p>{syncResult.message}</p>
-              <div className="conflict-columns">
-                <div>
-                  <h4>{t("这台设备")}</h4>
-                  <p>
-                    {syncResult.local?.actions.length} {t("个指令 ·")}{" "}
-                    {syncResult.local?.providers.length} {t("个服务商")}
-                  </p>
-                  <pre>{JSON.stringify(syncResult.local, null, 2)}</pre>
-                </div>
-                <div>
-                  <h4>{t("远程设备")}</h4>
-                  <p>
-                    {syncResult.remoteDeleted
-                      ? t("远程文件已删除")
-                      : t(
-                          "{0} 个指令 · {1} 个服务商",
-                          syncResult.remote?.actions.length,
-                          syncResult.remote?.providers.length,
-                        )}
-                  </p>
-                  <pre>{JSON.stringify(syncResult.remote, null, 2)}</pre>
-                </div>
-              </div>
-              <div className="inline">
-                {(["local", "remote"] as const).map((choice) => (
-                  <button
-                    className={choice === "local" ? "primary" : "secondary"}
-                    key={choice}
-                    disabled={
-                      busy || (choice === "remote" && syncResult.remoteDeleted)
-                    }
-                    onClick={() =>
-                      void perform(async () => {
-                        const result = await window.readfinch.call("sync", {
-                          resolution: choice,
-                          token: syncResult.token,
-                        });
-                        setSyncResult(result);
-                        setMessage(result.message);
-                      })
-                    }
-                  >
-                    {choice === "local" ? t("保留本机配置") : t("使用远程配置")}
-                  </button>
-                ))}
-              </div>
-              <p className="helper">
-                {t(
-                  "应用前会重新检查远程版本。备份可在本机数据目录的 backups 中找到。",
-                )}
-              </p>
-            </section>
-          )}
+          <SyncSettings
+            saved={snapshot.sync}
+            sync={sync}
+            change={setSync}
+            busy={busy}
+            perform={perform}
+            saveDav={saveDav}
+            saveConfig={save}
+          />
         </>
       )}
       {tab === "config" && (

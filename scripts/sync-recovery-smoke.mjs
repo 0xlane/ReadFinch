@@ -80,6 +80,21 @@ try {
     );
   const button = (name) => main.getByRole("button", { name, exact: true });
   await main.locator(".settings-content").waitFor();
+  await (await app.browserWindow(main)).evaluate((w) => w.setSize(760, 560));
+  async function inView(locator) {
+    assert.ok(
+      await locator.evaluate((el) => {
+        const rect = el.getBoundingClientRect();
+        const pane = el.closest(".settings-content").getBoundingClientRect();
+        return (
+          rect.top >= pane.top - 1 &&
+          rect.bottom <= pane.bottom + 1 &&
+          rect.left >= pane.left - 1 &&
+          rect.right <= pane.right + 1
+        );
+      }),
+    );
+  }
   const before = await call("snapshot");
   assert.equal(before.sync.historyUnavailable, true);
   assert.equal(before.sync.lastSync, undefined);
@@ -91,26 +106,65 @@ try {
   await warning.scrollIntoViewIfNeeded();
   await main.screenshot({ path: path.join(dir, "history.png") });
   assert.deepEqual(requests, []);
-  await button("立即同步").click();
+  const sync = button("立即同步");
+  await sync.click();
   const conflict = main.locator(".settings-card.conflict");
-  await conflict.waitFor();
+  const focused = main.locator(".settings-card.conflict:focus");
+  await focused.waitFor();
   await main.screenshot({ path: path.join(dir, "on-conflict.png") });
   assert.deepEqual(requests, ["GET"]);
   assert.equal(await readFile(historyFile, "utf8"), invalid);
   assert.equal(await readFile(settingsFile, "utf8"), current);
   assert.equal(remote, undefined);
-  await conflict.scrollIntoViewIfNeeded();
+  assert.ok(await conflict.evaluate((el) => document.activeElement === el));
+  await inView(button("创建远程文件"));
+  assert.equal(await button("使用远程配置").count(), 0);
+  assert.equal(await main.locator(".alert.success").count(), 0);
+  await main.keyboard.press("Escape");
+  await conflict.waitFor({ state: "hidden" });
+  assert.ok(await sync.evaluate((el) => document.activeElement === el));
+  await inView(sync);
+  assert.deepEqual(requests, ["GET"]);
+
+  await sync.click();
+  await conflict.waitFor();
+  const url = main.getByPlaceholder("https://dav.example.com/");
+  await url.fill(device.url + "/other");
+  await conflict.waitFor({ state: "hidden" });
+  await url.fill(device.url);
+  assert.deepEqual(requests, ["GET", "GET"]);
+  await sync.press("Enter");
+  await focused.waitFor();
   await main.screenshot({ path: path.join(dir, "missing.png") });
-  assert.ok(await button("使用远程配置").isDisabled());
-  await button("保留本机配置").click();
+  await button("创建远程文件").click();
   await conflict.waitFor({ state: "hidden" });
   await warning.waitFor({ state: "hidden" });
-  assert.deepEqual(requests, ["GET", "GET", "PUT", "GET"]);
+  assert.deepEqual(requests, ["GET", "GET", "GET", "GET", "PUT", "GET"]);
+  await inView(main.locator(".sync-feedback"));
   const after = await call("snapshot");
   assert.equal(after.sync.historyUnavailable, false);
   assert.ok(after.sync.lastSync);
+  const synced = await main.locator("#webdav-settings .helper").innerText();
+  assert.ok(
+    synced.includes(new Date(after.sync.lastSync).toLocaleString("zh-CN")),
+  );
   assert.equal(after.revision, before.revision);
   assert.equal(JSON.parse(remote).providers[0].name, "Local model");
+  // A failed connection test must not put Enter on the sync button.
+  const test = button("测试连接");
+  const good = remote;
+  remote = "{";
+  await test.click();
+  const failure = main.locator(".sync-feedback[role=alert]");
+  await failure.waitFor();
+  await inView(failure);
+  await main.screenshot({ path: path.join(dir, "test-failed.png") });
+  assert.ok(await test.evaluate((el) => document.activeElement === el));
+  remote = good;
+  await main.keyboard.press("Enter");
+  await main.locator(".sync-feedback.success").waitFor();
+  assert.deepEqual(requests.slice(6), ["GET", "GET"]);
+  assert.ok(await test.evaluate((el) => document.activeElement === el));
   assert.deepEqual(errors, []);
   console.log(
     "Unreadable history keeps startup available and requires a choice before creating a missing remote file.",
