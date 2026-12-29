@@ -1,7 +1,19 @@
+import type { KeyboardEvent as ReactKeyboardEvent } from "react";
+
 // Chromium can report the candidate-confirmation key after compositionend.
 // In that case the IME still owns the key even though isComposing is false.
 export function isComposing(event: KeyboardEvent) {
   return event.isComposing || event.keyCode === 229;
+}
+
+// Native buttons turn held Enter into repeated clicks. A toggle that
+// starts a request should react once until the key is released.
+export function guardToggleKey(event: ReactKeyboardEvent<HTMLButtonElement>) {
+  if (
+    (event.key === "Enter" || event.key === " ") &&
+    (event.repeat || isComposing(event.nativeEvent))
+  )
+    event.preventDefault();
 }
 
 export function selectedReadingRange(selection = document.getSelection()) {

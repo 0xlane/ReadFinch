@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import type { Config } from "../shared/config";
 import { t } from "../shared/i18n";
-import { isComposing } from "./keyboard";
+import { guardToggleKey, isComposing } from "./keyboard";
 import {
   OnlineVoiceIdSchema,
   onlineVoices,
@@ -384,6 +384,7 @@ export function SpeechSettings({
         aria-label={label}
         title={label}
         disabled={!voices.length}
+        onKeyDown={guardToggleKey}
         onClick={() => void preview(fallback)}
       >
         {playing ? <Square size={14} /> : <Play size={14} />}

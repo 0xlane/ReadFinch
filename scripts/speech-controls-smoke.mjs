@@ -343,8 +343,13 @@ try {
   assert.equal(await stop.getAttribute("aria-pressed"), "true");
   await stop.press("Space");
   await until(() => speech[5].cancelled, "stop while preparing sentence");
-  await sentence.press("Enter");
+  await sentence.focus();
+  await main.keyboard.down("Enter");
   await until(() => speech.length === 7, "second sentence request");
+  await main.keyboard.down("Enter");
+  await main.keyboard.up("Enter");
+  assert.equal(await stop.getAttribute("aria-busy"), "true");
+  assert.equal(speech[6].cancelled, false);
   await preview("dictionary");
   await until(() => speech[6].cancelled, "leaving the sentence stops reading");
   console.log(
@@ -483,6 +488,21 @@ try {
   await language.waitFor();
   assert.equal(await language.inputValue(), "zh");
   await issue.waitFor({ state: "detached" });
+  rejectSpeech = false;
+  const listen = button(main, "试听语言语音");
+  await listen.focus();
+  await main.keyboard.down("Enter");
+  await until(() => speech.length === 15, "preview the active voice");
+  await main.keyboard.down("Enter");
+  await main.keyboard.up("Enter");
+  const stopPreview = button(main, "停止朗读");
+  await stopPreview.waitFor();
+  assert.equal(speech[14].cancelled, false);
+  await stopPreview.press("Enter");
+  await until(() => speech[14].cancelled, "stop preview with a new press");
+  assert.equal(speech.length, 15);
+  console.log("Holding Enter starts only one narration or voice preview");
+  rejectSpeech = true;
   await main.evaluate(
     (noteId) => window.readfinch.call("settingsOpen", { tab: "notes", noteId }),
     noteId,

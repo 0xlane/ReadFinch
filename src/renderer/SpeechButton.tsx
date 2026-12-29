@@ -1,6 +1,7 @@
 import { LoaderCircle, Square, Volume2 } from "lucide-react";
 import { useEffect, useId } from "react";
 import { t } from "../shared/i18n";
+import { guardToggleKey } from "./keyboard";
 import {
   clearSpeechError,
   speakText,
@@ -43,6 +44,7 @@ export function SpeechButton({
       aria-busy={loading}
       aria-pressed={playing}
       disabled={!playing && !text.trim()}
+      onKeyDown={guardToggleKey}
       onClick={() =>
         playing ? stopSpeaking(key) : void speakText(text, language, { key })
       }
