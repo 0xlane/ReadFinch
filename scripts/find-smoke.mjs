@@ -36,14 +36,14 @@ const server = createServer(async (req, res) => {
       delta({ content: "Another line.\n".repeat(60) + "Third NEEDLE." });
       done();
     };
-  } else if (requests === 2) {
+  } else if (requests === 2 || requests === 3) {
     delta({
       content: JSON.stringify({
         词条: "serendipity",
         句中词形: null,
         音标: null,
         词性: "noun",
-        释义: "意外发现美好事物的机缘。",
+        释义: requests === 2 ? "意外发现美好事物的机缘。" : "重新生成的释义。",
         句子: null,
         句子翻译: null,
         难度: "C1",
@@ -51,7 +51,7 @@ const server = createServer(async (req, res) => {
       }),
     });
     done();
-  } else if (requests === 3) {
+  } else if (requests === 4) {
     delta({
       content: JSON.stringify({
         场合: "日常表达",
@@ -306,6 +306,38 @@ try {
   assert.equal(requests, 2);
   console.log(
     "Selected text seeds the query and each result owns its own find bar, including dictionary cards",
+  );
+  await app.evaluate(({ clipboard }) => {
+    const write = async (text) => {
+      globalThis.copied = text;
+    };
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
+  });
+  assert.match(await selectAll(), /意外发现美好事物的机缘/);
+  await button("重新生成").click();
+  await panel.getByText("重新生成的释义。", { exact: true }).waitFor();
+  await button("重新生成").waitFor();
+  // Dispatch a synthetic shortcut so a regression cannot touch the OS clipboard.
+  const handled = await panel.evaluate(
+    (mac) =>
+      !document.activeElement.dispatchEvent(
+        new KeyboardEvent("keydown", {
+          key: "c",
+          ctrlKey: !mac,
+          metaKey: mac,
+          cancelable: true,
+          bubbles: true,
+        }),
+      ),
+    mac,
+  );
+  assert.ok(handled, "Discarded cards must not block copying a new result");
+  await panel.locator('.rf-result [title="已复制"]').waitFor();
+  assert.match(await app.evaluate(() => globalThis.copied), /重新生成的释义/);
+  assert.match(await selectAll(), /重新生成的释义/);
+  console.log(
+    "Regeneration releases the previous card's selection for copy and select all",
   );
   await open(
     "action-test",

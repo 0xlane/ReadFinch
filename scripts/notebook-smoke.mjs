@@ -136,6 +136,11 @@ try {
   );
   assert.match(mapped, /Mapped translation/);
   assert.doesNotMatch(mapped, /Passage|Fixture|偏好设置|笔记库/);
+  // Opening another note can detach a selected shadow tree before Chromium
+  // moves the selection. The first shortcut must target the new note.
+  await open(ids[4]);
+  await detail.locator(".rf-translation").waitFor();
+  assert.equal(await selectAll(), literal);
   await main.evaluate(() => getSelection().removeAllRanges());
   await main.keyboard.press("ArrowDown");
   await main.locator('.note-row[aria-expanded="false"]:focus').waitFor();

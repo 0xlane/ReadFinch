@@ -6,8 +6,11 @@ export function isComposing(event: KeyboardEvent) {
 
 function selectedNode() {
   const selection = document.getSelection();
-  const node = selection?.anchorNode;
-  if (!node || selection.isCollapsed) return null;
+  if (!selection || selection.isCollapsed) return null;
+  const node = selection.anchorNode;
+  // A removed shadow card can still own a non-collapsed document selection.
+  // Its range has no visible text and must not claim Select All or Copy.
+  if (!node?.isConnected || !selection.focusNode?.isConnected) return null;
   // Chromium retains the range when the reader folds selected reasoning.
   const hidden = (node instanceof Element ? node : node.parentElement)?.closest(
     "[hidden], [inert]",
