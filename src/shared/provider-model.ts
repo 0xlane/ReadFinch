@@ -29,25 +29,25 @@ export function chooseProviderModel(
   custom: boolean,
   directory = bundledDirectory,
 ): TextProfile {
-  const customModel = custom;
+  const selected = {
+    ...provider,
+    model,
+    customModel: custom,
+    builtinModel: custom
+      ? provider.builtinModel ||
+        (!provider.customModel && provider.model
+          ? provider.model
+          : defaultProviderModel(provider.preset).model)
+      : model,
+  };
+  // Toggling how the same ID is entered must not accept a pending directory change.
+  if (model === provider.model) return selected;
   return withCatalogMatch(
     {
-      ...provider,
-      model,
-      customModel,
-      ...(model !== provider.model
-        ? {
-            modelKind: undefined,
-            catalogMatch: undefined,
-            speechProtocol: undefined,
-          }
-        : {}),
-      builtinModel: customModel
-        ? provider.builtinModel ||
-          (!provider.customModel && provider.model
-            ? provider.model
-            : defaultProviderModel(provider.preset).model)
-        : model,
+      ...selected,
+      modelKind: undefined,
+      catalogMatch: undefined,
+      speechProtocol: undefined,
     },
     directory,
   );

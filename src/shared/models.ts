@@ -7,6 +7,7 @@ import { isTranslationOnly, supportsSpeech } from "./provider-presets";
 import {
   bundledDirectory,
   modelKind,
+  withCatalogMatch,
   type ModelKind,
 } from "./model-capabilities";
 export { BUILTIN_MODELS, supportsImages } from "./model-catalog";
@@ -42,10 +43,10 @@ export function modelOptions(
   const p = config.providers.find((p) => p.id === providerId);
   if (!p) return [];
   const info = (id: string, source: ModelInfo["source"]): ModelInfo => {
-    const kind = modelKind(
-      id === p.model ? p : { preset: p.preset, model: id },
-      directory,
-    );
+    const kind =
+      id === p.model
+        ? modelKind(p)
+        : modelKind({ preset: p.preset, model: id }, directory);
     return { id, kind, vision: kind === "vision", source };
   };
   if (remote !== undefined)
@@ -188,6 +189,23 @@ export function lostModelAssignments(config: Config, updated: TextProfile) {
       providerCanServe(current, purpose.id) &&
       !providerCanServe(updated, purpose.id),
   );
+}
+
+// Opening Settings may refresh both directory sources. Metadata can improve
+// the active model, but only the user can reassign a feature to another account.
+export function applyModelDirectory(
+  config: Config,
+  directory = bundledDirectory,
+): Config {
+  let changed = false;
+  const providers = config.providers.map((current) => {
+    const updated = withCatalogMatch(current, directory);
+    if (updated === current || lostModelAssignments(config, updated).length)
+      return current;
+    changed = true;
+    return updated;
+  });
+  return changed ? { ...config, providers } : config;
 }
 
 export function updateProviderModel(

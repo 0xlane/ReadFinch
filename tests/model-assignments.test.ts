@@ -7,10 +7,17 @@ import {
   parseConfig,
 } from "../src/shared/config";
 import {
+  applyModelDirectory,
   lostModelAssignments,
+  modelOptions,
   updateProviderModel,
 } from "../src/shared/models";
-import { chooseProviderModel } from "../src/shared/provider-model";
+import {
+  chooseProviderModel,
+  toggleCustomModel,
+} from "../src/shared/provider-model";
+import { modelKind } from "../src/shared/model-capabilities";
+import { ModelDirectory } from "../src/shared/model-directory";
 
 function fixture() {
   const config = defaultConfig();
@@ -46,6 +53,52 @@ test("only incompatible assignments are listed, and planning does not edit the l
     ],
   );
   assert.deepEqual(config, before);
+});
+
+test("a background catalog refresh cannot move assigned features even if a model changes category", () => {
+  const { config, primary } = fixture();
+  const directory = new ModelDirectory({
+    modelsDev: [
+      { id: "openai/gpt-4.1-mini", name: "Changed", kind: "speech" },
+      { id: "openai/tts-1", name: "Reclassified", kind: "text" },
+      { id: "openai/new-vision", name: "New", kind: "vision" },
+    ],
+    openRouter: [],
+  });
+  const voice = { ...primary, id: "reader", model: "tts-1" };
+  config.providers.push(voice);
+  config.tts.onlineProviderId = voice.id;
+  const before = structuredClone(config);
+  assert.equal(applyModelDirectory(config, directory), config);
+  assert.deepEqual(config, before);
+  assert.equal(
+    modelKind(toggleCustomModel(primary, true, directory)),
+    "vision",
+  );
+  assert.equal(
+    modelKind(chooseProviderModel(voice, "tts-1", false, directory)),
+    "speech",
+  );
+  assert.deepEqual(
+    modelOptions(
+      config,
+      primary.id,
+      [primary.model, "new-vision"],
+      directory,
+    ).map((m) => m.kind),
+    ["vision", "vision"],
+  );
+  const unassigned = { ...primary, id: "other", model: "new-vision" };
+  config.providers.push(unassigned);
+  const next = applyModelDirectory(config, directory);
+  assert.equal(modelKind(next.providers[0]), "vision");
+  assert.equal(modelKind(next.providers[1]), "speech");
+  assert.equal(modelKind(next.providers[2]), "vision");
+  assert.equal(modelKind(unassigned), "text");
+  assert.equal(applyModelDirectory(next, directory), next);
+  assert.equal(next.defaults.textProfileId, primary.id);
+  assert.equal(next.defaults.ocrProfileId, primary.id);
+  assert.equal(next.tts.onlineProviderId, voice.id);
 });
 
 test("model changes prefer configured text providers and respect an explicit replacement", () => {

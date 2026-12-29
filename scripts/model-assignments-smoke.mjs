@@ -26,12 +26,35 @@ config.providers.push(
   { ...primary, model: "", id: "empty", name: "Empty" },
   { ...primary, id: "missing-key", name: "Archive" },
   { ...primary, id: "alternative", name: "Backup", requiresKey: false },
+  {
+    ...primary,
+    id: "voice",
+    name: "Narrator",
+    model: "tts-1-hd",
+    builtinModel: "tts-1-hd",
+  },
 );
+config.tts.onlineProviderId = "voice";
 config.defaults.ocrProfileId = primary.id;
 config.languageDetection = { mode: "llm", providerId: primary.id };
 config.actions.find((a) => a.id === "dictionary").providerId = primary.id;
 config.noteSuggestion.providerId = primary.id;
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+
+// Simulate a new public directory misclassifying the assigned speech model.
+const cache = path.join(dir, "model-directory");
+await mkdir(cache, { recursive: true });
+for (const source of ["modelsDev", "openRouter"]) {
+  await writeFile(
+    path.join(cache, source + ".json"),
+    JSON.stringify({
+      updated: Date.now(),
+      entries: [
+        { id: "openai/tts-1-hd", name: "Catalog fixture", kind: "text" },
+      ],
+    }),
+  );
+}
 
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -166,10 +189,44 @@ try {
     null,
   );
   assert.equal(after.noteSuggestion.providerId, null);
-  assert.equal(after.tts.onlineProviderId, null);
+  assert.equal(after.tts.onlineProviderId, "voice");
   assert.equal(after.providers[1].model, "");
   console.log(
     "Confirmed model changes match the preview. Blank models are skipped, usable accounts rank first, and missing keys are identified",
+  );
+  await button("Narrator").click();
+  await review.waitFor();
+  const info = main.locator(".model-capability-line");
+  assert.match(await info.innerText(), /语音合成/);
+  assert.match(await info.innerText(), /Catalog fixture/);
+  await main.getByRole("combobox", { name: "语音接口" }).waitFor();
+  await main.getByRole("checkbox", { name: "输入自定义模型 ID" }).uncheck();
+  await waitForConfig(
+    main,
+    (c) => !c.providers.find((p) => p.id === "voice").customModel,
+  );
+  assert.equal((await snapshot()).tts.onlineProviderId, "voice");
+  assert.equal(await dialog.count(), 0);
+  await button("展开模型列表").click();
+  const selected = main.locator(
+    '.model-dropdown [role="option"][aria-selected="true"]',
+  );
+  assert.match(await selected.innerText(), /语音合成/);
+  await main.keyboard.press("Escape");
+  await review.click();
+  await dialog.waitFor();
+  assert.match(await dialog.innerText(), /不使用在线服务/);
+  await main.keyboard.press("Escape");
+  await dialog.waitFor({ state: "detached" });
+  assert.equal((await snapshot()).tts.onlineProviderId, "voice");
+  await review.click();
+  await dialog.getByRole("button", { name: "确认更改" }).click();
+  await waitForConfig(main, (c) => c.tts.onlineProviderId === null);
+  assert.match(await info.innerText(), /文本/);
+  assert.equal(await review.count(), 0);
+  assert.equal((await snapshot()).defaults.textProfileId, "missing-key");
+  console.log(
+    "A directory refresh keeps the assigned voice usable until the user explicitly accepts the change",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

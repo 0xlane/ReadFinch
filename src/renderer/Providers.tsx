@@ -500,44 +500,41 @@ function ProviderEditor({
         </summary>
         {(advanced || hasDraft) && (
           <div className="provider-advanced-fields">
-            {!translationOnly &&
-              modelKind(provider, catalog.directory) !== "speech" && (
-                <>
-                  <div className="provider-temperature">
-                    <AdvancedFieldHeading
-                      id={temperatureId}
-                      label={t("温度")}
-                      help={t(
-                        "较低的温度使回答更稳定，较高的温度使回答更多样。留空使用提供商默认值。",
-                      )}
-                    />
-                    <input
-                      id={temperatureId}
-                      aria-describedby={temperatureId + "-help"}
-                      type="number"
-                      step="0.01"
-                      min={0}
-                      max={2}
-                      placeholder={t("默认")}
-                      value={provider.temperature ?? ""}
-                      onChange={(e) =>
-                        change({
-                          temperature:
-                            e.target.value === ""
-                              ? null
-                              : Number(e.target.value),
-                        })
-                      }
-                    />
-                  </div>
-                  <ProviderOptionsField
-                    onInvalidChange={setInvalidOptions}
-                    options={provider.providerOptions}
-                    preset={provider.preset}
-                    onChange={(providerOptions) => change({ providerOptions })}
+            {!translationOnly && modelKind(provider) !== "speech" && (
+              <>
+                <div className="provider-temperature">
+                  <AdvancedFieldHeading
+                    id={temperatureId}
+                    label={t("温度")}
+                    help={t(
+                      "较低的温度使回答更稳定，较高的温度使回答更多样。留空使用提供商默认值。",
+                    )}
                   />
-                </>
-              )}
+                  <input
+                    id={temperatureId}
+                    aria-describedby={temperatureId + "-help"}
+                    type="number"
+                    step="0.01"
+                    min={0}
+                    max={2}
+                    placeholder={t("默认")}
+                    value={provider.temperature ?? ""}
+                    onChange={(e) =>
+                      change({
+                        temperature:
+                          e.target.value === "" ? null : Number(e.target.value),
+                      })
+                    }
+                  />
+                </div>
+                <ProviderOptionsField
+                  onInvalidChange={setInvalidOptions}
+                  options={provider.providerOptions}
+                  preset={provider.preset}
+                  onChange={(providerOptions) => change({ providerOptions })}
+                />
+              </>
+            )}
             {savedEndpoints[provider.id] === provider.endpoint && (
               <RequestHeaders
                 expanded={advanced}

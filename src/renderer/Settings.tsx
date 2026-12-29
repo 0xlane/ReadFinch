@@ -11,13 +11,10 @@ import {
 import {
   suggestionAction,
   assignProvider,
-  updateProviderModel,
+  applyModelDirectory,
 } from "../shared/models";
 import { ModelDirectory } from "../shared/model-directory";
-import {
-  bundledDirectory,
-  withCatalogMatch,
-} from "../shared/model-capabilities";
+import { bundledDirectory } from "../shared/model-capabilities";
 import { ProviderSelect } from "./ProviderSelect";
 import { Providers } from "./Providers";
 import { ProviderKeyField } from "./ProviderKeyField";
@@ -238,14 +235,7 @@ export function Settings({
         if (!active) return;
         const index = new ModelDirectory(data);
         setDirectory(index);
-        setDraft((current) =>
-          current.providers.reduce((config, p) => {
-            const updated = withCatalogMatch(p, index);
-            return p === updated
-              ? config
-              : updateProviderModel(config, updated);
-          }, current),
-        );
+        setDraft((current) => applyModelDirectory(current, index));
       }
     })().catch(() => {
       /* The bundled directory remains available. */
@@ -431,7 +421,7 @@ export function Settings({
   useImperativeHandle(flushSetup, () => async () => {
     if (tab === "text" && providerDraft) {
       const review = document.querySelector<HTMLButtonElement>(
-        ".model-draft-note .provider-small-button",
+        ".model-draft-note[data-pending] .provider-small-button",
       );
       if (review) review.focus();
       else {

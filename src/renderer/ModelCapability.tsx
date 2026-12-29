@@ -5,6 +5,7 @@ import {
   isLegacyOpenAiSpeech,
   bundledDirectory,
   modelKind,
+  withCatalogMatch,
   speechProtocol,
   type ModelKind,
 } from "../shared/model-capabilities";
@@ -49,6 +50,10 @@ export function ModelOverride({
   onChange,
   directory,
 }: CapabilityProps) {
+  const automatic =
+    provider.modelKind && directory
+      ? withCatalogMatch(provider, directory)
+      : provider;
   return (
     <Field
       label={t("模型能力")}
@@ -59,7 +64,7 @@ export function ModelOverride({
         value={provider.modelKind ?? "auto"}
         onChange={(e) =>
           onChange({
-            ...provider,
+            ...automatic,
             modelKind:
               e.target.value === "auto"
                 ? undefined
@@ -68,8 +73,7 @@ export function ModelOverride({
         }
       >
         <option value="auto">
-          {t("自动识别")} ·{" "}
-          {modelKindLabel(inferredModelKind(provider, directory))}
+          {t("自动识别")} · {modelKindLabel(inferredModelKind(automatic))}
         </option>
         <option value="text">{t("文本")}</option>
         <option value="vision">{t("文本与图片")}</option>
@@ -84,7 +88,7 @@ export function ModelSummary({
 }: Omit<CapabilityProps, "onChange">) {
   if (!provider.model.trim()) return null;
   const entry = directory.lookup(provider.preset, provider.model);
-  const kind = modelKind(provider, directory);
+  const kind = modelKind(provider);
   return (
     <div className="model-capability-line" aria-label={t("模型信息")}>
       <ModelBadge kind={kind} />

@@ -23,7 +23,11 @@ import {
 } from "../shared/provider-model";
 import { ModelBadge, ModelSummary, modelKindLabel } from "./ModelCapability";
 import { ProviderErrorNotice } from "./ProviderNotifications";
-import { bundledDirectory } from "../shared/model-capabilities";
+import {
+  bundledDirectory,
+  modelKind,
+  withCatalogMatch,
+} from "../shared/model-capabilities";
 import type { ModelDirectory } from "../shared/model-directory";
 
 export type ModelCatalogAccess = {
@@ -77,6 +81,10 @@ export function ModelPicker({
       ? chooseProviderModel(provider, draft, true, directory)
       : undefined;
   const lost = preview ? lostModelAssignments(config, preview) : [];
+  const refreshed = withCatalogMatch(provider, directory);
+  const directoryConflict =
+    refreshed !== provider &&
+    lostModelAssignments(config, refreshed).length > 0;
   const pending = !!preview;
   useLayoutEffect(() => {
     if (!pending) return;
@@ -450,7 +458,7 @@ export function ModelPicker({
         <ModelSummary provider={preview ?? provider} directory={directory} />
       </div>
       {preview && (
-        <div className="model-draft-note">
+        <div className="model-draft-note" data-pending="">
           <span role="status">
             {lost.length === 1
               ? t("新模型无法用于「{0}」。确认前仍使用原模型。", lost[0].name)
@@ -472,6 +480,25 @@ export function ModelPicker({
             onClick={() => choose(preview.model.trim(), true)}
           >
             {t(lost.length ? "查看更改" : "应用更改")}
+          </button>
+        </div>
+      )}
+      {!preview && directoryConflict && (
+        <div className="model-draft-note">
+          <span role="status">
+            {t(
+              "目录将此模型标为「{0}」。为保留已分配的功能，仍按「{1}」使用。",
+              modelKindLabel(modelKind(refreshed)),
+              modelKindLabel(modelKind(provider)),
+            )}
+          </span>
+          <button
+            type="button"
+            className="provider-small-button"
+            aria-haspopup="dialog"
+            onClick={() => onChange(refreshed)}
+          >
+            {t("查看更改")}
           </button>
         </div>
       )}
