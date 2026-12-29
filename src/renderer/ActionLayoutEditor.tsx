@@ -25,7 +25,7 @@ import {
 import {
   definition,
   presetLayout,
-  templateIds,
+  sampleTemplate,
   templateInfo,
   type TemplateId,
 } from "../shared/action-templates";
@@ -40,12 +40,7 @@ const LiquidEditor = lazy(() => import("./LiquidEditor"));
 
 function resetSample(action: Action): OutputSample {
   const fields = action.outputSchema!;
-  const kind =
-    templateIds.find(
-      (k) =>
-        k !== "blank" &&
-        fields.some((f) => f.id === definition(k).outputSchema[0].id),
-    ) ?? "blank";
+  const kind = sampleTemplate(fields);
   const sample = action.sample
     ? localizedSample(kind, action.sample.targetLanguage)
     : definition(kind).sample;

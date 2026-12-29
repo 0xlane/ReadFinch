@@ -1,9 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Liquid } from "liquidjs";
-import { definition, presetLayout } from "../src/shared/action-templates";
+import {
+  definition,
+  presetLayout,
+  sampleTemplate,
+} from "../src/shared/action-templates";
 
 const liquid = new Liquid({ strictVariables: true, outputEscape: "escape" });
+
+test("preview samples follow retained field IDs, not the first field or a label", () => {
+  for (const kind of ["dictionary", "sentence", "polish"] as const) {
+    const fields = definition(kind, "en").outputSchema;
+    const custom = { ...fields[0], id: "custom" };
+    assert.equal(sampleTemplate([custom]), "blank");
+    for (const field of fields.slice(1)) {
+      assert.equal(sampleTemplate([custom, { ...field, name: "Extra" }]), kind);
+    }
+  }
+});
 
 test("a dictionary needs only term and definition, even after renaming and reordering", () => {
   const fields = definition("dictionary", "en").outputSchema;
