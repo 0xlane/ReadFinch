@@ -533,7 +533,12 @@ function dismissPanel(win = panel, reason: "dismiss" | "blur" = "dismiss") {
   else win.destroy();
   if (state) state.hiddenOnBlur = reason === "blur";
 }
-function contextError(error: Error) {
+function contextError(error: Error, source: "context" | "capture" = "context") {
+  const current = currentInputPanel();
+  if (current) {
+    showInputError(current, { source, message: error.message });
+    return;
+  }
   openPanel({
     id: randomUUID(),
     source: "empty",
@@ -599,7 +604,7 @@ function updateTray() {
     {
       label: t("框选屏幕文字（OCR）"),
       accelerator: store.config.shortcuts.capture || undefined,
-      click: () => void capture().catch(contextError),
+      click: () => void capture().catch((e) => contextError(e, "capture")),
     },
     {
       label: t("读取剪贴板"),
@@ -1317,11 +1322,12 @@ function currentInputPanel() {
 }
 function showInputError(
   { win, state }: { win: BrowserWindow; state: PanelState },
-  issue: EventMap["inputReadError"],
+  issue: EventMap["inputReadError"] | { source: "capture"; message: string },
 ) {
   hideToolbar();
   focusPanel(win, state);
-  send(win, "inputReadError", issue);
+  if (issue.source === "capture") send(win, "captureError", issue.message);
+  else send(win, "inputReadError", issue);
 }
 function startInputRead() {
   const generation = ++shortcutGeneration;
@@ -1680,7 +1686,7 @@ async function capture(requester?: BrowserWindow) {
     restoreAfterCapture();
     const message = t("截图失败。{0}", (e as Error).message);
     if (origin && !origin.isDestroyed()) send(origin, "captureError", message);
-    else contextError(new Error(message));
+    else contextError(new Error(message), "capture");
   } finally {
     if (!overlay) captureBusy = false;
   }

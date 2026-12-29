@@ -899,6 +899,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const emptyInput = choosing && !image && !text && !missingSelection;
   const clipboardError =
     readError?.source === "clipboard" ? readError.message : "";
+  const showReadNotice =
+    readError?.source === "context" ||
+    (readError?.source === "clipboard" && !emptyInput);
   const clipboardHint = emptyInput
     ? clipboardError
     : session?.source === "clipboard" && text === session.text
@@ -1862,10 +1865,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             )}
           </ReadingNotice>
         )}
-        {clipboardError && !emptyInput && (
+        {showReadNotice && (
           <ReadingNotice tone="info" onDismiss={() => setReadError(undefined)}>
-            {clipboardError}{" "}
-            {!missingSelection && (
+            {readError.message}{" "}
+            {readError.source === "clipboard" && !missingSelection && (
               <button
                 className="text-button"
                 onClick={() =>

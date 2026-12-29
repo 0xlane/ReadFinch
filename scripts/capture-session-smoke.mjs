@@ -183,6 +183,36 @@ try {
   await source.fill("Please keep this draft.");
   await source.evaluate((el) => el.setSelectionRange(7, 11, "backward"));
   const initial = (await session()).id;
+  if (process.platform !== "darwin") {
+    // No visible initiating window, as when using the global shortcut
+    // after switching away from a draft. macOS also checks key-window state.
+    await settings.evaluate((win) => win.hide());
+    await native.evaluate((win) => win.emit("blur"));
+    await until(
+      async () => !(await native.evaluate((win) => win.isVisible())),
+      "Draft should auto-hide",
+    );
+    const hiddenWarning = await failCapture(panel);
+    assert.ok(await native.evaluate((win) => win.isVisible()));
+    assert.equal((await session()).id, initial);
+    assert.equal(await source.inputValue(), "Please keep this draft.");
+    assert.deepEqual(
+      await source.evaluate((el) => [
+        el.selectionStart,
+        el.selectionEnd,
+        el.selectionDirection,
+      ]),
+      [7, 11, "backward"],
+    );
+    assert.equal(requests, 0);
+    await hiddenWarning.getByRole("button", { name: "重试截图" }).waitFor();
+    await hiddenWarning.getByRole("button", { name: "关闭通知" }).click();
+    await hiddenWarning.waitFor({ state: "hidden" });
+    await settings.evaluate((win) => win.showInactive());
+    console.log(
+      "Capture failure brings back an auto-hidden draft with its selection",
+    );
+  }
   const warning = await failCapture(panel);
   assert.equal((await session()).id, initial);
   assert.equal(await source.inputValue(), "Please keep this draft.");

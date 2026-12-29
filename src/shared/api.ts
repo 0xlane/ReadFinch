@@ -355,7 +355,7 @@ export type EventMap = {
   interaction: Interaction;
   inputReadStarted: number;
   inputReadError:
-    | { source: "clipboard"; message: string }
+    | { source: "clipboard" | "context"; message: string }
     | ({ source: "selection" } & Pick<
         Interaction,
         "excludedApp" | "javaBridgeUnavailable"
