@@ -266,6 +266,7 @@ test("links to an older saved result open the page that contains it", () => {
   const store = new LocalNotes(":memory:");
   const template: NoteInput = {
     notebook: "A",
+    notebaseId: "reader",
     actionId: "a",
     actionName: "Command",
     format: "markdown",
@@ -291,5 +292,28 @@ test("links to an older saved result open the page that contains it", () => {
   assert.equal(filtered.notes.length, 5);
   assert.equal(filtered.notes[0].source, "entry 4");
   assert.equal(Object.hasOwn(filtered.notes[0], "hits"), false);
+  const focusId = filtered.notes[0].id;
+  for (let i = 0; i < 30; i++) {
+    store.save({ ...template, source: "unrelated " + i });
+    store.save({
+      ...template,
+      notebook: "B",
+      notebaseId: "other",
+      source: "entry " + i,
+    });
+  }
+  const query = {
+    search: "ENTRY",
+    notebook: "",
+    notebaseId: "reader",
+    focusId,
+    offset: 30,
+  };
+  const refreshed = store.list(query);
+  assert.equal(refreshed.offset, 60);
+  assert.equal(refreshed.notes[0].id, focusId);
+  assert.equal(store.list({ ...query, focusId: earliest }).offset, 30);
+  store.delete(focusId);
+  assert.equal(store.list(query).offset, 30);
   store.close();
 });

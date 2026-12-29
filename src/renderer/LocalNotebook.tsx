@@ -1,4 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import {
   Bookmark,
   Check,
@@ -26,6 +32,19 @@ import { Result, copyableResult } from "./Result";
 
 const mac = currentShortcutPlatform() === "darwin";
 
+function rememberReadingPosition(page: HTMLElement | null) {
+  const article = page?.querySelector('article[data-open="true"]');
+  const viewport = article?.closest(".settings-content");
+  if (!article || !viewport) return;
+  const { top, bottom } = article.getBoundingClientRect();
+  const bounds = viewport.getBoundingClientRect();
+  if (bottom <= bounds.top || top >= bounds.bottom) return;
+  return () => {
+    if (article.isConnected)
+      viewport.scrollTop += article.getBoundingClientRect().top - top;
+  };
+}
+
 export function LocalNotebook({
   noteId,
   books,
@@ -42,13 +61,16 @@ export function LocalNotebook({
   const [book, setBook] = useState("");
   const [offset, setOffset] = useState(0);
   const [selected, setSelected] = useState(noteId ?? "");
-  const [focusId, setFocusId] = useState(noteId);
+  // Follow an expanded record across page boundaries on refresh. Opening a
+  // row itself shouldn't start another list query.
+  const readingId = useEffectEvent(() => selected || undefined);
   const [note, setNote] = useState<LocalNote | null>(null);
   const [revision, setRevision] = useState(0);
   const [error, setError] = useState("");
   const [confirming, setConfirming] = useState<NoteSummary | null>(null);
   const { copy, copied, copyError } = useCopyFeedback(selected);
-  const page = useRef<HTMLDivElement>(null);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const restoreReading = useRef<(() => void) | undefined>(undefined);
   const reveal = useRef<
     "page" | "note" | "link" | { deleted: string; position: number } | null
   >(noteId ? "link" : null);
@@ -60,7 +82,6 @@ export function LocalNotebook({
   function resetFilter() {
     reveal.current = null;
     setOpenMatch(false);
-    setFocusId(undefined);
     setSelected("");
     setOffset(0);
   }
@@ -89,7 +110,10 @@ export function LocalNotebook({
   // List and detail arrive independently. Only scroll for an explicit navigation,
   // never when a background save refreshes the notebook.
   useLayoutEffect(() => {
-    if (!page.current || !data) return;
+    const page = pageRef.current;
+    if (!page || !data) return;
+    if (!reveal.current && !openMatch) restoreReading.current?.();
+    restoreReading.current = undefined;
     if (openMatch) {
       // The first visible row can still belong to the previous search.
       if (
@@ -115,8 +139,7 @@ export function LocalNotebook({
       if (data.offset !== offset || data.notes.some((n) => n.id === deleted))
         return;
       if (document.activeElement === document.body) {
-        const rows =
-          page.current.querySelectorAll<HTMLButtonElement>(".note-row");
+        const rows = page.querySelectorAll<HTMLButtonElement>(".note-row");
         const index = Math.min(position - data.offset, rows.length - 1);
         const target = rows[index] ?? searchInput.current;
         target?.focus({ preventScroll: true });
@@ -124,13 +147,13 @@ export function LocalNotebook({
       }
     } else if (reveal.current === "page") {
       if (data.offset !== offset) return;
-      page.current.scrollIntoView({ block: "start" });
-      page.current.querySelector<HTMLButtonElement>(".note-row")?.focus({
+      page.scrollIntoView({ block: "start" });
+      page.querySelector<HTMLButtonElement>(".note-row")?.focus({
         preventScroll: true,
       });
     } else {
       if (note?.id !== selected) return;
-      const row = page.current.querySelector<HTMLButtonElement>(
+      const row = page.querySelector<HTMLButtonElement>(
         '.note-row[aria-expanded="true"]',
       );
       const article = row?.closest("article");
@@ -162,7 +185,7 @@ export function LocalNotebook({
             notebook: "",
             notebaseId: book,
             offset,
-            focusId,
+            focusId: readingId(),
           })
           .then((page) => {
             if (!current) return;
@@ -179,12 +202,10 @@ export function LocalNotebook({
               setOffset(Math.max(0, offset - NOTE_PAGE_SIZE));
               return;
             }
+            restoreReading.current = rememberReadingPosition(pageRef.current);
             setData({ ...page, search, book });
             setError("");
-            if (focusId) {
-              setOffset(page.offset);
-              setFocusId(undefined);
-            }
+            setOffset(page.offset);
             setSelected((id) =>
               page.notes.some((n) => n.id === id) ? id : "",
             );
@@ -198,7 +219,7 @@ export function LocalNotebook({
       current = false;
       clearTimeout(timer);
     };
-  }, [book, offset, search, revision, focusId, books]);
+  }, [book, offset, search, revision, books]);
   // Saved notes are immutable. The list clears a deleted selection, but
   // unrelated saves must not remount the result and discard text selections.
   useEffect(() => {
@@ -224,7 +245,7 @@ export function LocalNotebook({
     ),
   ];
   return (
-    <div className="page providers-page notebook-page" ref={page}>
+    <div className="page providers-page notebook-page" ref={pageRef}>
       <header className="page-heading">
         <div>
           <h1>{t("本地笔记库")}</h1>

@@ -204,6 +204,28 @@ try {
     "Passage 1",
   );
   console.log("An unrelated notebook update keeps the reader’s selected text");
+
+  // Removing a newer entry moves the first row of page 2 to the end of
+  // page 1. The reader should still be looking at the same expanded note.
+  await rows.first().click();
+  const reading = await rows.first().locator("strong").innerText();
+  await main
+    .locator(".note-detail")
+    .getByText(reading, { exact: true })
+    .waitFor();
+  await selectedSource.evaluate((el) => getSelection().selectAllChildren(el));
+  await main.evaluate(
+    (id) => window.readfinch.call("noteDelete", { id }),
+    ids.at(-1),
+  );
+  await main
+    .getByText("共 " + (count - 5) + " 条笔记", { exact: true })
+    .waitFor();
+  await main.getByText("1 / 2", { exact: true }).waitFor();
+  assert.equal(await rows.last().getAttribute("aria-expanded"), "true");
+  assert.equal(await main.evaluate(() => getSelection().toString()), reading);
+  await assertInView(selectedSource);
+  console.log("Reading follows an open note when it moves between pages");
   assert.deepEqual(errors, []);
 } catch (error) {
   await main.screenshot({ path: path.join(dir, "failure.png") });

@@ -187,15 +187,6 @@ export class LocalNotes {
   }: NoteQuery): NotePage {
     const db = this.db();
     const query = searchText(search.trim());
-    if (focusId && !query && !notebook && !notebaseId) {
-      const position = db
-        .prepare(
-          "SELECT count(*) AS n FROM notes WHERE (created,rowid) > (SELECT created,rowid FROM notes WHERE id=?)",
-        )
-        .get(focusId);
-      offset =
-        Math.floor(Number(position?.n ?? 0) / NOTE_PAGE_SIZE) * NOTE_PAGE_SIZE;
-    }
     const where =
       " WHERE (? = '' OR notebaseId = ?) AND (? = '' OR notebook = ?)" +
       (query
@@ -203,6 +194,24 @@ export class LocalNotes {
         : "");
     const args = [notebaseId, notebaseId, notebook, notebook];
     if (query) args.push(query);
+    if (focusId) {
+      // Locate the open note within its filtered results. Missing notes
+      // leave the requested page unchanged.
+      const note = db
+        .prepare("SELECT created, rowid FROM notes" + where + " AND id = ?")
+        .get(...args, focusId);
+      if (note) {
+        const position = db
+          .prepare(
+            "SELECT count(*) AS n FROM notes" +
+              where +
+              " AND (created,rowid) > (?,?)",
+          )
+          .get(...args, note.created, note.rowid)!;
+        offset =
+          Math.floor(Number(position.n) / NOTE_PAGE_SIZE) * NOTE_PAGE_SIZE;
+      }
+    }
     // Count search hits in the same pass. Plain browsing can use the date
     // index and a cheap separate count without materializing the full list.
     const rows = db
