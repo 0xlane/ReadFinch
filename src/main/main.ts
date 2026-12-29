@@ -180,6 +180,7 @@ let quitting = false;
 let speechOwner:
   { win: BrowserWindow; id: string; controller: AbortController } | undefined;
 let settingsLocation: SettingsLocation = { tab: "general", request: 0 };
+let setupSessionId: string | undefined;
 let toolbarFrame = "";
 let toolbarReady = false;
 let toolbarBarEpoch = 0;
@@ -402,6 +403,9 @@ async function configChanged() {
   }
   registerShortcuts();
   updateTray();
+  return publishSnapshot();
+}
+async function publishSnapshot() {
   const state = await snapshot();
   broadcast("config", state);
   return state;
@@ -694,8 +698,20 @@ function openSettings(
   noteId?: string,
   actionId?: string,
   provider?: SettingsLocation["provider"],
+  origin?: BrowserWindow,
 ) {
   shortcutGeneration++;
+  // Keep the draft in its renderer. Only a panel that opened setup can return.
+  if (origin !== main) {
+    const state = origin && origin === panel ? panels.get(origin) : undefined;
+    setupSessionId =
+      (tab === "text" || tab === "ocr") &&
+      state &&
+      !state.pinned &&
+      origin?.isVisible()
+        ? state.interaction.id
+        : undefined;
+  }
   settingsLocation = {
     tab,
     target,
@@ -708,6 +724,18 @@ function openSettings(
   if (panel && !panels.get(panel)?.pinned) dismissPanel();
   openMain();
   send(main, "settings", settingsLocation);
+}
+function resumeSetupPanel() {
+  const id = setupSessionId;
+  setupSessionId = undefined;
+  if (!id || !panel || panel.isDestroyed() || panel.isVisible() || captureBusy)
+    return;
+  const state = panels.get(panel);
+  if (!state || state.interaction.id !== id || state.pinned) return;
+  macPanels.show(panel);
+  focusedPanel = panel;
+  state.hadKeyFocus = panel.isFocused();
+  watchPanelFocus();
 }
 function isToolbarWindow(win: BrowserWindow) {
   return win === pill || win === toolbarPopup;
@@ -1868,6 +1896,7 @@ async function handle(
               .optional()
               .parse(arg.provider)
           : undefined,
+        win,
       );
     case "saveNote": {
       if (!panels.has(win)) throw Error(t("仅可从结果窗口保存笔记"));
@@ -2227,7 +2256,7 @@ async function handle(
         z.string().parse(arg.value),
         credentialScope(arg.id),
       );
-      return snapshot();
+      return publishSnapshot();
     case "runAction": {
       const input = z
         .object({
@@ -2891,6 +2920,7 @@ async function boot() {
     if (tray && !quitting) {
       event.preventDefault();
       main.hide();
+      resumeSetupPanel();
     }
   });
   main.on("blur", endShortcutRecording);

@@ -77,7 +77,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const draftChanged =
     !!submitted && (submitted.text !== text || submitted.context !== context);
   const [phase, setPhase] = useState<
-    "idle" | "running" | "done" | "cancelled" | "error"
+    "idle" | "setup" | "running" | "done" | "cancelled" | "error"
   >("idle");
   const [kind, setKind] = useState<"text" | "ocr">("text");
   const [error, setError] = useState("");
@@ -462,14 +462,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       needsKey ||
       (!binding.model && !isTranslationOnly(selected))
     ) {
-      setPhase("error");
-      setError(
-        !selected
-          ? t("先配置此指令使用的文字模型，即可开始处理。")
-          : needsKey
-            ? t("请为「{0}」填写 API Key。", selected.name)
-            : t("请为「{0}」选择文字模型。", selected.name),
-      );
+      setPhase("setup");
       return;
     }
     noteDraft.current = {
@@ -691,11 +684,31 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setPhase(text.trim() ? "done" : "idle");
     editSource();
   }
+  const setupIssue =
+    phase === "setup" && !configured
+      ? !provider
+        ? t("先配置此指令使用的文字模型，即可开始处理。")
+        : missingKey
+          ? t("请为「{0}」填写 API Key。", provider.name)
+          : t("请为「{0}」选择文字模型。", provider.name)
+      : "";
   const jobNotice = (
     <>
-      {error && (
+      {working && phase === "setup" && configured && (
+        <div className="source-changes">
+          <span role="status">{t("「{0}」已配置。", provider.name)}</span>
+          <button
+            className="text-button"
+            disabled={!text.trim()}
+            onClick={() => void run(activeAction)}
+          >
+            {t("运行「{0}」", actionLabel(activeAction))}
+          </button>
+        </div>
+      )}
+      {(setupIssue || error) && (
         <div className="panel-error" role="alert">
-          <p>{t(error)}</p>
+          <p>{setupIssue || t(error)}</p>
           {working && !configured ? (
             <button
               className="text-button"
@@ -1130,7 +1143,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   </label>
                 </div>
               )}
-              {working && hasEdits && (
+              {working && phase !== "setup" && hasEdits && (
                 <div className="source-changes">
                   <span role="status">{t("输入已修改，结果尚未更新。")}</span>
                   <button
@@ -1508,6 +1521,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         ) : (
           !missingSelection &&
           !ocrPreview &&
+          phase !== "setup" &&
           (ocrInput || working) && (
             <button
               className="icon-button"

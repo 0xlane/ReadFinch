@@ -110,6 +110,9 @@ try {
   await source.fill(draft);
   await source.press("Enter");
   await panel.getByText("请为「Second account」填写 API Key。").waitFor();
+  await button(panel, "展开原文").click();
+  const context = panel.locator(".source-supplement textarea");
+  await context.fill("This is a test for a first-time reader.");
   await configure.click();
   await selected(second.id);
   await focused("#provider-key");
@@ -123,6 +126,61 @@ try {
     "Setup opens the assigned account and focuses its missing API key",
   );
 
+  const nativePanel = await app.browserWindow(panel);
+  const visible = () => nativePanel.evaluate((win) => win.isVisible());
+  const closeSettings = () =>
+    main.evaluate(() => window.readfinch.call("window", { command: "close" }));
+  assert.equal(await visible(), false);
+  await main.locator("#provider-key").fill("local-test-fixture");
+  await main.waitForFunction(async () => {
+    const state = await window.readfinch.call("snapshot");
+    return state.credentialIds.includes("text:second");
+  });
+  await closeSettings();
+  const run = button(panel, "运行「翻译」");
+  await run.waitFor();
+  assert.equal(await visible(), true);
+  assert.equal(await panel.locator(".rf-source-text").innerText(), draft);
+  assert.equal(
+    await context.inputValue(),
+    "This is a test for a first-time reader.",
+  );
+  assert.equal(await panel.locator(".panel-error").count(), 0);
+  assert.equal(requests.length, 0);
+  await panel.screenshot({ path: path.join(dir, "resume.png") });
+  const setKey = (value) =>
+    main.evaluate(
+      (value) =>
+        window.readfinch.call("saveCredential", { id: "text:second", value }),
+      value,
+    );
+  await button(panel, "保持浮窗").click();
+  await setKey("");
+  await configure.click();
+  await focused("#provider-key");
+  assert.equal(await visible(), true);
+  await setKey("local-test-fixture");
+  await run.waitFor();
+  await closeSettings();
+  assert.equal(await visible(), true);
+  await button(panel, "取消置顶").click();
+  assert.equal(requests.length, 0);
+  console.log(
+    "Pinned panels stay open and react to credential removal and replacement",
+  );
+  await run.click();
+  await panel.getByText("Fixture translation").waitFor();
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].model, second.model);
+  assert.ok(JSON.stringify(requests[0].messages).includes(draft));
+  assert.ok(JSON.stringify(requests[0].messages).includes("first-time reader"));
+  console.log(
+    "Closing setup restores the original text and context and waits for an explicit request",
+  );
+
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", { tab: "text" }),
+  );
   await button(main, first.name).click();
   await selected(first.id);
   await button(main, "截图识别").click();
@@ -141,14 +199,22 @@ try {
   await selected(first.id);
   await focused('.provider-model-control [role="combobox"]');
   await main.screenshot({ path: path.join(dir, "model.png") });
-  assert.equal(requests.length, 0);
+  await input();
+  await source.fill("A different draft");
+  await button(panel, "收起浮窗").click();
+  await closeSettings();
+  assert.equal(await visible(), false);
+  assert.equal(await source.inputValue(), "A different draft");
+  assert.equal(requests.length, 1);
   assert.deepEqual(errors, []);
   console.log(
     "OCR management and a missing model both open the intended provider without sending text",
   );
 } catch (error) {
-  if (main && !main.isClosed())
-    await main.screenshot({ path: path.join(dir, "failure.png") });
+  if (main && !main.isClosed() && (await main.evaluate(() => !document.hidden)))
+    await main
+      .screenshot({ path: path.join(dir, "failure.png"), timeout: 1500 })
+      .catch(() => {});
   if (panel && !panel.isClosed())
     console.error(await panel.locator("body").innerText());
   throw error;
