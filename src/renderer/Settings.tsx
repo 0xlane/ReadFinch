@@ -254,6 +254,12 @@ export function Settings({
   const [keyVersions, setKeyVersions] = useState<Record<string, number>>({});
   const keyScopes = useRef<Record<string, string>>({});
   const [imported, setImported] = useState<ImportPreview | null>(null);
+  const [fileNotice, setFileNotice] = useState<{
+    text: string;
+    error?: boolean;
+  }>();
+  const transferStatus = useRef<HTMLDivElement>(null);
+  const chooseFile = useRef<HTMLButtonElement>(null);
   const [sync, setSync] = useState({ ...snapshot.sync, password: "" });
   const [syncResult, setSyncResult] = useState<SyncResult | null>(null);
   const [visionResult, setVisionResult] = useState({
@@ -296,7 +302,28 @@ export function Settings({
   useEffect(() => {
     setError("");
     setMessage("");
+    setFileNotice(undefined);
+    setImported(null);
   }, [tab]);
+  useEffect(() => {
+    if (!busy && imported && imported.revision !== snapshot.revision) {
+      setImported(null);
+      setFileNotice({
+        text: t("本机配置已更改，请重新选择文件后再导入。"),
+        error: true,
+      });
+    }
+  }, [busy, imported, snapshot.revision]);
+  useEffect(() => {
+    if (!imported) return;
+    return () => {
+      void window.readfinch.call("discardImport", { token: imported.token });
+    };
+  }, [imported]);
+  useLayoutEffect(() => {
+    if (fileNotice)
+      transferStatus.current?.scrollIntoView({ block: "nearest" });
+  }, [fileNotice]);
   useEffect(
     () =>
       window.readfinch.on("job", (event) => {
@@ -334,6 +361,17 @@ export function Settings({
     } finally {
       setBusy(false);
     }
+  }
+  function transfer(task: () => Promise<string | void>) {
+    setFileNotice(undefined);
+    void perform(async () => {
+      try {
+        const text = await task();
+        if (text) setFileNotice({ text });
+      } catch (error) {
+        setFileNotice({ text: (error as Error).message, error: true });
+      }
+    });
   }
   function save() {
     const operation = saveQueue.current
@@ -1398,10 +1436,12 @@ export function Settings({
                 <p>{t("可阅读、可备份。凭据和本机路径不会导出。")}</p>
                 <button
                   className="secondary"
+                  disabled={busy}
                   onClick={() =>
-                    void perform(async () => {
+                    transfer(async () => {
+                      await save();
                       const file = await window.readfinch.call("exportConfig");
-                      if (file) setMessage(t("已导出到 ") + file);
+                      if (file) return t("已导出到 ") + file;
                     })
                   }
                 >
@@ -1415,11 +1455,15 @@ export function Settings({
                 <p>{t("先检查内容和快捷键，再决定合并或替换。")}</p>
                 <button
                   className="secondary"
-                  onClick={() =>
-                    void perform(async () =>
-                      setImported(await window.readfinch.call("previewImport")),
-                    )
-                  }
+                  disabled={busy}
+                  ref={chooseFile}
+                  onClick={() => {
+                    setImported(null);
+                    transfer(async () => {
+                      await save();
+                      setImported(await window.readfinch.call("previewImport"));
+                    });
+                  }}
                 >
                   {t("选择文件")}
                   <ArrowRight size={15} />
@@ -1427,15 +1471,28 @@ export function Settings({
               </div>
             </div>
           </section>
-          {imported && (
+          {fileNotice && (
+            <div
+              ref={transferStatus}
+              className={"alert " + (fileNotice.error ? "error" : "success")}
+              role={fileNotice.error ? "alert" : "status"}
+            >
+              {fileNotice.text}
+            </div>
+          )}
+          {imported && imported.revision === snapshot.revision && (
             <section className="settings-card">
               <h3>
                 {t("导入预览 · schema v")}
                 {imported.config.schemaVersion}
               </h3>
               <p>
-                {imported.config.actions.length} {t("个指令 ·")}{" "}
-                {imported.config.providers.length} {t("个服务商")}
+                <bdi>{imported.fileName}</bdi> ·{" "}
+                {t(
+                  "{0} 个指令 · {1} 个服务商",
+                  imported.config.actions.length,
+                  imported.config.providers.length,
+                )}
               </p>
               {imported.shortcuts.map((s) => (
                 <div className="setting-row compact-row" key={s.name}>
@@ -1460,21 +1517,35 @@ export function Settings({
                     key={mode}
                     disabled={busy}
                     onClick={() =>
-                      void perform(async () => {
-                        onSnapshot(
-                          await window.readfinch.call("applyImport", {
-                            token: imported.token,
-                            mode,
-                            revision: snapshot.revision,
-                          }),
-                        );
-                        setImported(null);
-                      }, t("配置导入成功，旧配置已备份"))
+                      transfer(async () => {
+                        try {
+                          onSnapshot(
+                            await window.readfinch.call("applyImport", {
+                              token: imported.token,
+                              mode,
+                              revision: imported.revision,
+                            }),
+                          );
+                          return t("配置导入成功，旧配置已备份");
+                        } finally {
+                          setImported(null);
+                        }
+                      })
                     }
                   >
                     {mode === "merge" ? t("合并配置") : t("备份并替换")}
                   </button>
                 ))}
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    setImported(null);
+                    chooseFile.current?.focus();
+                  }}
+                >
+                  {t("取消")}
+                </button>
               </div>
             </section>
           )}

@@ -556,6 +556,7 @@
   "：需要在本机配置 API Key": ": configure an API key on this device",
   "API Key 和 WebDAV 凭据不随配置迁移；离线 OCR 已内置": "API keys and WebDAV credentials are local. Offline OCR is included.",
   "导入预览已过期": "Import preview expired",
+  "本机配置已更改，请重新选择文件后再导入。": "Local settings changed. Choose the file again to review it before importing.",
   "不支持的操作": "Unsupported operation",
   "无效窗口": "Invalid window",
   "划词工具栏无此权限": "Not available from the selection toolbar",

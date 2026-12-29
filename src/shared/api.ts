@@ -110,6 +110,8 @@ export type Interaction = {
 };
 export type ImportPreview = {
   token: string;
+  fileName: string;
+  revision: string;
   config: Config;
   shortcuts: { name: string; key: string }[];
   missing: string[];
@@ -270,6 +272,7 @@ export type CallMap = {
   selectionGet: { arg: void; result: Selection | null };
   exportConfig: { arg: void; result: string | null };
   previewImport: { arg: void; result: ImportPreview | null };
+  discardImport: { arg: { token: string }; result: void };
   applyImport: {
     arg: { token: string; mode: "merge" | "replace"; revision: string };
     result: Snapshot;

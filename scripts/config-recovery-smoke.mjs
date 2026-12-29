@@ -159,3 +159,123 @@ for (const locale of ["zh-CN", "en"]) {
     },
   );
 }
+
+await run(
+  "import",
+  raw,
+  backup,
+  ["--settings"],
+  async ({ call, main, native, app, data }) => {
+    const first = path.join(data, "第一份-设备 A.json");
+    const invalid = path.join(data, "第二份-设备 B.json");
+    await writeFile(first, JSON.stringify(make("From A")));
+    await writeFile(invalid, broken);
+    await app.evaluate(({ dialog }) => {
+      const picker = async () => ({
+        canceled: !globalThis.pick,
+        filePaths: globalThis.pick ? [globalThis.pick] : [],
+      });
+      dialog.showOpenDialog = picker;
+      if (dialog.showOpenDialog !== picker)
+        throw Error("Cannot isolate file picker");
+    });
+    const select = (path) =>
+      app.evaluate((_, value) => {
+        globalThis.pick = value;
+      }, path);
+    await native.evaluate((w) => w.setContentSize(760, 560));
+    await call("settingsOpen", { tab: "config" });
+    const button = (name) => main.getByRole("button", { name, exact: true });
+    const choose = button("选择文件"),
+      replace = button("备份并替换");
+    const pick = async (file) => {
+      await select(file);
+      await choose.click();
+    };
+    const feedback = async (text) => {
+      const message = main.getByText(text, { exact: false });
+      await message.waitFor();
+      assert.ok(
+        await message.evaluate((el) => {
+          const box = el.getBoundingClientRect(),
+            view = el.closest(".settings-content").getBoundingClientRect();
+          return box.top >= view.top - 1 && box.bottom <= view.bottom + 1;
+        }),
+        "File feedback should stay in view",
+      );
+    };
+    await pick(first);
+    await replace.waitFor();
+    await main.getByText(path.basename(first), { exact: true }).waitFor();
+    await pick(invalid);
+    await feedback("JSON 格式无效");
+    assert.equal(await replace.count(), 0);
+    assert.equal((await call("snapshot")).config.providers[0].name, "Current");
+
+    await select(first);
+    const old = await call("previewImport");
+    await select(invalid);
+    await assert.rejects(() => call("previewImport"), /JSON/);
+    await assert.rejects(
+      () =>
+        call("applyImport", {
+          token: old.token,
+          mode: "replace",
+          revision: old.revision,
+        }),
+      /预览已过期/,
+    );
+    await pick(first);
+    await replace.waitFor();
+    await button("取消").click();
+    await replace.waitFor({ state: "hidden" });
+    assert.ok(await choose.evaluate((el) => document.activeElement === el));
+
+    await pick(first);
+    await replace.waitFor();
+    const changed = await call("snapshot");
+    changed.config.providers[0].name = "Later edit";
+    await call("saveConfig", {
+      config: changed.config,
+      revision: changed.revision,
+    });
+    await feedback("本机配置已更改");
+    assert.equal(await replace.count(), 0);
+    const previous = await call("previewImport");
+    const current = await call("snapshot");
+    current.config.appearance.fontSize = 18;
+    const edited = await call("saveConfig", {
+      config: current.config,
+      revision: current.revision,
+    });
+    await assert.rejects(
+      () =>
+        call("applyImport", {
+          token: previous.token,
+          mode: "replace",
+          revision: edited.revision,
+        }),
+      /本机配置已更改/,
+    );
+    assert.equal(
+      (await call("snapshot")).config.providers[0].name,
+      "Later edit",
+    );
+
+    await pick(first);
+    await replace.click();
+    await feedback("配置导入成功");
+    assert.equal((await call("snapshot")).config.providers[0].name, "From A");
+    assert.equal(await replace.count(), 0);
+    const backups = await readdir(path.join(data, "backups"));
+    assert.equal(backups.length, 1);
+    const saved = parseConfig(
+      await readFile(path.join(data, "backups", backups[0]), "utf8"),
+    );
+    assert.equal(saved.providers[0].name, "Later edit");
+    assert.equal(saved.appearance.fontSize, 18);
+    console.log(
+      "Only the displayed file can be imported and newer local edits invalidate the preview.",
+    );
+  },
+);

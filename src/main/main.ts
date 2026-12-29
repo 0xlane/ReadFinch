@@ -244,7 +244,9 @@ const shortcutRegistry = new ShortcutRegistry(
   (id) => void dispatchShortcut(id),
   process.platform,
 );
-let pendingImport: { token: string; config: Config } | undefined;
+let pendingImport:
+  { token: string; config: Config; revision: string } | undefined;
+let importRequest = 0;
 function davScope(value: DavSettings) {
   return value.url.replace(/\/+$/, "") + "|" + value.username;
 }
@@ -2808,15 +2810,20 @@ async function handle(
       return result.filePath;
     }
     case "previewImport": {
+      // A cancelled picker or an invalid second file must invalidate the first.
+      pendingImport = undefined;
+      const request = ++importRequest;
       const file = await dialog.showOpenDialog(win, {
         properties: ["openFile"],
         filters: [{ name: "JSON", extensions: ["json"] }],
       });
       if (file.canceled) return null;
       const config = store.parse(await readFile(file.filePaths[0], "utf8"));
-      pendingImport = { token: randomUUID(), config };
+      if (request !== importRequest) return null;
+      pendingImport = { token: randomUUID(), config, revision: store.revision };
       return {
         ...pendingImport,
+        fileName: path.basename(file.filePaths[0]),
         shortcuts: shortcutPreview(config, process.platform),
         missing: [
           ...config.providers
@@ -2826,17 +2833,26 @@ async function handle(
         ],
       };
     }
+    case "discardImport":
+      if (pendingImport?.token === arg.token) pendingImport = undefined;
+      return;
     case "applyImport": {
-      if (!pendingImport || pendingImport.token !== arg.token)
+      const preview = pendingImport;
+      if (!preview || preview.token !== arg.token)
         throw Error(t("导入预览已过期"));
-      await store.backup("before-import");
-      await store.save(
-        arg.mode === "merge"
-          ? mergeConfig(store.config, pendingImport.config)
-          : pendingImport.config,
-        arg.revision,
-      );
       pendingImport = undefined;
+      if (
+        preview.revision !== store.revision ||
+        arg.revision !== preview.revision
+      )
+        throw Error(t("本机配置已更改，请重新选择文件后再导入。"));
+      const mode = z.enum(["merge", "replace"]).parse(arg.mode);
+      const config =
+        mode === "merge"
+          ? mergeConfig(store.config, preview.config)
+          : preview.config;
+      await store.backup("before-import");
+      await store.save(config, preview.revision);
       return configChanged();
     }
     case "saveSync": {
