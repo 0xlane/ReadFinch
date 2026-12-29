@@ -154,6 +154,7 @@
   "复制原文": "Copy original",
   "编辑原文": "Edit original",
   "合并断行": "Join wrapped lines",
+  "撤销合并": "Undo join",
   "已复制": "Copied",
   "划词指令": "Selection commands",
   "更多指令": "More commands",

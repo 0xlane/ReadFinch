@@ -5,6 +5,7 @@ import { stopSpeaking, useSpeechStatus } from "./speech";
 import { isComposing } from "./keyboard";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
+import { OcrLineJoin } from "./OcrLineJoin";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -24,7 +25,6 @@ import {
   LoaderCircle,
   ArrowUpRight,
   Pencil,
-  AlignLeft,
   ChevronUp,
   PanelTop,
   GripHorizontal,
@@ -34,7 +34,7 @@ import type { Action } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
 import { CommandChooser } from "./CommandChooser";
 import { actionModel, type ModelRef } from "../shared/models";
-import { cleanupLines, ocrProfiles } from "../shared/config";
+import { ocrProfiles } from "../shared/config";
 import { ActionIcon, BrandMark, LanguageSelect, ReferenceIcon } from "./ui";
 import {
   notebookKey,
@@ -642,6 +642,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       snapshot.platform.startsWith("darwin") ? "⌘" : "Ctrl",
     )
     .replace(/\+/g, " + ");
+  function changeSource(value: string) {
+    stop();
+    setText(value);
+  }
   function editSource() {
     flushSync(() => setEditing(true));
     const editor = sourceEditor.current;
@@ -1000,10 +1004,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   readOnly={ocrBusy}
                   maxLength={100000}
                   value={text}
-                  onChange={(event) => {
-                    stop();
-                    setText(event.target.value);
-                  }}
+                  onChange={(event) => changeSource(event.target.value)}
                   onKeyDown={submitEditor}
                 />
               ) : (
@@ -1111,16 +1112,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               )}
               {ocrInput && text && !ocrBusy && (
                 <div className="ocr-text-tools">
-                  <button
-                    className="text-button"
-                    onClick={() => {
-                      resetCopy();
-                      setText(cleanupLines(text));
-                    }}
-                  >
-                    <AlignLeft size={13} />
-                    {t("合并断行")}
-                  </button>
+                  <OcrLineJoin
+                    key={session?.id}
+                    editor={sourceEditor}
+                    text={text}
+                    onChange={changeSource}
+                  />
                   <button
                     className="text-button"
                     onClick={() => void copy(text, "source")}

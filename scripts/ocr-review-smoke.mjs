@@ -144,6 +144,36 @@ try {
   assert.equal(await source.inputValue(), "Partial result");
   assert.equal(await panel.getByText("已保留原文，可继续校对。").count(), 0);
   assert.deepEqual(requests, Array(4).fill("review"));
+  for (const plain of [
+    "Single line",
+    "- one\n- two",
+    "const x = 1;\n  return x;",
+  ]) {
+    await source.fill(plain);
+    assert.equal(await button("合并断行").count(), 0);
+  }
+  const original = "你好\n世界！\n\nSmall steps\nadd up.";
+  const joined = "你好世界！\n\nSmall steps add up.";
+  await source.fill(original);
+  await button("合并断行").click();
+  assert.equal(await source.inputValue(), joined);
+  await button("撤销合并").waitFor();
+  assert.ok(await source.evaluate((el) => document.activeElement === el));
+  const modifier = process.platform === "darwin" ? "Meta" : "Control";
+  await source.press(modifier + "+z");
+  assert.equal(await source.inputValue(), original);
+  await source.press(modifier + "+Shift+z");
+  assert.equal(await source.inputValue(), joined);
+  await button("撤销合并").click();
+  assert.equal(await source.inputValue(), original);
+  await button("合并断行").click();
+  await source.fill("New independent correction");
+  assert.equal(await button("撤销合并").count(), 0);
+  assert.equal(await source.inputValue(), "New independent correction");
+  assert.equal(requests.length, 4);
+  console.log(
+    "Line joining skips lists and code, supports native undo/redo and one-click restore",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Empty local recognition keeps the prior text. A fresh image streams independently",

@@ -1247,6 +1247,9 @@ details {
 .ocr-text-tools .text-button {
   font-size: 11px;
 }
+.ocr-text-tools .text-button:last-child {
+  margin-left: auto;
+}
 .job-progress {
   display: flex;
   align-items: center;
