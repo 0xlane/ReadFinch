@@ -6,6 +6,11 @@ import { rememberReadingSelection } from "./reading-selection";
 const components: Components = {
   a: ({ children }) => <span className="text-link">{children}</span>,
   img: () => null,
+  table: ({ children }) => (
+    <div className="markdown-table">
+      <table>{children}</table>
+    </div>
+  ),
 };
 
 type Props = { text: string; source: string; finished: boolean };

@@ -87,6 +87,15 @@ export function revealMatch(match: Range, area: HTMLElement) {
   const scroller = area.closest(".panel-scroll");
   if (!scroller) return;
   const rect = match.getBoundingClientRect();
+  const table = match.startContainer.parentElement?.closest(".markdown-table");
+  if (table && table.scrollWidth > table.clientWidth) {
+    const box = table.getBoundingClientRect();
+    if (rect.left < box.left || rect.right > box.right)
+      table.scrollLeft +=
+        rect.width > box.width
+          ? rect.left - box.left
+          : (rect.left + rect.right - box.left - box.right) / 2;
+  }
   const view = scroller.getBoundingClientRect();
   if (rect.top < view.top || rect.bottom > view.bottom)
     scroller.scrollTop += (rect.top + rect.bottom - view.top - view.bottom) / 2;

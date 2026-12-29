@@ -5,7 +5,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
 import { capturePanel } from "./capture-panel.mjs";
-import { defaultConfig } from "../src/shared/config.ts";
+import { defaultConfig, parseConfig } from "../src/shared/config.ts";
 
 const dir = path.resolve(".local/find-" + Date.now());
 await mkdir(dir, { recursive: true });
@@ -81,6 +81,19 @@ const server = createServer(async (req, res) => {
       }),
     });
     done();
+  } else if (requests === 6) {
+    delta({
+      content: [
+        "| Expression | Meaning in context | Usage | Register | Word family | Alternative |",
+        "| --- | --- | --- | --- | --- | --- |",
+        "| flight | travel by air | formal | neutral | fly, flown | departure schedule |",
+        "",
+        "| 自然 | 解释 |",
+        "| --- | --- |",
+        "| 测试 | " + "B".repeat(160) + " |",
+      ].join("\n"),
+    });
+    done();
   } else {
     delta({ content: "x ".repeat(20000) });
     done();
@@ -107,7 +120,19 @@ Object.assign(config.providers[0], {
   endpoint: "http://127.0.0.1:" + server.address().port + "/v1",
   requiresKey: false,
 });
-await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
+config.actions.push({
+  ...config.actions[0],
+  id: "test-md",
+  name: "阅读测试",
+  legacyEditable: true,
+  system: "Test",
+  prompt: "{{selection}}",
+  format: "markdown",
+});
+await writeFile(
+  path.join(dir, "config.json"),
+  JSON.stringify(parseConfig(config)),
+);
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
 let app, panel;
@@ -588,6 +613,54 @@ try {
   console.log(
     "Every match stays navigable without a live range per occurrence",
     layout,
+  );
+  await open("action-test", "test-md");
+  await source.fill("Read a structured answer");
+  await button("测试「阅读测试」").click();
+  const tables = panel.locator(".rf-result .markdown-table");
+  const wide = tables.first();
+  await wide.waitFor();
+  await win.evaluate((w) => {
+    w.emit("will-resize", {}, w.getBounds());
+    w.setContentSize(320, 490);
+  });
+  await panel.waitForFunction(() => innerWidth < 330);
+  assert.ok(await wide.evaluate((el) => el.scrollWidth > el.clientWidth));
+  assert.ok(
+    await tables.last().evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+  );
+  assert.ok(await scroll.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  const usage = wide.getByRole("columnheader", { name: "Usage" });
+  assert.deepEqual(
+    await usage.evaluate((el) => {
+      const range = new Range();
+      range.selectNodeContents(el);
+      return [range.getClientRects().length, getComputedStyle(el).fontSize];
+    }),
+    [1, "22px"],
+  );
+  const visibleCell = async (term) => {
+    await field.fill(term);
+    await status("1 / 1");
+    await checkVisible();
+    return wide.evaluate((el) => {
+      const table = el.getBoundingClientRect();
+      const rect = [
+        ...CSS.highlights.get("rf-current"),
+      ][0].getBoundingClientRect();
+      if (rect.left < table.left - 1 || rect.right > table.right + 1)
+        throw Error("Match outside the visible columns");
+      return el.scrollLeft;
+    });
+  };
+  await find();
+  assert.ok((await visibleCell("departure schedule")) > 0);
+  await capturePanel(app, panel, path.join(dir, "last-column.png"));
+  assert.ok((await visibleCell("flight")) < 1);
+  assert.equal(await scroll.evaluate((el) => el.scrollLeft), 0);
+  assert.equal(requests, 6);
+  console.log(
+    "Wide tables keep words intact and Find reveals the correct column without scrolling the rest of the answer sideways.",
   );
   assert.deepEqual(errors, []);
 } catch (error) {
