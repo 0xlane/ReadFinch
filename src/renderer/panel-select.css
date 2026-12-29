@@ -45,6 +45,48 @@
   overflow-wrap: anywhere;
   border-radius: 6px;
 }
+.rf-header select.language-select {
+  max-width: 140px;
+}
+@media (max-width: 430px) {
+  .rf-header:lang(en):has(.language-select) {
+    padding-inline: 10px 8px;
+    gap: 2px;
+  }
+  .rf-header:lang(en) select.language-select {
+    padding-inline: 3px;
+    gap: 4px;
+  }
+  .rf-header:lang(en):has(.language-select) .rf-title h2 {
+    font-size: 15px;
+  }
+}
+@media (max-width: 390px) {
+  /* Keep the command icon, menu and accessible heading when the automatic
+     language switch notice needs the space beside a long English name. */
+  .rf-header:lang(en):has(.auto-language) .rf-title h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .rf-header:lang(en) .auto-language {
+    padding-inline: 4px;
+  }
+}
+.rf-popover select.language-select::picker(select) {
+  width: max-content;
+  position-area: block-end;
+  position-try-fallbacks: flip-block;
+}
+.settings-shell option[data-native-name]::after,
+.rf-popover option[data-native-name]::after {
+  content: attr(data-native-name);
+  margin-inline-start: auto;
+  color: var(--muted);
+  font-size: 12px;
+}
 .rf-popover option:disabled:not(:only-of-type),
 .note-detail .speak-language option:disabled:not(:only-of-type) {
   display: none;

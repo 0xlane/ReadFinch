@@ -2,6 +2,7 @@ import { iconPosition, type legacyIcons } from "../shared/icons";
 import { t } from "../shared/i18n";
 import targetLanguages from "../shared/target-languages.json";
 import { SelectCaption } from "./panel-select";
+import { useLanguagePicker } from "./language-picker";
 import {
   Languages,
   BookOpen,
@@ -199,9 +200,15 @@ export function LanguageSelect({
   auto?: boolean;
   label: string;
 }) {
+  const { locale, choices, onKeyDown, resetPrefix } = useLanguagePicker();
   return (
     <select
+      key={locale}
+      className="language-select"
       aria-label={label}
+      title={choices.find((choice) => choice.name === value)?.label}
+      onKeyDown={onKeyDown}
+      onPointerDown={resetPrefix}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >
@@ -210,8 +217,16 @@ export function LanguageSelect({
       {!languages.includes(value) && value !== "auto" && value !== "system" && (
         <option>{value}</option>
       )}
-      {languages.map((l) => (
-        <option key={l}>{l}</option>
+      {choices.map(({ code, name, local, native, label }) => (
+        <option
+          key={code}
+          value={name}
+          data-code={code}
+          data-native-name={native}
+          aria-label={label}
+        >
+          {local}
+        </option>
       ))}
     </select>
   );

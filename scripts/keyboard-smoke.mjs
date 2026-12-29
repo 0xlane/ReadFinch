@@ -241,6 +241,39 @@ try {
   const saved = await main.evaluate(() => window.readfinch.call("snapshot"));
   assert.deepEqual(saved.config.defaults, config.defaults);
   assert.equal(saved.config.cache.minutes, config.cache.minutes);
+  assert.equal(
+    await target.locator('option[value="Deutsch"]').getAttribute("aria-label"),
+    "德语 (Deutsch)",
+  );
+  await combo("界面语言").selectOption("en");
+  const englishTarget = combo("Target language");
+  await englishTarget.waitFor();
+  assert.equal(
+    await englishTarget.locator("button").innerText(),
+    "Simplified Chinese",
+  );
+  for (const [keys, value] of [
+    ["g", "Deutsch"],
+    ["d", "Deutsch"],
+    ["ko", "한국어"],
+    ["es", "Español"],
+    ["zh-TW", "繁體中文"],
+  ]) {
+    await englishTarget.click();
+    for (const key of keys) await main.keyboard.press(key);
+    await focusedOption(value);
+    await main.keyboard.press("Escape");
+    assert.equal(
+      await englishTarget.inputValue(),
+      config.defaults.targetLanguage,
+    );
+  }
+  await combo("Interface language").selectOption("zh-CN");
+  await target.waitFor();
+  assert.equal(await target.locator("button").innerText(), "简体中文");
+  console.log(
+    "Language names, native spellings and codes match after a live locale switch",
+  );
   await target.press("Home");
   await main.keyboard.press("ArrowDown");
   await focusedOption("English");
