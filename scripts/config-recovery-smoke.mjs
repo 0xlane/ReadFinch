@@ -27,12 +27,14 @@ const make = (label, locale = "zh-CN") => {
 };
 const errors = [];
 
-async function run(name, primary, backup, args, test) {
+async function run(name, primary, backup, args, test, files = {}) {
   const data = path.join(dir, name);
   await mkdir(data, { recursive: true });
   const file = path.join(data, "config.json");
   if (primary !== null) await writeFile(file, primary);
   if (backup !== null) await writeFile(file + ".bak", backup);
+  for (const [name, contents] of Object.entries(files))
+    await writeFile(path.join(data, name), contents);
   const app = await electron.launch({
     args: [".", "--data-dir=" + data, ...args],
     env,
@@ -57,6 +59,60 @@ async function run(name, primary, backup, args, test) {
 const raw = JSON.stringify(make("Current"));
 const backup = JSON.stringify(make("Backup"));
 const broken = '{"unclosed":';
+
+for (const [kind, contents] of [
+  ["invalid", broken],
+  ["shape", '{"enabled":true,"url":3}'],
+]) {
+  await run(
+    "webdav-" + kind,
+    raw,
+    null,
+    ["--settings"],
+    async ({ main, call, data, file }) => {
+      const local = path.join(data, "device-sync.json");
+      const state = await call("snapshot");
+      assert.equal(state.config.providers[0].name, "Current");
+      assert.equal(state.sync.settingsUnavailable, true);
+      assert.equal(state.sync.enabled, false);
+      assert.equal(state.sync.url, "");
+      await call("settingsOpen", { tab: "config" });
+      const area = main.locator("#webdav-settings");
+      const warning = area
+        .getByRole("alert")
+        .filter({ hasText: "本机 WebDAV 设置无法读取" });
+      await warning.waitFor();
+      assert.ok(
+        await area.getByRole("button", { name: "立即同步" }).isDisabled(),
+      );
+      await area.getByRole("button", { name: "测试连接" }).click();
+      await area.getByText("请填写 WebDAV 服务器地址。").waitFor();
+      assert.equal(await readFile(local, "utf8"), contents);
+      assert.ok(!(await readdir(data)).some((name) => name.endsWith(".bak")));
+      await warning.scrollIntoViewIfNeeded();
+      await main.screenshot({ path: path.join(data, "webdav.png") });
+      const address = "http://127.0.0.1:1/";
+      await area.getByPlaceholder("https://dav.example.com/").fill(address);
+      await warning.waitFor({ state: "hidden" });
+      const backups = (await readdir(data)).filter(
+        (name) => name.startsWith("device-sync.json.") && name.endsWith(".bak"),
+      );
+      assert.equal(backups.length, 1);
+      assert.equal(
+        await readFile(path.join(data, backups[0]), "utf8"),
+        contents,
+      );
+      assert.equal(JSON.parse(await readFile(local, "utf8")).url, address);
+      assert.equal((await call("snapshot")).sync.enabled, false);
+      assert.equal(await readFile(file, "utf8"), raw);
+      console.log(
+        kind,
+        "WebDAV recovery preserves the original until edited, backs it up and keeps sync off.",
+      );
+    },
+    { "device-sync.json": contents },
+  );
+}
 
 await run(
   "current",

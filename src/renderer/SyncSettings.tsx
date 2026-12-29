@@ -66,6 +66,7 @@ export function SyncSettings({
     void perform(async () => {
       setOperation(choice);
       try {
+        if (!sync.url.trim()) throw Error(t("请填写 WebDAV 服务器地址。"));
         if (choice !== "test") await saveConfig();
         if (choice === "test" || choice === "sync") await saveDav();
         if (choice === "test") {
@@ -97,6 +98,13 @@ export function SyncSettings({
   return (
     <>
       <section className="settings-card" id="webdav-settings">
+        {saved.settingsUnavailable && (
+          <p className="alert" role="alert">
+            {t(
+              "本机 WebDAV 设置无法读取，同步已关闭。重新填写设置时会先备份原文件。",
+            )}
+          </p>
+        )}
         <div className="setting-row">
           <div>
             <h3>{t("启用 WebDAV 同步")}</h3>

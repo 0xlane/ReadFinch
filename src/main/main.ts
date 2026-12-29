@@ -33,6 +33,7 @@ import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { z } from "zod";
 import { LocalNotes } from "../core/local-notes";
+import { DeviceFile } from "../core/device-file";
 import {
   suggestionBinding,
   suggestionMessages,
@@ -44,7 +45,12 @@ import { CompletionCache } from "../core/completion-cache";
 import { providerFetch } from "./provider-network";
 import { ConfigStore, readJson, atomicWrite, digest } from "../core/store";
 import { listConfigBackups, readConfigBackup } from "../core/config-backups";
-import { DavSync, davUrl, type DavSettings } from "../core/sync";
+import {
+  DavSettingsSchema,
+  DavSync,
+  davUrl,
+  type DavSettings,
+} from "../core/sync";
 import {
   complete,
   listModels,
@@ -242,6 +248,14 @@ const pendingSuggestions = new Map<BrowserWindow, PendingSuggestion>();
 let triggerAnchor: Point = { x: 0, y: 0 };
 let captureReturn: BrowserWindow | undefined;
 let captureHidden: BrowserWindow[] = [];
+const syncFile = new DeviceFile(
+  path.join(dataDir, "device-sync.json"),
+  (raw) => {
+    const value = DavSettingsSchema.parse(raw);
+    if (value.enabled) davUrl(value);
+    return value;
+  },
+);
 let settings: DavSettings = {
   enabled: false,
   url: "",
@@ -388,6 +402,7 @@ async function snapshot(): Promise<Snapshot> {
       ...settings,
       lastSync,
       historyUnavailable: baseline.status === "unreadable",
+      settingsUnavailable: syncFile.unavailable,
       hasPassword: !!(await secrets.get("webdav", davScope(settings))),
     },
     recovery: store.recovery,
@@ -2947,26 +2962,15 @@ async function handle(
       return configChanged();
     }
     case "saveSync": {
-      const value = z
-        .object({
-          enabled: z.boolean(),
-          url: z.string().max(2000),
-          username: z.string().max(500),
-          remotePath: z.string().max(1000),
-          password: z.string().max(16000).optional(),
-        })
-        .parse(arg);
+      const value = DavSettingsSchema.extend({
+        password: z.string().max(16000).optional(),
+      }).parse(arg);
       const { password, ...next } = value;
-      if (next.enabled) {
-        const { davUrl } = await import("../core/sync");
-        davUrl(next);
-      }
-      if (password !== undefined)
-        await secrets.set("webdav", password, davScope(next));
-      await atomicWrite(
-        path.join(dataDir, "device-sync.json"),
-        JSON.stringify(next),
-      );
+      if (next.enabled) davUrl(next);
+      await syncFile.save(next, async () => {
+        if (password !== undefined)
+          await secrets.set("webdav", password, davScope(next));
+      });
       settings = next;
       return snapshot();
     }
@@ -3082,7 +3086,7 @@ async function boot() {
     if (key && !(await secrets.get(move.to, scope)))
       await secrets.set(move.to, key, scope);
   }
-  settings = await readJson(path.join(dataDir, "device-sync.json"), settings);
+  settings = await syncFile.read(settings);
   Menu.setApplicationMenu(null);
   session.defaultSession.setPermissionRequestHandler(
     (_wc, _permission, callback) => callback(false),

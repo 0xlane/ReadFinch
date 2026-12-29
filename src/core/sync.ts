@@ -5,12 +5,13 @@ import { z } from "zod";
 import type { Config } from "../shared/config";
 import { atomicWrite, readJson, digest, ConfigStore } from "./store";
 import type { SyncResult } from "../shared/api";
-export type DavSettings = {
-  enabled: boolean;
-  url: string;
-  username: string;
-  remotePath: string;
-};
+export const DavSettingsSchema = z.object({
+  enabled: z.boolean(),
+  url: z.string().max(2000),
+  username: z.string().max(500),
+  remotePath: z.string().max(1000),
+});
+export type DavSettings = z.infer<typeof DavSettingsSchema>;
 const Baseline = z.object({
   hash: z.string().regex(/^[a-f0-9]{64}$/),
   etag: z.string(),
@@ -30,10 +31,11 @@ function strong(etag: string | null): etag is string {
   return !!etag && /^"[^"\r\n]+"$/.test(etag);
 }
 export function davUrl(settings: DavSettings) {
-  const base = new URL(
+  const base = URL.parse(
     settings.url.endsWith("/") ? settings.url : settings.url + "/",
   );
   if (
+    !base ||
     !["https:", "http:"].includes(base.protocol) ||
     base.username ||
     base.password ||
