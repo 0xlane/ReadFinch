@@ -13,6 +13,8 @@ console.log(dir);
 const requests = [],
   models = [],
   errors = [];
+let holdNext = false;
+let aborted = 0;
 const server = createServer(async (req, res) => {
   let raw = "";
   for await (const chunk of req) raw += chunk;
@@ -31,6 +33,16 @@ const server = createServer(async (req, res) => {
   models.push(model);
   const content = "Reply " + requests.length;
   res.writeHead(200, { "content-type": "text/event-stream" });
+  if (holdNext) {
+    holdNext = false;
+    res.on("close", () => {
+      if (!res.writableEnded) aborted++;
+    });
+    res.write(
+      `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\n`,
+    );
+    return;
+  }
   res.end(
     `data: ${JSON.stringify({ choices: [{ delta: { content } }] })}\n\ndata: [DONE]\n\n`,
   );
@@ -249,6 +261,46 @@ try {
   assert.equal(await panel.getByText("Reply 9", { exact: true }).count(), 0);
   console.log(
     "A note suggestion cannot leave an old translation or duplicate its controls",
+  );
+  for (const [index, command] of ["keyboard", "button"].entries()) {
+    const previous = requests.length;
+    holdNext = true;
+    await button("重新生成").click();
+    await button("停止").waitFor();
+    await panel
+      .locator(".rf-translation")
+      .filter({ hasText: "Reply " + (previous + 1) })
+      .waitFor();
+    await context.press("Control+Enter");
+    const instruction = "Revised while streaming " + command;
+    await context.fill(instruction);
+    await context.dispatchEvent("keydown", {
+      key: "Enter",
+      ctrlKey: true,
+      isComposing: true,
+    });
+    await button("更新结果").waitFor();
+    await panel.getByText("更新时会停止当前请求。", { exact: true }).waitFor();
+    assert.equal(
+      requests.length,
+      previous + 1,
+      "Do not resubmit unchanged input or an IME composition",
+    );
+    assert.ok(
+      await button("更新结果").isEnabled(),
+      "The edited request can replace the active one",
+    );
+    if (command === "keyboard") await context.press("Control+Enter");
+    else await button("更新结果").click();
+    await reply(previous + 2, "translate");
+    assert.ok(requests.at(-1)[1].content.includes(instruction));
+    for (let attempt = 0; attempt < 50 && aborted <= index; attempt++)
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    assert.equal(aborted, index + 1);
+    assert.equal(await button("更新结果").count(), 0);
+  }
+  console.log(
+    "Explicit context updates replace the active stream once and close its connection",
   );
   assert.deepEqual(errors, []);
 } catch (error) {

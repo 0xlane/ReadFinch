@@ -630,6 +630,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
   }
   const working = !!activeAction && kind === "text";
+  // Editing the context leaves the current stream alone until an explicit
+  // update. run() cancels the old job before submitting the revised draft.
+  const canSubmitDraft =
+    !!text.trim() && (!running || (working && draftChanged));
   const waitingForContent =
     working &&
     running &&
@@ -666,8 +670,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     event.preventDefault();
     if (
       !event.repeat &&
-      !running &&
-      text.trim() &&
+      canSubmitDraft &&
       editorAction &&
       session?.id === sessionId.current
     )
@@ -1196,11 +1199,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               )}
               {working && phase !== "setup" && hasEdits && (
                 <div className="source-changes">
-                  <span role="status">{t("输入已修改，结果尚未更新。")}</span>
+                  <span role="status">
+                    {running && draftChanged
+                      ? t("更新时会停止当前请求。")
+                      : t("输入已修改，结果尚未更新。")}
+                  </span>
                   <button
                     className="text-button"
                     title={editorHint}
-                    disabled={!text.trim() || running}
+                    disabled={!canSubmitDraft}
                     onClick={() =>
                       void run(activeAction, undefined, undefined, true)
                     }
