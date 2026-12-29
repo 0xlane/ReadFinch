@@ -13,6 +13,7 @@ console.log(dir);
 let requests = 0,
   stream;
 const errors = [];
+const reasoning = "Hidden needle reasoning" + "\nA new thought.".repeat(18);
 const server = createServer(async (req, res) => {
   for await (const _ of req) {
     /* Read the request before streaming. */
@@ -30,7 +31,8 @@ const server = createServer(async (req, res) => {
   const done = () => res.end("data: [DONE]\n\n");
   if (requests === 1) {
     const updates = [
-      { reasoning_content: " reasoning" },
+      { reasoning_content: reasoning.slice("Hidden needle".length) },
+      { reasoning_content: "\nFinal thought." },
       { content: "First Needle [A+B] 🐦\n" },
       { content: "A line of text.\n".repeat(80) + "Second needle\n" },
       { content: "Another line.\n".repeat(60) + "Third NEEDLE." },
@@ -190,6 +192,39 @@ try {
   stream();
   await thinking.filter({ hasText: "reasoning" }).waitFor();
   assert.deepEqual(await selection(), ["needle", "forward"]);
+  const thoughts = panel.locator(".thinking-content");
+  await thoughts.evaluate(async (el) => {
+    await Promise.allSettled(
+      el
+        .closest(".thinking-reveal")
+        .getAnimations()
+        .map((a) => a.finished),
+    );
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
+  assert.ok(
+    await thoughts.evaluate(
+      (el) => el.scrollHeight > el.clientHeight && el.scrollTop === 0,
+    ),
+  );
+  await thoughts.evaluate((el) => {
+    getSelection().removeAllRanges();
+    return new Promise((resolve) => {
+      el.addEventListener("scroll", () => resolve(), { once: true });
+      el.scrollTop = el.scrollHeight;
+    });
+  });
+  stream();
+  await thinking.filter({ hasText: "Final thought." }).waitFor();
+  await panel.waitForFunction(() => {
+    const el = document.querySelector(".thinking-content");
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 1;
+  });
+  console.log(
+    "Selecting a thought pauses following until the reader returns to the bottom",
+  );
   await button("收起思考").click();
   await panel.locator(".thinking-reveal").waitFor({ state: "hidden" });
   stream();
@@ -280,7 +315,7 @@ try {
       .evaluate((el) => getComputedStyle(el).fontSize),
     "22px",
   );
-  assert.equal(await selectAll(), "Hidden needle reasoning");
+  assert.equal(await selectAll(), reasoning + "\nFinal thought.");
   await button("收起思考").click();
   assert.equal(await selectAll(), translation);
   await panel.evaluate(() => getSelection().removeAllRanges());

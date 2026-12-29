@@ -110,6 +110,18 @@ export function Thinking({ value }: { value: ThinkingState }) {
     const frame = requestAnimationFrame(() => {
       const node = content.current;
       if (!node || !autoScroll.current) return;
+      // Selecting a passage is also a request to stay there. Once it would
+      // scroll away, resume following only on a return to the bottom.
+      const selection = document.getSelection();
+      if (
+        selection &&
+        !selection.isCollapsed &&
+        (node.contains(selection.anchorNode) ||
+          node.contains(selection.focusNode))
+      ) {
+        if (node.scrollHeight > node.clientHeight) autoScroll.current = false;
+        return;
+      }
       node.scrollTop = node.scrollHeight;
       lastTop.current = node.scrollTop;
     });
