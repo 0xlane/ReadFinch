@@ -403,9 +403,37 @@ test("weak or missing ETags block unprotected upload", async () => {
     f.setEtags(false);
     const conflict = await f.da.sync();
     assert.equal(conflict.status, "conflict");
+    assert.equal(conflict.uploadBlocked, true);
+    assert.equal((await f.da.test()).status, "limited");
     const limited = await f.da.sync("local", conflict.token);
     assert.equal(limited.status, "limited");
     assert.equal(f.remote(), before);
+  } finally {
+    await f.close();
+  }
+});
+
+test("a verified creation without a strong ETag is recorded without allowing further uploads", async () => {
+  const f = await setup();
+  try {
+    f.setEtags(false);
+    const created = await f.da.sync();
+    assert.equal(created.status, "limited");
+    assert.equal(f.writes(), 1);
+    const current = await f.da.state();
+    assert.equal(current.status, "saved");
+    assert.equal(current.hash, f.a.revision);
+    const local = f.a.config;
+    local.actions[0].name = "Changed locally";
+    await f.a.save(local);
+    const conflict = await f.da.sync();
+    assert.equal(conflict.status, "conflict");
+    assert.equal(conflict.uploadBlocked, true);
+    assert.equal(f.writes(), 1);
+    f.setEtags(true);
+    assert.equal((await f.da.test()).status, "tested");
+    assert.equal((await f.da.sync()).status, "synced");
+    assert.equal(f.writes(), 2);
   } finally {
     await f.close();
   }

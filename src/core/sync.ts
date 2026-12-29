@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { Config } from "../shared/config";
 import { atomicWrite, readJson, digest, ConfigStore } from "./store";
-import type { SyncResult } from "../shared/api";
+import type { SyncResult, SyncTestResult } from "../shared/api";
 export const DavSettingsSchema = z.object({
   enabled: z.boolean(),
   url: z.string().max(2000),
@@ -164,13 +164,19 @@ export class DavSync {
     return { config, etag: res.headers.get("etag") ?? "" };
   }
   async test() {
-    return this.withConnection(async () => {
+    return this.withConnection<SyncTestResult>(async () => {
       const remote = await this.read();
-      return remote
-        ? strong(remote.etag)
+      if (remote && !strong(remote.etag))
+        return {
+          status: "limited",
+          message: t("连接成功，但缺少强 ETag；为保护配置，上传已禁用。"),
+        };
+      return {
+        status: "tested",
+        message: remote
           ? t("连接成功，配置有效，服务提供强 ETag。写入能力将在同步时验证。")
-          : t("连接成功，但缺少强 ETag；为保护配置，上传已禁用。")
-        : t("连接成功，远程文件尚不存在。请确保父目录已创建。");
+          : t("连接成功，远程文件尚不存在。请确保父目录已创建。"),
+      };
     });
   }
   private async baseline(config: Config, etag: string) {
@@ -207,6 +213,7 @@ export class DavSync {
       local,
       remote: remote?.config,
       remoteDeleted: !remote,
+      uploadBlocked: !!remote && !strong(remote.etag),
     };
   }
   private async upload(config: Config, remote: Remote) {
@@ -233,10 +240,13 @@ export class DavSync {
     const verified = await this.read();
     if (!verified || digest(verified.config) !== digest(config))
       throw Error(t("上传后的远程校验失败，未记录同步基线；请重新同步"));
-    if (!strong(verified.etag))
-      throw Error(t("服务器未返回强 ETag，后续上传将被禁用"));
     await this.baseline(config, verified.etag);
     this.pending = undefined;
+    if (!strong(verified.etag))
+      return {
+        status: "limited",
+        message: t("配置已上传并校验。服务器未提供强 ETag，已停用后续上传。"),
+      } as SyncResult;
     return {
       status: "synced",
       message:
@@ -345,11 +355,7 @@ export class DavSync {
       if (remoteChanged) return this.download(remote, revision);
       if (localChanged) {
         if (!strong(remote.etag))
-          return this.conflict(
-            local,
-            remote,
-            t("服务器没有强 ETag；安全上传不可用。可选择使用远程配置。"),
-          );
+          return this.conflict(local, remote, t("本机有尚未上传的更改。"));
         return this.upload(local, remote);
       }
       return { status: "synced", message: t("配置无需更新。") };

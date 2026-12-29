@@ -141,6 +141,7 @@ export type ImportPreview = {
   mergeUnchanged: boolean;
   mergeError?: string;
 };
+export type SyncTestResult = { status: "tested" | "limited"; message: string };
 export type SyncResult = {
   status: "synced" | "conflict" | "limited";
   message: string;
@@ -148,6 +149,7 @@ export type SyncResult = {
   local?: Config;
   remote?: Config;
   remoteDeleted?: boolean;
+  uploadBlocked?: boolean;
 };
 export type CallMap = {
   snapshot: { arg: void; result: Snapshot };
@@ -316,7 +318,7 @@ export type CallMap = {
     };
     result: Snapshot;
   };
-  testSync: { arg: void; result: string };
+  testSync: { arg: void; result: SyncTestResult };
   sync: {
     arg: { resolution?: "local" | "remote"; token?: string };
     result: SyncResult;

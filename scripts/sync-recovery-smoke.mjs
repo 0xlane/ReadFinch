@@ -31,6 +31,8 @@ const invalid = '{"hash":';
 const requests = [];
 const errors = [];
 let remote;
+let etag = '"local-fixture"';
+let hold;
 const server = createServer(async (req, res) => {
   requests.push(req.method);
   assert.equal(req.url, "/ReadFinch/config.json");
@@ -42,12 +44,13 @@ const server = createServer(async (req, res) => {
     return;
   }
   assert.equal(req.method, "GET");
+  if (hold) await hold.promise;
   if (!remote) res.writeHead(404).end();
   else
     res
       .writeHead(200, {
         "Content-Type": "application/json",
-        ETag: '"local-fixture"',
+        ETag: etag,
       })
       .end(remote);
 });
@@ -118,7 +121,7 @@ try {
   assert.equal(remote, undefined);
   assert.ok(await conflict.evaluate((el) => document.activeElement === el));
   await inView(button("创建远程文件"));
-  assert.equal(await button("使用远程配置").count(), 0);
+  assert.equal(await button("用远程配置覆盖本机").count(), 0);
   assert.equal(await main.locator(".alert.success").count(), 0);
   await main.keyboard.press("Escape");
   await conflict.waitFor({ state: "hidden" });
@@ -171,6 +174,57 @@ try {
   const original = await call("saveSync", device);
   assert.equal(original.sync.lastSync, after.sync.lastSync);
   assert.deepEqual(requests.slice(6), ["GET", "GET"]);
+  const other = JSON.parse(remote);
+  other.providers[0].name = "Remote model";
+  remote = JSON.stringify(parseConfig(other));
+  etag = 'W/"weak"';
+  await writeFile(historyFile, invalid);
+  const initial = requests.length;
+  hold = Promise.withResolvers();
+  try {
+    await test.click();
+    await test.locator(".spin").waitFor();
+    assert.ok(await test.isDisabled());
+    assert.equal(await main.locator(".sync-feedback").count(), 0);
+  } finally {
+    hold.resolve();
+    hold = undefined;
+  }
+  await main
+    .locator(".sync-feedback")
+    .filter({ hasText: "缺少强 ETag" })
+    .waitFor();
+  assert.equal(await main.locator(".sync-feedback.success").count(), 0);
+  await sync.click();
+  await focused.waitFor();
+  const upload = button("用本机配置覆盖远程");
+  const download = button("用远程配置覆盖本机");
+  assert.ok(await upload.isDisabled());
+  assert.ok(await download.isEnabled());
+  await conflict.getByText(/无法安全覆盖远程文件/).waitFor();
+  await main.screenshot({ path: path.join(dir, "weak.png") });
+  await main.keyboard.press("Escape");
+  await conflict.waitFor({ state: "hidden" });
+  assert.deepEqual(requests.slice(initial), ["GET", "GET"]);
+  assert.equal((await call("snapshot")).revision, before.revision);
+  await sync.click();
+  await focused.waitFor();
+  await download.click();
+  await conflict.waitFor({ state: "hidden" });
+  assert.equal(
+    (await call("snapshot")).config.providers[0].name,
+    "Remote model",
+  );
+  assert.deepEqual(requests.slice(initial), [
+    "GET",
+    "GET",
+    "GET",
+    "GET",
+    "GET",
+  ]);
+  console.log(
+    "Weak ETags are explained before choosing. Cancel and download remain available without a PUT.",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Unreadable history keeps startup available and requires a choice before creating a missing remote file.",

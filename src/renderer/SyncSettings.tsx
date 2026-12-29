@@ -65,15 +65,13 @@ export function SyncSettings({
       choice === "test" ? testButton.current : syncButton.current;
     void perform(async () => {
       setOperation(choice);
+      if (choice === "test" || choice === "sync") setResult(undefined);
       try {
         if (!sync.url.trim()) throw Error(t("请填写 WebDAV 服务器地址。"));
         if (choice !== "test") await saveConfig();
         if (choice === "test" || choice === "sync") await saveDav();
         if (choice === "test") {
-          setResult({
-            status: "tested",
-            message: await window.readfinch.call("testSync"),
-          });
+          setResult(await window.readfinch.call("testSync"));
           return;
         }
         setResult(
@@ -272,14 +270,26 @@ export function SyncSettings({
               </div>
             </div>
           )}
+          {result.uploadBlocked && (
+            <p id="sync-upload-blocked" className="alert">
+              {t(
+                "服务器未提供强 ETag，无法安全覆盖远程文件。取消可保留两端现状。",
+              )}
+            </p>
+          )}
           <div className="inline">
             <button
-              className="primary"
-              disabled={busy}
+              className={result.remoteDeleted ? "primary" : "secondary"}
+              disabled={busy || result.uploadBlocked}
+              aria-describedby={
+                result.uploadBlocked ? "sync-upload-blocked" : undefined
+              }
               onClick={() => run("local")}
               onKeyDown={guardToggleKey}
             >
-              {result.remoteDeleted ? t("创建远程文件") : t("保留本机配置")}
+              {result.remoteDeleted
+                ? t("创建远程文件")
+                : t("用本机配置覆盖远程")}
             </button>
             {!result.remoteDeleted && (
               <button
@@ -288,7 +298,7 @@ export function SyncSettings({
                 onClick={() => run("remote")}
                 onKeyDown={guardToggleKey}
               >
-                {t("使用远程配置")}
+                {t("用远程配置覆盖本机")}
               </button>
             )}
             <button className="secondary" disabled={busy} onClick={cancel}>
