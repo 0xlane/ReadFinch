@@ -166,6 +166,7 @@
   "合并断行": "Join wrapped lines",
   "撤销合并": "Undo join",
   "已复制": "Copied",
+  "已复制结果": "Result copied",
   "切换指令": "Switch command",
   "按指令设置": "Use command settings",
   "所选提供商已不可用，请在下方重新选择。": "The selected provider is unavailable. Choose a provider below.",

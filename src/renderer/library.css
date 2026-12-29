@@ -562,6 +562,11 @@
 .note-source-heading [role="alert"] {
   color: var(--error);
 }
+.reading-notice.note-copy-success {
+  justify-content: center;
+  color: var(--api-accent);
+  background: var(--api-tint);
+}
 .note-source {
   white-space: pre-wrap;
   margin-bottom: 18px;

@@ -154,6 +154,67 @@ try {
   assert.equal(await main.getByRole("alert").count(), 0);
   await assertInView(rows.last());
   await assertInView(detail.locator("h3").first());
+  // Dispatch guarded cases as synthetic events so the OS clipboard never
+  // receives selected or editable text.
+  const mac = process.platform === "darwin";
+  const nativeCopy = (extra = {}) =>
+    main.evaluate(
+      ({ mac, extra }) =>
+        document.activeElement.dispatchEvent(
+          new KeyboardEvent("keydown", {
+            key: "c",
+            metaKey: mac,
+            ctrlKey: !mac,
+            bubbles: true,
+            cancelable: true,
+            ...extra,
+          }),
+        ),
+      { mac, extra },
+    );
+  const contents = main.locator(".settings-content");
+  const top = await contents.evaluate((el) => el.scrollTop);
+  assert.equal(
+    await detail.locator(".note-copy-result").getAttribute("aria-keyshortcuts"),
+    mac ? "Meta+C" : "Control+C",
+  );
+  for (const options of [
+    { repeat: true },
+    { isComposing: true },
+    { shiftKey: true },
+    { altKey: true },
+  ])
+    assert.ok(await nativeCopy(options));
+  await app.evaluate(() => {
+    globalThis.failNoteCopy = true;
+  });
+  assert.equal(await nativeCopy(), false);
+  const copyFailure = main.locator(
+    ".settings-shell > .reading-notice[role=alert]",
+  );
+  await copyFailure.waitFor();
+  assert.match(await copyFailure.innerText(), /复制失败/);
+  await app.evaluate(() => {
+    globalThis.failNoteCopy = false;
+  });
+  assert.equal(await nativeCopy(), false);
+  await main.getByText("已复制结果", { exact: true }).waitFor();
+  assert.equal(await contents.evaluate((el) => el.scrollTop), top);
+  assert.equal(await copyFailure.count(), 0);
+  assert.deepEqual(
+    await app.evaluate(() => globalThis.notebookCopies.splice(0)),
+    [examples[1].result],
+  );
+  await main.screenshot({ path: path.join(dir, "keyboard-copy.png") });
+  await contents.evaluate((el) => {
+    el.scrollTop = 0;
+  });
+  assert.ok(await nativeCopy());
+  await main.getByLabel("搜索笔记", { exact: true }).focus();
+  assert.ok(await nativeCopy());
+  console.log(
+    "Shortcut copy confirms a long saved result without scrolling or copying from an inactive page",
+  );
   await open(ids[4]);
   await detail.getByText("Passage 4", { exact: true }).waitFor();
   console.log(
@@ -170,6 +231,7 @@ try {
   assert.equal(await selectAll(), "Passage 4");
   await detail.locator(".rf-translation").click();
   assert.equal(await selectAll(), literal);
+  assert.ok(await nativeCopy());
   const originalCopy = detail.getByRole("button", {
     name: "复制原文",
     exact: true,
@@ -218,6 +280,7 @@ try {
     .getByText("Mapped translation")
     .waitFor();
   const mapped = await selectAll();
+  assert.ok(await nativeCopy());
   assert.equal(
     await detail
       .locator(".action-card")
@@ -234,6 +297,7 @@ try {
   await main.evaluate(() => getSelection().removeAllRanges());
   await main.keyboard.press("ArrowDown");
   await main.locator('.note-row[aria-expanded="false"]:focus').waitFor();
+  assert.ok(await nativeCopy());
   assert.equal(await selectAll(), "");
   console.log("Select all stays inside the active note and skips closed rows");
   console.log(
@@ -453,6 +517,7 @@ try {
   assert.ok(await dialog.isVisible());
   assert.match(await dialog.innerText(), /Été à Paris/);
   assert.match(await dialog.innerText(), /Reading/);
+  assert.ok(await nativeCopy());
   assert.ok(await confirm.evaluate((el) => el !== document.activeElement));
   await main.keyboard.press(find);
   assert.ok(await dialog.evaluate((el) => el.contains(document.activeElement)));

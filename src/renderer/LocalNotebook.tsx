@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { createPortal } from "react-dom";
 import {
   Bookmark,
   Check,
@@ -36,7 +37,7 @@ import {
 import { ActionDialog } from "./ActionFields";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { Result, copyableResult } from "./Result";
-import { SpeechNotice } from "./ReadingNotice";
+import { ReadingNotice, SpeechNotice } from "./ReadingNotice";
 
 const mac = currentShortcutPlatform() === "darwin";
 
@@ -91,10 +92,11 @@ export function LocalNotebook({
   >(null);
   const retryList = useRef<HTMLButtonElement>(null);
   const [confirming, setConfirming] = useState<NoteSummary | null>(null);
-  const { copy, copied, copyError } = useCopyFeedback(selected);
+  const { copy, copied, copyError, resetCopy } = useCopyFeedback(selected);
   const original = note?.excerpt || note?.source || "";
   const copiedSource = copied?.target === "source";
-  const copiedResult = copied?.target === "result";
+  const copiedResult =
+    copied?.target === "result" || copied?.target === "shortcut";
   const output = useMemo(
     () =>
       note
@@ -177,9 +179,32 @@ export function LocalNotebook({
     setSelected("");
     setOffset(0);
   }
+  const copyReading = useEffectEvent((event: KeyboardEvent) => {
+    if (!pageReady || note?.id !== selected || !output.trim()) return;
+    const article = pageRef.current?.querySelector('article[data-open="true"]');
+    const viewport = article?.closest(".settings-content");
+    if (!article || !viewport) return;
+    // A note can stay expanded as the reader moves to another row or scrolls
+    // away. Never copy an unrelated result from elsewhere in Settings.
+    const focus = document.activeElement;
+    if (focus === document.body) {
+      if (!article.contains(clickedText.current)) return;
+    } else if (
+      !focus?.matches(".note-row, .note-copy-result") ||
+      !article.contains(focus)
+    )
+      return;
+    const rect = article.getBoundingClientRect();
+    const bounds = viewport.getBoundingClientRect();
+    if (rect.bottom <= bounds.top || rect.top >= bounds.bottom) return;
+    event.preventDefault();
+    void copy(output, "shortcut");
+  });
   useEffect(() => {
     function shortcut(event: KeyboardEvent) {
-      if (readingShortcut(event, mac) === "select") {
+      const intent = readingShortcut(event, mac);
+      if (intent === "copy") return copyReading(event);
+      if (intent === "select") {
         const detail = pageRef.current?.querySelector(".note-detail");
         const focused = document.activeElement;
         // A closed or still loading row has no readable body yet. Native
@@ -635,8 +660,20 @@ export function LocalNotebook({
                       )}
                       <footer>
                         <button
-                          className="secondary"
+                          className="secondary note-copy-result"
                           disabled={!output.trim()}
+                          aria-keyshortcuts={
+                            output.trim()
+                              ? mac
+                                ? "Meta+C"
+                                : "Control+C"
+                              : undefined
+                          }
+                          title={
+                            t("复制结果") +
+                            " · " +
+                            formatShortcut("CommandOrControl+C")
+                          }
                           onClick={() => void copy(output)}
                         >
                           {copiedResult ? (
@@ -726,7 +763,35 @@ export function LocalNotebook({
           }}
         />
       )}
+      {(copied?.target === "shortcut" || copyError === "shortcut") && (
+        <NoteCopyNotice failed={copyError === "shortcut"} dismiss={resetCopy} />
+      )}
     </div>
+  );
+}
+
+function NoteCopyNotice({
+  failed,
+  dismiss,
+}: {
+  failed: boolean;
+  dismiss: () => void;
+}) {
+  const shell = document.querySelector(".settings-shell");
+  return (
+    shell &&
+    createPortal(
+      failed ? (
+        <ReadingNotice onDismiss={dismiss}>
+          {t("复制失败，请重试")}
+        </ReadingNotice>
+      ) : (
+        <div className="reading-notice note-copy-success" role="status">
+          <Check size={14} /> {t("已复制结果")}
+        </div>
+      ),
+      shell,
+    )
   );
 }
 
