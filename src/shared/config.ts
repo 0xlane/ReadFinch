@@ -37,6 +37,7 @@ import {
   isTranslationOnly,
   supportsSpeechConnection,
 } from "./provider-presets";
+export const MAX_OCR_INSTRUCTION_LENGTH = 12_000;
 export const OCR_INSTRUCTION =
   "Extract all visible text exactly as written. Preserve language, punctuation, indentation, line breaks, paths and code. Do not translate, explain, correct or invent missing text. Return only the extracted text.";
 export const OFFLINE_OCR_ID = "ocr-offline";
@@ -111,7 +112,10 @@ const LegacyTextProfileSchema = z
     model: z.string().max(200),
     models: z.array(z.string().min(1).max(200)).max(2000).default([]),
     visionModel: z.string().max(200).default(""),
-    instruction: z.string().max(12000).default(OCR_INSTRUCTION),
+    instruction: z
+      .string()
+      .max(MAX_OCR_INSTRUCTION_LENGTH)
+      .default(OCR_INSTRUCTION),
     requiresKey: z.boolean(),
     timeoutMs: z.number().int().min(1000).max(600000),
     stream: z.boolean(),
@@ -171,7 +175,7 @@ const LegacyOcrProfileSchema = z
     model: z.string().max(200),
     requiresKey: z.boolean(),
     timeoutMs: z.number().int().min(1000).max(600000),
-    instruction: z.string().max(12000),
+    instruction: z.string().max(MAX_OCR_INSTRUCTION_LENGTH),
   })
   .strict();
 export const ActionSchema = z

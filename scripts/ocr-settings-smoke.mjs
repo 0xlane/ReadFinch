@@ -221,6 +221,58 @@ try {
   console.log(
     "Restoring the built-in instruction is scoped, undoable and local.",
   );
+  const tooLong = main.getByText(/此处最多可输入/);
+  const paste = (value) =>
+    instruction.evaluate((el, value) => {
+      const data = new DataTransfer();
+      data.setData("text/plain", value);
+      const event = new ClipboardEvent("paste", {
+        clipboardData: data,
+        bubbles: true,
+        cancelable: true,
+      });
+      el.dispatchEvent(event);
+      return event.defaultPrevented;
+    }, value);
+  await instruction.evaluate((el) => {
+    el.focus();
+    el.setSelectionRange(1, 5);
+  });
+  assert.ok(await paste("x".repeat(12000)));
+  await tooLong.waitFor();
+  assert.equal(
+    await instruction.getAttribute("aria-describedby"),
+    await tooLong.getAttribute("id"),
+  );
+  assert.deepEqual(
+    await instruction.evaluate((el) => [
+      el.value,
+      el.selectionStart,
+      el.selectionEnd,
+    ]),
+    ["Second column.", 1, 5],
+  );
+  assert.equal(await paste("x".repeat(11989) + "\r\n"), false);
+  await tooLong.waitFor({ state: "hidden" });
+  const boundary = "x".repeat(11998) + "🐦";
+  await instruction.fill(boundary);
+  assert.equal((await instruction.inputValue()).length, 12000);
+  await instruction.press("End");
+  await instruction.press("x");
+  await tooLong.waitFor();
+  assert.ok((await instruction.inputValue()) === boundary);
+  await restore.click();
+  await tooLong.waitFor({ state: "hidden" });
+  await main.waitForFunction(async (expected) => {
+    const { config } = await window.readfinch.call("snapshot");
+    return (
+      config.providers.find((item) => item.id === "image-b").instruction ===
+      expected
+    );
+  }, original);
+  console.log(
+    "Overflow preserves the prompt, selection and autosave. A full size paste fits after CRLF normalization.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error(requests, errors);

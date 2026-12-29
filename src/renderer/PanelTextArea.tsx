@@ -14,9 +14,12 @@ import { MAX_INPUT_LENGTH } from "../shared/api";
 // beforeinput still has the original text, including a final surrogate pair.
 export function PanelTextArea({
   ref,
+  maxLength = MAX_INPUT_LENGTH,
+  rejectOverflow = false,
+  onChange,
   onPaste,
   ...props
-}: ComponentPropsWithRef<"textarea">) {
+}: ComponentPropsWithRef<"textarea"> & { rejectOverflow?: boolean }) {
   const field = useRef<HTMLTextAreaElement>(null);
   const description = useId();
   const [limited, setLimited] = useState(false);
@@ -30,19 +33,21 @@ export function PanelTextArea({
   }
   function check(text: string, available = space()) {
     // Textareas normalize CRLF before counting UTF-16 code units.
-    setLimited(
+    const exceeds =
       text.length > available &&
-        text.replaceAll("\r\n", "\n").length > available,
-    );
+      text.replaceAll("\r\n", "\n").length > available;
+    setLimited(exceeds);
+    return exceeds;
   }
   useLayoutEffect(() => {
     const el = field.current!;
     let compositionSpace: number | undefined;
     function before(event: InputEvent) {
       if (el.readOnly || event.isComposing || event.defaultPrevented) return;
-      if (event.data != null) check(event.data);
-      else if (event.inputType === "insertLineBreak") check("\n");
-      else if (!event.inputType.startsWith("insert")) setLimited(false);
+      const text = event.inputType === "insertLineBreak" ? "\n" : event.data;
+      if (text != null) {
+        if (check(text) && rejectOverflow) event.preventDefault();
+      } else if (!event.inputType.startsWith("insert")) setLimited(false);
     }
     function start() {
       compositionSpace = space();
@@ -60,23 +65,42 @@ export function PanelTextArea({
       el.removeEventListener("compositionstart", start);
       el.removeEventListener("compositionend", end);
     };
-  }, []);
+  }, [rejectOverflow]);
   return (
     <>
       <textarea
         {...props}
         ref={field}
-        maxLength={MAX_INPUT_LENGTH}
+        maxLength={maxLength}
         aria-describedby={limited ? description : props["aria-describedby"]}
+        onChange={(event) => {
+          if (rejectOverflow) setLimited(false);
+          onChange?.(event);
+        }}
         onPaste={(event) => {
           onPaste?.(event);
-          if (!event.defaultPrevented && !props.readOnly)
-            check(event.clipboardData.getData("text/plain"));
+          if (event.defaultPrevented || props.readOnly) return;
+          // A settings field autosaves immediately. Never replace a valid
+          // prompt with just the prefix that happens to fit.
+          if (
+            check(event.clipboardData.getData("text/plain")) &&
+            rejectOverflow
+          )
+            event.preventDefault();
         }}
       />
       {limited && (
-        <span className="microcopy" id={description} role="status">
-          {t("输入已超出上限，部分内容未插入。请分段处理。")}
+        <span
+          className={rejectOverflow ? "helper form-error" : "microcopy"}
+          id={description}
+          role="status"
+        >
+          {rejectOverflow
+            ? t(
+                "此处最多可输入 {0} 个字符，请缩短后重试。",
+                maxLength.toLocaleString(),
+              )
+            : t("输入已超出上限，部分内容未插入。请分段处理。")}
         </span>
       )}
     </>

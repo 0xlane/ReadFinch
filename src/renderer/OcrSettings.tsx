@@ -10,12 +10,14 @@ import {
   Square,
 } from "lucide-react";
 import {
+  MAX_OCR_INSTRUCTION_LENGTH,
   OCR_INSTRUCTION,
   ocrProfiles,
   OFFLINE_OCR_ID,
   type Config,
 } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
+import { PanelTextArea } from "./PanelTextArea";
 import { Badge } from "./ui";
 import { replaceEditorText } from "./replaceEditorText";
 import type { useOcrTest } from "./useOcrTest";
@@ -123,9 +125,11 @@ export function OcrSettings({
                 </Badge>
               )}
             </summary>
-            <textarea
+            <PanelTextArea
               key={selected.id}
               ref={editor}
+              maxLength={MAX_OCR_INSTRUCTION_LENGTH}
+              rejectOverflow
               aria-label={t("识别指令")}
               aria-describedby="ocr-instruction-help"
               rows={4}
