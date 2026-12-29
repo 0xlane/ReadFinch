@@ -138,6 +138,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const noteDraft = useRef<Omit<NoteInput, "result"> | null>(null);
   const [previous, setPrevious] = useState<{
     action: Action;
+    submitted: NonNullable<typeof submitted>;
     result: string;
     thinking: ThinkingState | null;
     note: Omit<NoteInput, "result">;
@@ -495,20 +496,25 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         : undefined;
     const selectedId = binding.providerId;
     const selected = cfg.providers.find((item) => item.id === selectedId);
-    // Keep one completed card for an explicit refresh of this same request.
-    // A failed retry must not replace it with the partial stream.
+    // Keep one completed card across a refresh or a command switch. Never
+    // pair it with edited input or replace it with an unsuccessful attempt.
+    const switching = activeAction?.id !== action.id;
+    const retrying =
+      refresh &&
+      submitted?.providerId === selectedId &&
+      noteDraft.current?.model === binding.model;
     if (
-      !refresh ||
+      !activeAction ||
+      !submitted ||
       hasEdits ||
-      activeAction?.id !== action.id ||
-      submitted?.targetLanguage !== (targetOverride ?? target) ||
-      submitted.providerId !== selectedId ||
-      noteDraft.current?.model !== binding.model
+      submitted.targetLanguage !== (targetOverride ?? target) ||
+      (!switching && !retrying && phase !== "setup")
     ) {
       setPrevious(null);
-    } else if (phase === "done" && result) {
+    } else if (phase === "done" && result && noteDraft.current) {
       setPrevious({
         action: activeAction,
+        submitted,
         result,
         thinking,
         note: noteDraft.current,
@@ -868,6 +874,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       return;
     stop();
     setActiveAction(previous.action);
+    setSubmitted(previous.submitted);
+    setProviderId(previous.submitted.providerId);
+    modelChoice.current = {
+      actionId: previous.action.id,
+      ref: {
+        providerId: previous.submitted.providerId,
+        model: previous.note.model,
+      },
+    };
     setResult(previous.result);
     setThinking(previous.thinking);
     setThinkingRun(session.id);
@@ -885,8 +900,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setPhase("done");
   }
   const restoreButton = previous &&
-    (phase === "error" || phase === "cancelled") && (
-      <button className="text-button" onClick={restoreResult}>
+    !hasEdits &&
+    (phase === "error" || phase === "cancelled" || phase === "setup") && (
+      <button
+        className="text-button"
+        title={actionLabel(previous.action)}
+        onClick={restoreResult}
+      >
         {t("恢复上次结果")}
       </button>
     );
@@ -903,6 +923,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           >
             {t("运行「{0}」", actionLabel(activeAction))}
           </button>
+          {restoreButton}
         </div>
       )}
       {(setupIssue || error) && (

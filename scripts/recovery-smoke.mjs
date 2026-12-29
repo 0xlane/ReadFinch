@@ -378,6 +378,87 @@ try {
   console.log(
     "Stopped retries recover suggestions only while the original command is still assigned",
   );
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.noteSuggestion.enabled = false;
+    const provider = config.providers[0];
+    config.providers.push(
+      {
+        ...provider,
+        id: "alternate",
+        name: "Alternate",
+        model: "switch-model",
+      },
+      { ...provider, id: "empty-model", name: "Unconfigured", model: "" },
+    );
+    const word = config.actions.find((a) => a.id === "word");
+    word.providerId = "alternate";
+    config.actions.push({
+      ...word,
+      id: "missing",
+      name: "待配置的指令",
+      providerId: "empty-model",
+      noteConnection: undefined,
+    });
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  const switchTo = async (name) => {
+    await button("切换指令").click();
+    await panel
+      .getByRole("dialog", { name: "切换指令" })
+      .getByRole("button", { name, exact: true })
+      .click();
+  };
+  const original = (await result.textContent()).trim();
+  const provider = panel.getByLabel("文字提供商", { exact: true });
+  const originalProvider = await provider.inputValue();
+  const beforeSwitch = requests.length;
+  await switchTo("单词记录");
+  await failure.waitFor();
+  assert.equal(requests.at(-1).model, "switch-model");
+  assert.equal(await provider.inputValue(), "alternate");
+  await restore.click();
+  assert.equal((await result.textContent()).trim(), original);
+  assert.equal(await provider.inputValue(), originalProvider);
+  await button("保存到本地笔记库").waitFor();
+  await switchTo("待配置的指令");
+  await button("配置文字模型").waitFor();
+  await restore.click();
+  assert.equal((await result.textContent()).trim(), original);
+  assert.equal(await provider.inputValue(), originalProvider);
+  assert.equal(
+    requests.length,
+    beforeSwitch + 1,
+    "No additional generation to restore",
+  );
+  next = "hold";
+  await switchTo("单词记录");
+  await panel.locator(".rf-result").filter({ hasText: "一行未完成" }).waitFor();
+  await button("停止").click();
+  await restore.click();
+  assert.equal((await result.textContent()).trim(), original);
+  assert.equal(await provider.inputValue(), originalProvider);
+  assert.equal(requests.length, beforeSwitch + 2);
+  next = "success";
+  await button("重新生成").click();
+  await panel
+    .getByText("Complete " + (beforeSwitch + 3), { exact: true })
+    .waitFor();
+  assert.equal(requests.at(-1).model, "recovery");
+  await button("展开原文").click();
+  await button("编辑原文").click();
+  await source.fill("Unsubmitted revision");
+  next = "interrupt";
+  await switchTo("单词记录");
+  await failure.waitFor();
+  assert.equal(
+    await restore.count(),
+    0,
+    "Never pair an old translation with a revised input",
+  );
+  console.log(
+    "An unavailable or failed command switch can restore the original card and provider for unchanged input",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   if (panel && !panel.isClosed()) {
