@@ -466,11 +466,60 @@ try {
   console.log(
     "Icon search stays put, new results start at the top and both page boundaries stay open",
   );
+  const iconId = main.getByLabel("图标 ID", { exact: true });
+  for (const key of ["ArrowDown", "Enter"]) {
+    await ime(icon, key, key === "Enter");
+    assert.ok(await icon.evaluate((el) => document.activeElement === el));
+  }
+  await icon.press("Enter");
+  assert.equal(await icon.isVisible(), false);
+  assert.equal(await iconId.inputValue(), "tabler:book-2");
+  await button("选择指令图标").click();
+  await icon.fill("book");
+  const activeIcon = () =>
+    main.evaluate(() => document.activeElement.ariaLabel);
+  await icon.press("ArrowDown");
+  assert.equal(await activeIcon(), "tabler:book");
+  await main.keyboard.press("ArrowRight");
+  assert.equal(await activeIcon(), "tabler:book-2");
+  await main.keyboard.press("ArrowDown");
+  assert.equal(
+    await activeIcon(),
+    await grid.locator("button").nth(7).getAttribute("aria-label"),
+  );
+  await main.keyboard.press("End");
+  await main.keyboard.press("ArrowRight");
+  assert.equal(await pager.innerText(), "2/2");
+  assert.equal(
+    await activeIcon(),
+    await grid.locator("button").first().getAttribute("aria-label"),
+  );
+  await main.keyboard.press("PageUp");
+  assert.equal(await activeIcon(), "tabler:book");
+  await main.keyboard.press("Tab");
+  assert.equal(await activeIcon(), "下一页");
+  await main.keyboard.press("Shift+Tab");
+  await main.keyboard.press("ArrowUp");
+  assert.ok(await icon.evaluate((el) => document.activeElement === el));
+  await icon.fill("ri:translate");
+  await icon.press("ArrowDown");
+  await main.keyboard.press("ArrowRight");
+  await main.keyboard.press("Enter");
+  assert.equal(await iconId.inputValue(), "ri:translate-2");
+  assert.equal(await activeIcon(), "选择指令图标");
+  await waitForConfig(main, (config) =>
+    config.actions.some((a) => a.icon === "ri:translate-2"),
+  );
+  console.log(
+    "Enter chooses the first match and the icon grid supports keyboard paging with one tab stop",
+  );
+  await button("选择指令图标").click();
   await icon.fill("书");
   await ime(icon, "Escape");
   assert.ok(await icon.isVisible());
   await icon.press("Escape");
   assert.equal(await icon.isVisible(), false);
+  assert.equal(await iconId.inputValue(), "ri:translate-2");
   console.log("Model, voice and icon pickers leave candidate keys to the IME");
 
   await main.evaluate(() =>

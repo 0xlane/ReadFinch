@@ -5,9 +5,10 @@ import {
   useMemo,
   useRef,
   useState,
+  type KeyboardEvent,
 } from "react";
 import { ChevronLeft, ChevronRight, Search, X } from "lucide-react";
-import { isComposing } from "./keyboard";
+import { guardToggleKey, isComposing } from "./keyboard";
 import { searchIcons } from "./icon-search";
 import {
   catalogIcons,
@@ -20,6 +21,9 @@ import {
 } from "../shared/icons";
 import { t } from "../shared/i18n";
 import { ActionIcon } from "./ui";
+
+const columns = 6;
+const pageSize = columns * 8;
 
 export function CommandIconPicker({
   value,
@@ -34,6 +38,8 @@ export function CommandIconPicker({
     [query, setQuery] = useState("");
   const [family, setFamily] = useState<"featured" | IconSet>("featured"),
     [page, setPage] = useState(0);
+  const [focusedIcon, setFocusedIcon] = useState("");
+  const pendingFocus = useRef<number | null>(null);
   const [placement, setPlacement] = useState({ above: false, height: 340 });
   const id = useId(),
     root = useRef<HTMLDivElement>(null),
@@ -43,6 +49,10 @@ export function CommandIconPicker({
   useEffect(() => setDraft(current), [current]);
   useLayoutEffect(() => {
     if (grid.current) grid.current.scrollTop = 0;
+    if (pendingFocus.current !== null) {
+      focusIcon(pendingFocus.current);
+      pendingFocus.current = null;
+    }
   }, [family, query, page]);
   useLayoutEffect(() => {
     if (!open) return;
@@ -88,8 +98,76 @@ export function CommandIconPicker({
   const count = (
     !searching && family === "featured" ? catalogIcons : matches
   ).length.toLocaleString(document.documentElement.lang);
-  const size = 48,
-    pages = Math.ceil(matches.length / size);
+  const pages = Math.ceil(matches.length / pageSize);
+  const start = page * pageSize;
+  const visible = matches.slice(start, start + pageSize);
+  const tabStop = visible.includes(focusedIcon)
+    ? focusedIcon
+    : !searching && visible.includes(current)
+      ? current
+      : visible[0];
+  function focusIcon(index: number) {
+    const button = grid.current?.querySelectorAll("button")[index];
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: "nearest" });
+  }
+  function navigate(e: KeyboardEvent<HTMLButtonElement>, index: number) {
+    guardToggleKey(e);
+    if (
+      isComposing(e.nativeEvent) ||
+      e.altKey ||
+      e.ctrlKey ||
+      e.metaKey ||
+      e.shiftKey
+    )
+      return;
+    const position = start + index;
+    let next: number;
+    switch (e.key) {
+      case "ArrowRight":
+        next = position + 1;
+        break;
+      case "ArrowLeft":
+        next = position - 1;
+        break;
+      case "ArrowDown":
+        next =
+          position - (position % columns) + columns < matches.length
+            ? position + columns
+            : position;
+        break;
+      case "ArrowUp":
+        if (position < columns) {
+          e.preventDefault();
+          search.current?.focus({ preventScroll: true });
+          return;
+        }
+        next = position - columns;
+        break;
+      case "Home":
+        next = start;
+        break;
+      case "End":
+        next = start + visible.length - 1;
+        break;
+      case "PageDown":
+        next = position + pageSize;
+        break;
+      case "PageUp":
+        next = position - pageSize;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    next = Math.max(0, Math.min(next, matches.length - 1));
+    const nextPage = Math.floor(next / pageSize);
+    if (nextPage === page) focusIcon(next - start);
+    else {
+      pendingFocus.current = next % pageSize;
+      setPage(nextPage);
+    }
+  }
   function choose(icon: string) {
     onChange(icon);
     setDraft(icon);
@@ -109,7 +187,11 @@ export function CommandIconPicker({
         }
       }}
       onBlur={(e) => {
-        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+        if (
+          pendingFocus.current === null &&
+          !e.currentTarget.contains(e.relatedTarget)
+        )
+          setOpen(false);
       }}
     >
       <label className="field-label" htmlFor={id}>
@@ -122,12 +204,15 @@ export function CommandIconPicker({
           ref={trigger}
           aria-label={t("选择指令图标")}
           aria-expanded={open}
+          aria-haspopup="dialog"
           title={t("选择指令图标")}
+          onKeyDown={guardToggleKey}
           onClick={() => {
             if (!open) {
               setQuery("");
               setPage(0);
               setFamily("featured");
+              setFocusedIcon("");
             }
             setOpen(!open);
           }}
@@ -179,9 +264,31 @@ export function CommandIconPicker({
             <input
               ref={search}
               aria-label={t("搜索图标")}
+              aria-controls={id + "-icons"}
+              aria-keyshortcuts="ArrowDown Enter"
               placeholder={t("搜索名称或 Iconify ID")}
               value={query}
+              onKeyDown={(e) => {
+                if (
+                  isComposing(e.nativeEvent) ||
+                  e.altKey ||
+                  e.ctrlKey ||
+                  e.metaKey ||
+                  e.shiftKey ||
+                  !visible.length
+                )
+                  return;
+                if (e.key === "ArrowDown") {
+                  e.preventDefault();
+                  focusIcon(searching ? 0 : visible.indexOf(tabStop));
+                }
+                if (e.key === "Enter" && searching) {
+                  e.preventDefault();
+                  if (!e.repeat) choose(visible[0]);
+                }
+              }}
               onChange={(e) => {
+                setFocusedIcon("");
                 setQuery(e.target.value);
                 setPage(0);
               }}
@@ -207,16 +314,21 @@ export function CommandIconPicker({
           </div>
           <div
             className="glyph-grid"
+            id={id + "-icons"}
             ref={grid}
+            data-searching={searching}
             role="group"
             aria-label={t("图标候选")}
           >
-            {matches.slice(page * size, (page + 1) * size).map((icon) => (
+            {visible.map((icon, index) => (
               <button
                 key={icon}
                 aria-label={icon}
                 title={icon}
                 aria-pressed={icon === current}
+                tabIndex={icon === tabStop ? 0 : -1}
+                onFocus={() => setFocusedIcon(icon)}
+                onKeyDown={(e) => navigate(e, index)}
                 onClick={() => choose(icon)}
               >
                 <ActionIcon icon={icon} size={20} />
