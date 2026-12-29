@@ -188,6 +188,13 @@ try {
   assert.ok(await word.evaluate((el) => el.matches(":focus")));
   await panel.keyboard.press("Enter");
   await tip.waitFor();
+  await panel.keyboard.press("ControlOrMeta+a");
+  assert.equal(
+    await panel.evaluate(() => document.getSelection().toString()),
+    passage,
+    "Select the keyboard-focused original even before the first click",
+  );
+  await panel.evaluate(() => document.getSelection().removeAllRanges());
   await word.click();
   await panel.keyboard.press("ControlOrMeta+a");
   assert.equal(

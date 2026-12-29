@@ -34,6 +34,13 @@ export function selectedReadingRange(selection = document.getSelection()) {
   return hidden?.contains(end) ? null : range;
 }
 
+function focusedControl() {
+  let focused = document.activeElement;
+  while (focused?.shadowRoot?.activeElement)
+    focused = focused.shadowRoot.activeElement;
+  return focused;
+}
+
 export function readingShortcut(event: KeyboardEvent, mac: boolean) {
   const key = event.key.toLowerCase();
   if (
@@ -47,9 +54,7 @@ export function readingShortcut(event: KeyboardEvent, mac: boolean) {
     isComposing(event)
   )
     return;
-  let focused = document.activeElement;
-  while (focused?.shadowRoot?.activeElement)
-    focused = focused.shadowRoot.activeElement;
+  const focused = focusedControl();
   if (
     document.querySelector("dialog[open]") ||
     focused?.closest("input, textarea, select, [role=textbox]") ||
@@ -95,6 +100,8 @@ export function selectReadingBlock(
   // editor disappears. Only an actual selection overrides a deliberate click.
   const block =
     readingBlock(anchor ?? null) ??
+    // A reader can Tab into a correction without ever clicking the original.
+    focusedControl()?.closest(".rf-writing .writing-marked") ??
     (clicked?.isConnected && !clicked.closest("[hidden], [inert]")
       ? clicked
       : null) ??
