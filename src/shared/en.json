@@ -325,6 +325,8 @@
   "删除": "Delete",
   "选择提供商": "Choose provider",
   "自定义请求头": "Custom request headers",
+  "显示请求头": "Show request headers",
+  "隐藏请求头": "Hide request headers",
   "填写 JSON 对象。请求头以明文保存在本机。": "Enter a JSON object. Headers are saved as plain text on this device.",
   "本机朗读": "Read aloud",
   "使用系统本地语音朗读": "Read with a local system voice",

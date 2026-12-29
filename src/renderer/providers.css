@@ -676,6 +676,22 @@
 .advanced-field-help:is(:hover, :focus-within) [role="tooltip"] {
   visibility: visible;
 }
+.provider-json-reveal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  width: 100%;
+  height: 150px;
+  border: 1px solid var(--api-line);
+  border-radius: 9px;
+  background: var(--api-paper);
+  color: var(--api-muted);
+}
+.provider-json-reveal:hover {
+  color: var(--api-ink);
+  background: var(--api-hover);
+}
 .provider-json-editor,
 .provider-json-loading {
   overflow: hidden;

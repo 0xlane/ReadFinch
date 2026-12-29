@@ -10,12 +10,14 @@ export default function ProviderJsonEditor({
   id,
   value,
   example,
+  focusOnMount = false,
   onChange,
   onBlur,
 }: {
   id: string;
   value: string;
   example: string;
+  focusOnMount?: boolean;
   onChange: (value: string) => void;
   onBlur?: () => void;
 }) {
@@ -60,6 +62,8 @@ export default function ProviderJsonEditor({
       }),
     });
     view.current = editor;
+    if (focusOnMount && document.activeElement === document.body)
+      editor.focus();
     return () => {
       editor.destroy();
       view.current = null;

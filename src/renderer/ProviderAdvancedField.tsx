@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
-import { CircleHelp, ExternalLink } from "lucide-react";
+import { CircleHelp, ExternalLink, Eye, EyeOff } from "lucide-react";
 import { t } from "../shared/i18n";
 import {
   parseProviderOptions,
@@ -13,11 +13,13 @@ export function AdvancedFieldHeading({
   label,
   help,
   docs,
+  action,
 }: {
   id: string;
   label: string;
   help: string;
   docs?: boolean;
+  action?: React.ReactNode;
 }) {
   return (
     <div className="advanced-field-heading">
@@ -36,6 +38,7 @@ export function AdvancedFieldHeading({
           {help}
         </span>
       </span>
+      {action}
       {docs && (
         <button
           type="button"
@@ -63,6 +66,7 @@ export function ProviderJsonField({
   onBlur,
   ready = true,
   docs,
+  visibility,
 }: {
   label: string;
   help: string;
@@ -73,8 +77,15 @@ export function ProviderJsonField({
   onBlur?: () => void;
   ready?: boolean;
   docs?: boolean;
+  visibility?: {
+    shown: boolean;
+    show: string;
+    hide: string;
+    toggle: () => void;
+  };
 }) {
   const id = useId();
+  const focusReveal = useRef(false);
   const loading = (
     <div className="provider-json-loading" aria-busy="true">
       {t("加载中…")}
@@ -82,13 +93,53 @@ export function ProviderJsonField({
   );
   return (
     <div className="provider-json-field" data-invalid={!!message}>
-      <AdvancedFieldHeading id={id} label={label} help={help} docs={docs} />
-      {ready ? (
-        <Suspense fallback={loading}>
-          <JsonEditor {...{ id, value, example, onChange, onBlur }} />
-        </Suspense>
-      ) : (
+      <AdvancedFieldHeading
+        id={id}
+        label={label}
+        help={help}
+        docs={docs}
+        action={
+          visibility?.shown && (
+            <button
+              type="button"
+              className="provider-help-link"
+              onClick={() => {
+                focusReveal.current = true;
+                visibility.toggle();
+              }}
+            >
+              <EyeOff size={14} />
+              {visibility.hide}
+            </button>
+          )
+        }
+      />
+      {!ready ? (
         loading
+      ) : visibility && !visibility.shown ? (
+        <button
+          type="button"
+          className="provider-json-reveal"
+          aria-label={visibility.show}
+          aria-describedby={id + "-help"}
+          ref={(button) => {
+            if (button && focusReveal.current) {
+              focusReveal.current = false;
+              button.focus({ preventScroll: true });
+            }
+          }}
+          onClick={visibility.toggle}
+        >
+          <Eye size={15} />
+          {visibility.show}
+        </button>
+      ) : (
+        <Suspense fallback={loading}>
+          <JsonEditor
+            {...{ id, value, example, onChange, onBlur }}
+            focusOnMount={visibility?.shown}
+          />
+        </Suspense>
       )}
       {message && <small role="alert">{message}</small>}
     </div>
