@@ -70,10 +70,12 @@ function ExcludedAppsInput({
   apps,
   target,
   onChange,
+  onCommit,
 }: {
   apps: string[];
   target?: SettingsLocation["target"];
   onChange: (names: string[]) => void;
+  onCommit: () => void;
 }) {
   // Preserve blank lines and the caret through autosave, but still accept a
   // different list from an import or another settings change.
@@ -116,7 +118,10 @@ function ExcludedAppsInput({
         setEdit({ text, names });
         if (!sameDraft(names, apps)) onChange(names);
       }}
-      onBlur={() => setEdit(undefined)}
+      onBlur={() => {
+        if (edit) onCommit();
+        setEdit(undefined);
+      }}
     />
   );
 }
@@ -282,6 +287,12 @@ export function Settings({
   }
   const dirty = !sameDraft(draft, snapshot.config);
   const selectedSuggestionAction = suggestionAction(draft);
+  function savePending() {
+    void save().catch((error) => {
+      setAutoState("待完善");
+      setAutoError(error.message);
+    });
+  }
   useEffect(() => {
     if (!dirty) {
       setAutoState("已保存");
@@ -289,15 +300,18 @@ export function Settings({
       return;
     }
     setAutoState("待保存…");
-    const timer = setTimeout(
-      () =>
-        void save().catch((error) => {
-          setAutoState("待完善");
-          setAutoError(error.message);
-        }),
-      400,
-    );
-    return () => clearTimeout(timer);
+    const timer = setTimeout(savePending, 400);
+    // Switching applications can leave the textarea focused. Apply pending
+    // selection rules before the user starts reading in the next window.
+    const flush = () => {
+      clearTimeout(timer);
+      savePending();
+    };
+    window.addEventListener("blur", flush);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener("blur", flush);
+    };
   }, [draft, snapshot.revision, dirty]);
   useEffect(() => {
     const pending = Object.entries(keys)
@@ -864,6 +878,7 @@ export function Settings({
               <ExcludedAppsInput
                 apps={draft.selection.excludedApps}
                 target={navigation?.target}
+                onCommit={savePending}
                 onChange={(excludedApps) =>
                   setDraft((current) => ({
                     ...current,

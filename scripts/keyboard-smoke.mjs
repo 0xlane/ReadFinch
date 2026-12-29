@@ -288,6 +288,26 @@ try {
   await panel.evaluate(() => window.readfinch.call("interactionGet"));
   assert.equal(await win.evaluate((window) => window.isVisible()), false);
   console.log("Only an unhandled Escape dismisses the input panel");
+  await button("通用").click();
+  await excluded.waitFor();
+  // Stop the renderer's debounce timer. The main process and its file writes
+  // keep running, so only a flush on blur can satisfy these checks.
+  const start = Date.now();
+  await main.clock.install({ time: start });
+  await main.clock.pauseAt(start + 5000);
+  try {
+    await excluded.fill("New editor");
+    await excluded.press("Tab");
+    await persisted(["New editor"]);
+    await excluded.fill("Another app");
+    await main.evaluate(() => window.dispatchEvent(new Event("blur")));
+    await persisted(["Another app"]);
+  } finally {
+    await main.clock.resume();
+  }
+  console.log(
+    "Leaving the list or switching windows saves pending exclusions before the debounce timer",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   await main.screenshot({ path: path.join(dir, "failure.png") });
