@@ -21,7 +21,7 @@ config.providers.push({
   name: "语音测试服务",
 });
 config.tts.onlineProviderId = "voice-fixture";
-config.tts.customVoices = ["茉莉", "春风"];
+config.tts.customVoices = ["茉莉", "春风", "long-name-" + "x".repeat(120)];
 config.tts.defaultVoice = "api:茉莉";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 
@@ -71,6 +71,46 @@ try {
   const voice = combo("兜底音色");
   await checkPicker(voice, "春");
   assert.equal(await voice.inputValue(), "茉莉");
+  await voice.click();
+  const voices = main.locator(".tts-options");
+  const activeVoice = voices.locator('[data-active="true"]');
+  await main.screenshot({ path: path.join(dir, "voices.png") });
+  assert.equal(await activeVoice.getAttribute("aria-selected"), "true");
+  assert.ok(
+    await activeVoice.evaluate((item) => {
+      const box = item.parentElement.getBoundingClientRect();
+      const rect = item.getBoundingClientRect();
+      return box.top <= rect.top && box.bottom >= rect.bottom;
+    }),
+  );
+  await voice.press("Enter");
+  assert.equal(await voice.inputValue(), "茉莉");
+  await voice.press("ArrowDown");
+  assert.equal(await activeVoice.getAttribute("aria-selected"), "true");
+  await voice.press("ArrowDown");
+  assert.match(await activeVoice.innerText(), /春风/);
+  await voice.press("Enter");
+  assert.equal(await voice.inputValue(), "春风");
+  await voice.click();
+  await voice.fill("茉");
+  await voice.press("Enter");
+  assert.equal(await voice.inputValue(), "茉莉");
+  const mainWindow = await app.browserWindow(main);
+  const size = await mainWindow.evaluate((window) => window.getContentSize());
+  await mainWindow.evaluate((window) => window.setContentSize(770, 560));
+  await main.waitForFunction(() => innerWidth <= 771);
+  await voice.click();
+  await voice.fill("long-name");
+  await main.screenshot({ path: path.join(dir, "voices-narrow.png") });
+  assert.ok(
+    await voices.evaluate((list) => list.scrollWidth <= list.clientWidth + 1),
+  );
+  await voice.press("Escape");
+  await mainWindow.evaluate(
+    (window, size) => window.setContentSize(...size),
+    size,
+  );
+  console.log("Reopening a voice keeps it visible and selected until changed");
   await button("自定义 AI 指令").click();
   await button("添加 AI 指令").click();
   await button("空白").click();

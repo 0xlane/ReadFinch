@@ -1396,8 +1396,8 @@ details {
 }
 .tts-options {
   position: absolute;
-  left: 0;
   right: 0;
+  width: max(100%, 18rem);
   top: calc(100% + 4px);
   z-index: 8;
   max-height: 224px;
@@ -1423,6 +1423,15 @@ details {
 }
 .tts-options button[data-active="true"] {
   background: var(--accent-soft);
+}
+.tts-options button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.tts-options button > svg {
+  flex: none;
+  color: var(--accent);
 }
 .tts-options small {
   flex: none;

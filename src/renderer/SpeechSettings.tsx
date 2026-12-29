@@ -1,5 +1,13 @@
-import { useEffect, useId, useRef, useState } from "react";
-import { ChevronDown, Play, Square, RotateCcw, Plus, X } from "lucide-react";
+import { useEffect, useId, useLayoutEffect, useState } from "react";
+import {
+  Check,
+  ChevronDown,
+  Play,
+  Square,
+  RotateCcw,
+  Plus,
+  X,
+} from "lucide-react";
 import type { Config } from "../shared/config";
 import { t } from "../shared/i18n";
 import { isComposing } from "./keyboard";
@@ -43,9 +51,8 @@ function VoicePicker({
 }) {
   const [open, setOpen] = useState(false),
     [query, setQuery] = useState(""),
-    [index, setIndex] = useState(0);
-  const id = useId(),
-    input = useRef<HTMLInputElement>(null);
+    [highlighted, setHighlighted] = useState<string | null>(null);
+  const id = useId();
   const selected = voices.find((v) => v.id === value);
   const items = [
     { id: "", name: empty, lang: "", local: true },
@@ -55,16 +62,26 @@ function VoicePicker({
       .toLowerCase()
       .includes(query.trim().toLowerCase()),
   );
-  const active = items[Math.min(index, items.length - 1)];
+  // System voices can arrive after the menu has opened. Follow the voice ID,
+  // not its old position or the reset option at the top of the list.
+  const activeId = highlighted ?? (query.trim() ? items[0]?.id : value);
+  const index = items.findIndex((item) => item.id === activeId);
+  const active = items[index];
+  useLayoutEffect(() => {
+    if (open && index >= 0)
+      document
+        .getElementById(id + "-" + index)
+        ?.scrollIntoView({ block: "nearest" });
+  }, [open, index, id, query]);
   function choose(id: string) {
-    change(id);
+    if (id !== value) change(id);
     setOpen(false);
   }
   function show() {
     if (!open) {
       setOpen(true);
       setQuery("");
-      setIndex(0);
+      setHighlighted(null);
     }
   }
   return (
@@ -76,15 +93,12 @@ function VoicePicker({
     >
       <div>
         <input
-          ref={input}
           role="combobox"
           aria-label={label}
           aria-expanded={open}
           aria-autocomplete="list"
           aria-controls={open ? id : undefined}
-          aria-activedescendant={
-            open && active ? id + "-" + items.indexOf(active) : undefined
-          }
+          aria-activedescendant={open && active ? id + "-" + index : undefined}
           placeholder={t("搜索音色或语言")}
           value={
             open
@@ -99,7 +113,7 @@ function VoicePicker({
           onChange={(e) => {
             show();
             setQuery(e.target.value);
-            setIndex(0);
+            setHighlighted(null);
           }}
           onKeyDown={(e) => {
             if (isComposing(e.nativeEvent)) return;
@@ -114,18 +128,16 @@ function VoicePicker({
             }
             if (e.key === "ArrowDown" || e.key === "ArrowUp") {
               e.preventDefault();
-              show();
+              if (!open) return show();
+              if (!items.length) return;
               const next = Math.max(
                 0,
                 Math.min(
                   items.length - 1,
-                  open ? index + (e.key === "ArrowDown" ? 1 : -1) : 0,
+                  index + (e.key === "ArrowDown" ? 1 : -1),
                 ),
               );
-              setIndex(next);
-              document
-                .getElementById(id + "-" + next)
-                ?.scrollIntoView({ block: "nearest" });
+              setHighlighted(items[next].id);
             }
           }}
         />
@@ -139,11 +151,12 @@ function VoicePicker({
               type="button"
               role="option"
               id={id + "-" + i}
+              title={v.name}
               tabIndex={-1}
               aria-selected={v.id === value}
               data-active={active?.id === v.id}
               onMouseDown={(e) => e.preventDefault()}
-              onMouseEnter={() => setIndex(i)}
+              onPointerMove={() => setHighlighted(v.id)}
               onClick={() => choose(v.id)}
             >
               <span>{v.name}</span>
@@ -153,6 +166,7 @@ function VoicePicker({
                   {v.lang === "mul" ? "" : v.lang}
                 </small>
               )}
+              {v.id === value && <Check size={14} aria-hidden />}
             </button>
           ))}
           {!items.length && <span className="hint">{t("没有匹配的音色")}</span>}
