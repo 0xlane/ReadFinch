@@ -13,12 +13,31 @@ import {
   type NoteSummary,
 } from "../shared/notes";
 
+// SQLite's lower() only folds ASCII. Keep the original note, including its
+// spelling and accents, and normalize just the text used for comparison.
+function searchText(value: string) {
+  return value.normalize("NFKC").toLowerCase();
+}
+
 export class LocalNotes {
   private connection?: DatabaseSync;
   constructor(private readonly file: string) {}
   private db() {
     if (!this.connection) {
       const db = new DatabaseSync(this.file);
+      db.function(
+        "note_contains",
+        { deterministic: true, directOnly: true, varargs: true },
+        (query, ...fields) =>
+          Number(
+            typeof query === "string" &&
+              fields.some(
+                (field) =>
+                  typeof field === "string" &&
+                  searchText(field).includes(query),
+              ),
+          ),
+      );
       db.exec(`CREATE TABLE IF NOT EXISTS notes (
         id TEXT PRIMARY KEY, created INTEGER NOT NULL, notebook TEXT NOT NULL,
         actionId TEXT NOT NULL, actionName TEXT NOT NULL, format TEXT NOT NULL,
@@ -167,7 +186,8 @@ export class LocalNotes {
     notebaseId = "",
   }: NoteQuery): NotePage {
     const db = this.db();
-    if (focusId && !search && !notebook && !notebaseId) {
+    const query = searchText(search.trim());
+    if (focusId && !query && !notebook && !notebaseId) {
       const position = db
         .prepare(
           "SELECT count(*) AS n FROM notes WHERE (created,rowid) > (SELECT created,rowid FROM notes WHERE id=?)",
@@ -177,31 +197,37 @@ export class LocalNotes {
         Math.floor(Number(position?.n ?? 0) / NOTE_PAGE_SIZE) * NOTE_PAGE_SIZE;
     }
     const where =
-      " WHERE (? = '' OR notebaseId = ?) AND (? = '' OR notebook = ?) AND (? = '' OR instr(lower(source), lower(?)) OR instr(lower(result), lower(?)) OR instr(lower(actionName), lower(?)) OR instr(lower(excerpt), lower(?)))";
-    const args = [
-      notebaseId,
-      notebaseId,
-      notebook,
-      notebook,
-      search,
-      search,
-      search,
-      search,
-      search,
-    ];
-    const notes = db
+      " WHERE (? = '' OR notebaseId = ?) AND (? = '' OR notebook = ?)" +
+      (query
+        ? " AND note_contains(?, title, source, excerpt, actionName, result)"
+        : "");
+    const args = [notebaseId, notebaseId, notebook, notebook];
+    if (query) args.push(query);
+    // Count search hits in the same pass. Plain browsing can use the date
+    // index and a cheap separate count without materializing the full list.
+    const rows = db
       .prepare(
-        "SELECT id, created, substr(coalesce(nullif(title,''),source),1,160) AS source, actionName, notebook FROM notes" +
+        "SELECT id, created, substr(coalesce(nullif(title,''),source),1,160) AS source, actionName, notebook" +
+          (query ? ", count(*) OVER () AS hits" : "") +
+          " FROM notes" +
           where +
           " ORDER BY created DESC, rowid DESC LIMIT ? OFFSET ?",
       )
-      .all(...args, NOTE_PAGE_SIZE, offset) as NoteSummary[];
+      .all(...args, NOTE_PAGE_SIZE, offset) as (NoteSummary & {
+      hits?: number;
+    })[];
+    const total =
+      rows[0]?.hits ??
+      (query && !offset
+        ? 0
+        : Number(
+            db.prepare("SELECT count(*) AS n FROM notes" + where).get(...args)!
+              .n,
+          ));
     return {
-      notes,
+      notes: rows.map(({ hits, ...note }) => note),
       offset,
-      total: Number(
-        db.prepare("SELECT count(*) AS n FROM notes" + where).get(...args)!.n,
-      ),
+      total,
       destinations: db
         .prepare(
           "SELECT notebaseId AS id, max(notebook) AS name FROM notes WHERE notebaseId IS NOT NULL GROUP BY notebaseId ORDER BY name",

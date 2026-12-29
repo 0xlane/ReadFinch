@@ -24,6 +24,7 @@ const ids = notes.saveMany(
     actionId: "translate",
     actionName: "翻译",
     source: "Passage " + i,
+    title: i === 12 ? "Été à Paris" : undefined,
     result: i === 1 ? "Long note\n\n".repeat(80) : "Translation " + i,
     format: "markdown",
     model: "Fixture",
@@ -123,6 +124,10 @@ try {
   await search.dispatchEvent("keydown", { key: "Enter", isComposing: true });
   await main.getByText("共 11 条笔记", { exact: true }).waitFor();
   assert.equal(await main.locator(".note-row[aria-expanded=true]").count(), 0);
+  await search.fill("été");
+  await main.keyboard.press("Enter");
+  await main.locator(".note-detail").getByText("Passage 12").waitFor();
+  assert.equal(await rows.count(), 1);
   console.log("Find, replace query, clear and IME-safe Enter passed");
   assert.deepEqual(errors, []);
 } catch (error) {

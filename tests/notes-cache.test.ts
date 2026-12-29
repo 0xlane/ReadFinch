@@ -159,6 +159,45 @@ test("local notes retain structured output and provenance across restart and sup
   assert.equal(again.list({ ...q, search: "" }).total, 1);
   again.close();
 });
+test("notebook search matches displayed titles and multilingual content literally", () => {
+  const notes = new LocalNotes(":memory:");
+  const input: NoteInput = {
+    actionId: "custom",
+    actionName: "Résumé",
+    notebook: "French",
+    notebaseId: "book-a",
+    format: "markdown",
+    title: "Été à Paris",
+    source: "ПРИВЕТ, мир!",
+    excerpt: "ＡＢＣ　１２３",
+    result: "Café 100%_off",
+    sourceApp: "Reader",
+    model: "lookup",
+    targetLanguage: "Français",
+  };
+  const id = notes.save(input);
+  notes.save({ ...input, notebook: "Other", notebaseId: "book-b" });
+  const query = { notebook: "", notebaseId: "book-a", offset: 0 };
+  for (const search of [
+    "été",
+    "привет",
+    "abc 123",
+    "CAFE\u0301",
+    "RÉSUMÉ",
+    "%_",
+  ]) {
+    const page = notes.list({ ...query, search });
+    assert.equal(page.total, 1, search);
+    assert.equal(page.notes[0].id, id);
+    assert.equal(page.notes[0].source, input.title);
+  }
+  assert.equal(notes.list({ ...query, search: "100xxoff" }).total, 0);
+  assert.equal(notes.list({ ...query, search: "cafe" }).total, 0);
+  assert.equal(notes.list({ ...query, search: "  " }).total, 1);
+  assert.equal(notes.list({ ...query, search: "été", offset: 30 }).total, 1);
+  assert.equal(notes.get(id)?.excerpt, input.excerpt);
+  notes.close();
+});
 test("v6 migration retires only untouched sample commands and recognizes custom model IDs", () => {
   const current = defaultConfig(),
     old = { ...current, schemaVersion: 6 };
@@ -247,5 +286,10 @@ test("links to an older saved result open the page that contains it", () => {
   });
   assert.equal(page.offset, 60);
   assert.ok(page.notes.some((n) => n.id === earliest));
+  const filtered = store.list({ search: "ENTRY", notebook: "A", offset: 60 });
+  assert.equal(filtered.total, 65);
+  assert.equal(filtered.notes.length, 5);
+  assert.equal(filtered.notes[0].source, "entry 4");
+  assert.equal(Object.hasOwn(filtered.notes[0], "hits"), false);
   store.close();
 });
