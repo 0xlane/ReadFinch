@@ -11,6 +11,7 @@ import type {
 import type { Config } from "./config";
 import type { DirectoryData } from "./model-directory";
 import type { ToolbarCommand, ToolbarView } from "./toolbar";
+export const MAX_INPUT_LENGTH = 100_000;
 export type Selection = {
   token: string;
   text: string;

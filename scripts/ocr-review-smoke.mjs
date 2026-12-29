@@ -232,6 +232,29 @@ try {
     assert.equal(await source.evaluate((el) => el.maxLength), 100000);
   };
   await checkReading(longReading);
+  const limitNotice = panel
+    .getByRole("status")
+    .filter({ hasText: "识别内容过长" });
+  await limitNotice.waitFor();
+  assert.equal(
+    await source.getAttribute("aria-describedby"),
+    await limitNotice.getAttribute("id"),
+  );
+  assert.ok(await button("翻译").isDisabled());
+  const count = requests.length;
+  await source.press(modifier + "+Enter");
+  assert.equal(await panel.getByRole("alert").count(), 0);
+  assert.equal(requests.length, count);
+  await app.evaluate(({ clipboard }) => {
+    const write = async (text) => {
+      globalThis.ocrCopy = text;
+    };
+    clipboard.writeText = write;
+    if (clipboard.writeText !== write) throw Error("Cannot isolate clipboard");
+  });
+  await button("复制原文").click();
+  await button("已复制").waitFor();
+  assert.ok((await app.evaluate(() => globalThis.ocrCopy)) === longReading);
   await button("合并断行").click();
   await checkReading(longJoined);
   await source.press(modifier + "+z");
@@ -246,6 +269,18 @@ try {
   await checkReading(longReading);
   console.log(
     "Long recognized passages retain every character through join, undo, redo and restore.",
+  );
+  await source.fill("A".repeat(100000));
+  await limitNotice.waitFor({ state: "hidden" });
+  assert.ok(await button("翻译").isEnabled());
+  await source.fill("Ready to translate");
+  mode = "success";
+  await button("翻译").click();
+  await button("重新生成").waitFor();
+  assert.equal(requests.length, count + 1);
+  assert.equal(await panel.getByRole("alert").count(), 0);
+  console.log(
+    "Long OCR stays copyable and only submits once the passage fits.",
   );
   assert.deepEqual(errors, []);
   console.log(

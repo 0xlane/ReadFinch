@@ -14,6 +14,7 @@ import {
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
 import { PanelTextArea } from "./PanelTextArea";
+import { MAX_INPUT_LENGTH } from "../shared/api";
 import { OcrLineJoin } from "./OcrLineJoin";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -78,6 +79,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [session, setSession] = useState<Interaction | null>(null);
   const [text, setText] = useState("");
   const [context, setContext] = useState("");
+  const overLimit =
+    text.length > MAX_INPUT_LENGTH || context.length > MAX_INPUT_LENGTH;
   const [image, setImage] = useState<Capture | null>(null);
   const [target, setTarget] = useState(snapshot.config.defaults.targetLanguage);
   const [sourceLanguage, setSourceLanguage] = useState(
@@ -522,7 +525,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     targetOverride?: string,
     refresh = false,
   ) {
-    if (running && kind === "ocr") return;
+    if (overLimit || (running && kind === "ocr")) return;
     // A pinned card can outlive its command. Keep its result and draft
     // intact if the command was removed or disabled in another window.
     const current = enabled.find((item) => item.id === action.id);
@@ -777,7 +780,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   // Editing the draft leaves the current stream alone until an explicit
   // update. run() cancels the old job before submitting the revised draft.
   const canSubmitDraft =
-    !blocked && !!text.trim() && (!running || (working && draftChanged));
+    !blocked &&
+    !overLimit &&
+    !!text.trim() &&
+    (!running || (working && draftChanged));
   const waitingForContent =
     working &&
     running &&
@@ -875,6 +881,19 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     ? actionLabel(editorAction) + " · " + submitKey
     : undefined;
   const quickAction = session?.source === "empty" ? editorAction : undefined;
+  function ocrReviewLabel() {
+    if (overLimit)
+      return t(
+        "识别内容过长（{0} / {1}）。可先复制原文，再分段处理。",
+        text.length.toLocaleString(),
+        MAX_INPUT_LENGTH.toLocaleString(),
+      );
+    if (keptOcrText && !ocrPreview)
+      return phase === "done"
+        ? t("没有识别到新文字，已保留原文。")
+        : t("已保留原文，可继续校对。");
+    return t("识别文字 · 可直接校对，再选择下方指令");
+  }
   function sourcePlaceholder() {
     if (image) return t("识别后的文字可在这里编辑…");
     if (quickAction)
@@ -1432,12 +1451,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                         </div>
                       )}
                       {text.trim() && !ocrBusy && (
-                        <p className="ocr-review-label" role="status">
-                          {keptOcrText && !ocrPreview
-                            ? phase === "done"
-                              ? t("没有识别到新文字，已保留原文。")
-                              : t("已保留原文，可继续校对。")
-                            : t("识别文字 · 可直接校对，再选择下方指令")}
+                        <p
+                          id="ocr-review"
+                          className="ocr-review-label"
+                          role="status"
+                        >
+                          {ocrReviewLabel()}
                         </p>
                       )}
                     </>
@@ -1449,6 +1468,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   key={session?.id}
                   ref={sourceEditor}
                   className="source-editor"
+                  aria-describedby={
+                    ocrInput && overLimit && !ocrBusy ? "ocr-review" : undefined
+                  }
                   onPaste={imageInput.paste}
                   aria-keyshortcuts={
                     quickAction ? "Enter " + editorShortcut : editorShortcut

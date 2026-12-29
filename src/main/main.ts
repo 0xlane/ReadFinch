@@ -121,6 +121,7 @@ import {
   ocrProfiles,
   type Config,
 } from "../shared/config";
+import { MAX_INPUT_LENGTH } from "../shared/api";
 import type {
   Snapshot,
   Selection,
@@ -345,7 +346,7 @@ const dav = new DavSync(
   () => secrets.get("webdav", davScope(settings)),
 );
 const windows = new Set<BrowserWindow>();
-const safeText = z.string().max(100000);
+const safeText = z.string().max(MAX_INPUT_LENGTH);
 // Completions and saved results may be longer than an input selection.
 const clipboardText = z.string().max(1_000_000);
 const jobId = z.string().regex(/^[\w-]{1,100}$/);

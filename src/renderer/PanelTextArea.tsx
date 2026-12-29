@@ -7,8 +7,7 @@ import {
   type ComponentPropsWithRef,
 } from "react";
 import { t } from "../shared/i18n";
-
-const limit = 100_000;
+import { MAX_INPUT_LENGTH } from "../shared/api";
 
 // Keep native maxlength, selection and undo. Chromium shortens the input
 // event (or skips it entirely) when the insertion doesn't fit. Only
@@ -21,10 +20,13 @@ export function PanelTextArea({
   const field = useRef<HTMLTextAreaElement>(null);
   const description = useId();
   const [limited, setLimited] = useState(false);
+  useLayoutEffect(() => {
+    if (props.readOnly) setLimited(false);
+  }, [props.readOnly]);
   useImperativeHandle(ref, () => field.current!, []);
   function space() {
     const el = field.current!;
-    return limit - el.textLength + (el.selectionEnd - el.selectionStart);
+    return el.maxLength - el.textLength + (el.selectionEnd - el.selectionStart);
   }
   function check(text: string, available = space()) {
     // Textareas normalize CRLF before counting UTF-16 code units.
@@ -64,8 +66,8 @@ export function PanelTextArea({
       <textarea
         {...props}
         ref={field}
-        maxLength={limit}
-        aria-describedby={limited ? description : undefined}
+        maxLength={MAX_INPUT_LENGTH}
+        aria-describedby={limited ? description : props["aria-describedby"]}
         onPaste={(event) => {
           onPaste?.(event);
           if (!event.defaultPrevented && !props.readOnly)
