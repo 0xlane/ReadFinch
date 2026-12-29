@@ -3,17 +3,8 @@ import { ChevronLeft, ChevronRight, Volume2 } from "lucide-react";
 import { annotationSegments, locateAnnotations } from "../shared/annotations";
 import { speakText } from "./speech";
 import { t } from "../shared/i18n";
+import { sentenceRole } from "../shared/result-text";
 
-const roles: Record<string, string> = {
-  subject: "主语",
-  predicate: "谓语",
-  object: "宾语",
-  complement: "补语",
-  attributive: "定语",
-  adverbial: "状语",
-  appositive: "同位语",
-  connector: "连接词",
-};
 export function SentenceResult({
   source,
   marks,
@@ -28,8 +19,6 @@ export function SentenceResult({
   if (!ranges.length) return <p className="sentence-original">{source}</p>;
   const index = Math.min(current, ranges.length - 1);
   const selected = ranges[index];
-  const labelFor = (r: typeof selected) =>
-    r.role || t(roles[r.type ?? ""] || "句子成分");
   const modifiers = ranges.filter(
     (r) =>
       r.form === "clause" ||
@@ -114,7 +103,7 @@ export function SentenceResult({
               data-selected={
                 part.start >= selected.start && part.end <= selected.end
               }
-              aria-label={[part.text, labelFor(ranges[part.index])]
+              aria-label={[part.text, sentenceRole(ranges[part.index])]
                 .filter(Boolean)
                 .join(" · ")}
               onPointerEnter={() => setCurrent(part.index)}
@@ -134,7 +123,7 @@ export function SentenceResult({
       </p>
       <section className="sentence-inspector" aria-label={t("句子成分")}>
         <div className="sentence-inspector-heading">
-          <strong>{labelFor(selected)}</strong>
+          <strong>{sentenceRole(selected)}</strong>
           <div className="sentence-nav">
             <button
               type="button"
