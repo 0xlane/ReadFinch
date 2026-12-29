@@ -495,6 +495,8 @@
   "先检查内容和快捷键，再决定合并或替换。": "Preview settings and shortcuts before merging or replacing.",
   "选择文件": "Choose file",
   "导入预览 · schema v": "Import preview · schema v",
+  "取消定时暂停": "Cancel timed pause",
+  "无法读取暂停记录，按文件上次修改后一小时计算。": "Couldn’t read the pause record. The pause will end one hour after the file was last modified.",
   "本机 WebDAV 设置无法读取，同步已关闭。重新填写设置时会先备份原文件。": "Couldn’t read the WebDAV settings on this device. Sync is off. The original file will be backed up when you enter new settings.",
   "请填写 WebDAV 服务器地址。": "Enter the WebDAV server address.",
   "无法备份原文件，本次修改未保存。": "Couldn’t back up the original file. Your changes weren’t saved.",

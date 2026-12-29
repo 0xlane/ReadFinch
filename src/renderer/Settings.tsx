@@ -1005,13 +1005,18 @@ export function Settings({
             </div>
             {snapshot.toolbarPausedUntil > Date.now() && (
               <div className="setting-row">
-                <span>
+                <div>
                   {t("暂停至")}{" "}
-                  {new Date(snapshot.toolbarPausedUntil).toLocaleTimeString(
-                    [],
-                    { hour: "2-digit", minute: "2-digit" },
+                  <time>
+                    {new Date(snapshot.toolbarPausedUntil).toLocaleTimeString(
+                      document.documentElement.lang,
+                      { hour: "2-digit", minute: "2-digit" },
+                    )}
+                  </time>
+                  {snapshot.toolbarPauseEstimated && (
+                    <p>{t("无法读取暂停记录，按文件上次修改后一小时计算。")}</p>
                   )}
-                </span>
+                </div>
                 <button
                   className="secondary"
                   onClick={() =>
@@ -1020,7 +1025,9 @@ export function Settings({
                     )
                   }
                 >
-                  {t("立即恢复")}
+                  {draft.selection.automatic
+                    ? t("立即恢复")
+                    : t("取消定时暂停")}
                 </button>
               </div>
             )}

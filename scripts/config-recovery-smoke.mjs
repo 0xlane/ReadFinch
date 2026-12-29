@@ -1,6 +1,14 @@
 // Run with node --import tsx scripts/config-recovery-smoke.mjs after npm run build.
 import assert from "node:assert/strict";
-import { mkdir, readdir, readFile, rename, writeFile } from "node:fs/promises";
+import {
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  writeFile,
+  utimes,
+  stat,
+} from "node:fs/promises";
 import path from "node:path";
 import { _electron as electron } from "playwright";
 import { defaultConfig, parseConfig } from "../src/shared/config.ts";
@@ -59,6 +67,62 @@ async function run(name, primary, backup, args, test, files = {}) {
 const raw = JSON.stringify(make("Current"));
 const backup = JSON.stringify(make("Backup"));
 const broken = '{"unclosed":';
+
+for (const expired of [true, false]) {
+  const name = expired ? "pause-expired" : "pause-active";
+  const contents = expired ? '{"until":"invalid"}' : broken;
+  const folder = path.join(dir, name);
+  await mkdir(folder, { recursive: true });
+  const timer = path.join(folder, "device-toolbar.json");
+  await writeFile(timer, contents);
+  const modified = new Date(Date.now() - (expired ? 90 : 15) * 60_000);
+  await utimes(timer, modified, modified);
+  const expected = Math.floor((await stat(timer)).mtimeMs) + 3_600_000;
+  await run(name, raw, null, ["--settings"], async ({ main, call, file }) => {
+    const state = await call("snapshot");
+    assert.equal(state.toolbarPausedUntil, expired ? 0 : expected);
+    assert.equal(state.toolbarPauseEstimated, !expired);
+    assert.equal(await readFile(timer, "utf8"), contents);
+    const pause = main.getByText(/无法读取暂停记录/);
+    if (expired) {
+      assert.equal(await pause.count(), 0);
+      console.log(
+        "An unreadable pause older than one hour cannot restart its timer.",
+      );
+      return;
+    }
+    await pause.scrollIntoViewIfNeeded();
+    assert.ok(
+      await pause.evaluate(
+        (el) =>
+          el.getBoundingClientRect().top >=
+          el.parentElement.querySelector("time").getBoundingClientRect()
+            .bottom -
+            1,
+      ),
+    );
+    await main.screenshot({ path: path.join(folder, "pause.png") });
+    await main.getByRole("button", { name: "取消定时暂停" }).click();
+    await pause.waitFor({ state: "hidden" });
+    const after = await call("snapshot");
+    assert.equal(after.toolbarPausedUntil, 0);
+    assert.equal(after.toolbarPauseEstimated, false);
+    assert.equal(after.config.selection.automatic, false);
+    assert.equal(await readFile(file, "utf8"), raw);
+    assert.deepEqual(JSON.parse(await readFile(timer, "utf8")), { until: 0 });
+    const backups = (await readdir(folder)).filter(
+      (f) => f.startsWith("device-toolbar.json.") && f.endsWith(".bak"),
+    );
+    assert.equal(backups.length, 1);
+    assert.equal(
+      await readFile(path.join(folder, backups[0]), "utf8"),
+      contents,
+    );
+    console.log(
+      "An active pause can be cancelled independently of the automatic toolbar preference.",
+    );
+  });
+}
 
 for (const [kind, contents] of [
   ["invalid", broken],

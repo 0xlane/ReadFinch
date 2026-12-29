@@ -24,7 +24,7 @@ import {
   Tray,
   systemPreferences,
 } from "electron";
-import { readFile, writeFile, mkdir } from "node:fs/promises";
+import { readFile, writeFile, mkdir, stat } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -221,7 +221,11 @@ let toolbarRegions: ReturnType<typeof toolbarHoverRegions> | undefined;
 let toolbarTestPointer: Point | undefined;
 let toolbarPausedUntil = 0;
 let resumeTimer: ReturnType<typeof setTimeout> | undefined;
-const pauseFile = path.join(dataDir, "device-toolbar.json");
+const toolbarPauseDuration = 60 * 60 * 1000;
+const pausePath = path.join(dataDir, "device-toolbar.json");
+const pauseFile = new DeviceFile(pausePath, (raw) =>
+  z.object({ until: z.number().nonnegative() }).parse(raw),
+);
 type PanelState = {
   interaction: Interaction;
   lastSuggestions?: PendingSuggestion;
@@ -386,6 +390,7 @@ async function snapshot(): Promise<Snapshot> {
     version: app.getVersion(),
     updates: updates.state,
     toolbarPausedUntil,
+    toolbarPauseEstimated: pauseFile.unavailable && toolbarPausedUntil > 0,
     interfaceLocale: interfaceLocale(),
     config: runtimeConfig(),
     revision: store.revision,
@@ -1063,7 +1068,7 @@ function armToolbarResume() {
   resumeTimer.unref();
 }
 async function saveToolbarPause(until: number) {
-  await atomicWrite(pauseFile, JSON.stringify({ until }));
+  await pauseFile.save({ until });
   toolbarPausedUntil = until;
   armToolbarResume();
   return configChanged();
@@ -2242,7 +2247,7 @@ async function handle(
         case "disable": {
           const scope = z.enum(["hour", "app", "global"]).parse(arg.scope);
           if (scope === "hour") {
-            await saveToolbarPause(Date.now() + 3600000);
+            await saveToolbarPause(Date.now() + toolbarPauseDuration);
             return;
           }
           const config = store.config;
@@ -3071,10 +3076,16 @@ async function boot() {
   await prepareNotes().catch(() => {});
   resultCache.configure(store.config.cache);
   setLocale(interfaceLocale());
-  const pause = await readJson(pauseFile, { until: 0 });
-  toolbarPausedUntil = Number.isFinite(pause?.until)
-    ? Math.min(Date.now() + 3600000, pause.until)
-    : 0;
+  const pause = await pauseFile.read({ until: 0 });
+  if (pauseFile.unavailable) {
+    // A one-hour pause can never outlive its file's last change by more
+    // than one hour. Restarting must not restart a damaged timer.
+    const changed = await stat(pausePath)
+      .then((file) => file.mtimeMs)
+      .catch(() => Date.now());
+    pause.until = Math.floor(changed) + toolbarPauseDuration;
+  }
+  toolbarPausedUntil = Math.min(Date.now() + toolbarPauseDuration, pause.until);
   armToolbarResume();
   nativeTheme.themeSource = store.config.appearance.theme;
   nativeTheme.on("updated", applyTheme);

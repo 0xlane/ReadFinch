@@ -38,6 +38,7 @@ export type Snapshot = {
   permissions: MacPermissions | null;
   interfaceLocale: "zh-CN" | "en";
   toolbarPausedUntil: number;
+  toolbarPauseEstimated?: boolean;
   version: string;
   updates: UpdateState;
   config: Config;
