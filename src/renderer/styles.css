@@ -1041,7 +1041,8 @@ details {
 }
 .markdown,
 .dictionary,
-.writing {
+.writing,
+.note-detail .rf-translation {
   font-size: var(--reading-size);
   line-height: 1.8;
   overflow-wrap: anywhere;

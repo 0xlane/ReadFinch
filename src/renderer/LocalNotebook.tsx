@@ -417,14 +417,20 @@ export function LocalNotebook({
                         {note.excerpt || note.source}
                       </p>
                       <h3>{t("保存的结果")}</h3>
-                      <Result
-                        source={note.source}
-                        text={note.result}
-                        format={note.format}
-                        view={note.outputView}
-                        targetLanguage={note.targetLanguage}
-                        finished
-                      />
+                      {note.actionId === "translate" &&
+                      note.format === "markdown" &&
+                      !note.outputView ? (
+                        <p className="rf-translation">{note.result}</p>
+                      ) : (
+                        <Result
+                          source={note.source}
+                          text={note.result}
+                          format={note.format}
+                          view={note.outputView}
+                          targetLanguage={note.targetLanguage}
+                          finished
+                        />
+                      )}
                       <div className="note-provenance">
                         {[
                           note.sourceApp,

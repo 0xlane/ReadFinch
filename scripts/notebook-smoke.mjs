@@ -5,6 +5,7 @@ import path from "node:path";
 import { _electron as electron } from "playwright";
 import { LocalNotes } from "../src/core/local-notes.ts";
 import { defaultConfig } from "../src/shared/config.ts";
+import { noteFields } from "../src/shared/notebases.ts";
 import { NOTE_PAGE_SIZE } from "../src/shared/notes.ts";
 
 const dir = path.resolve(".local/notebook-" + Date.now());
@@ -18,6 +19,24 @@ for (const action of config.actions) action.shortcut = "";
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const notes = new LocalNotes(path.join(dir, "local-notes.sqlite"));
 const count = NOTE_PAGE_SIZE * 2 + 1;
+const literal =
+  "长按 # 键\n第二行有 <path> 和 **星号**。\n\n<div>保留示例</div>\n最后一行";
+const translatedField = noteFields(
+  config.actions.find((action) => action.id === "translate"),
+).find((field) => field.id === "result");
+const examples = {
+  1: { result: "Long note\n\n".repeat(80) },
+  4: { result: literal },
+  5: {
+    actionId: "custom",
+    actionName: "Markdown",
+    result: "**Custom emphasis**",
+  },
+  6: {
+    outputView: { outputSchema: [translatedField] },
+    result: JSON.stringify({ [translatedField.name]: "Mapped translation" }),
+  },
+};
 const ids = notes.saveMany(
   Array.from({ length: count }, (_, i) => ({
     notebook: "Reading",
@@ -25,11 +44,12 @@ const ids = notes.saveMany(
     actionName: "翻译",
     source: "Passage " + i,
     title: i === 12 ? "Été à Paris" : undefined,
-    result: i === 1 ? "Long note\n\n".repeat(80) : "Translation " + i,
+    result: "Translation " + i,
     format: "markdown",
     model: "Fixture",
     sourceApp: "Reader",
     targetLanguage: "English",
+    ...examples[i],
   })),
 );
 notes.close();
@@ -71,7 +91,25 @@ try {
   await main.getByText("2 / 3", { exact: true }).waitFor();
   await assertInView(main.locator(".note-row[aria-expanded=true]"));
   await assertInView(main.locator(".note-detail"));
+  const detail = main.locator(".note-detail");
+  assert.ok(
+    (await detail.innerText()).includes(literal),
+    "A saved translation must retain literal markup, blank lines and text after tags",
+  );
   await main.screenshot({ path: path.join(dir, "linked.png") });
+  await rows.filter({ hasText: "Passage 5" }).click();
+  await detail
+    .locator(".markdown strong")
+    .filter({ hasText: "Custom emphasis" })
+    .waitFor();
+  await rows.filter({ hasText: "Passage 6" }).click();
+  await detail
+    .locator(".schema-result")
+    .getByText("Mapped translation")
+    .waitFor();
+  console.log(
+    "Translation notes keep literal text. Custom Markdown and mapped fields retain their layouts",
+  );
 
   await main.getByLabel("上一页").click();
   await rows
