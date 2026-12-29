@@ -13,6 +13,7 @@ console.log(dir);
 const phrase = "ReadFinch";
 const speech = [];
 const errors = [];
+let translations = 0;
 let rejectSpeech = false;
 const server = createServer(async (req, res) => {
   let raw = "";
@@ -31,6 +32,7 @@ const server = createServer(async (req, res) => {
     });
     return;
   }
+  translations++;
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end(
     `data: ${JSON.stringify({ choices: [{ delta: { content: phrase } }] })}\n\ndata: [DONE]\n\n`,
@@ -179,9 +181,48 @@ try {
   await editor.press("Enter");
   await button(result, "朗读").waitFor();
   assert.equal(await failure.count(), 0);
-  assert.deepEqual(errors, []);
   console.log(
     "A speech error belongs only to its original text, result and session",
+  );
+  const win = await app.browserWindow(panel);
+  const back = button(main, "返回浮窗");
+  const count = translations;
+  const session = () =>
+    panel.evaluate(
+      async () => (await window.readfinch.call("interactionGet")).id,
+    );
+  const original = await session();
+  await button(result, "朗读").click();
+  await button(result, "文本转语音").click();
+  await back.waitFor();
+  assert.equal(await win.evaluate((w) => w.isVisible()), false);
+  const speed = main.getByRole("spinbutton", { name: "语速数值" });
+  await speed.fill("15");
+  await speed.press("Enter");
+  await back.click();
+  await back.waitFor({ state: "detached" });
+  assert.equal(await win.evaluate((w) => w.isVisible()), true);
+  assert.equal(await session(), original);
+  assert.equal(
+    await source.locator(".rf-source-text").innerText(),
+    "An unrelated request",
+  );
+  assert.equal(
+    (await main.evaluate(() => window.readfinch.call("snapshot"))).config.tts
+      .rate,
+    15,
+  );
+  await result.getByText(phrase, { exact: true }).waitFor();
+  assert.equal(translations, count);
+  await failure.waitFor({ state: "detached" });
+  rejectSpeech = false;
+  await button(result, "朗读").click();
+  await until(() => speech.length === 5, "retry reading the same result");
+  await button(result, "停止朗读").click();
+  await until(() => speech[4].cancelled, "stop the retry");
+  assert.deepEqual(errors, []);
+  console.log(
+    "Speech settings save and return to the original panel without retranslating or replaying",
   );
 } catch (error) {
   await panel

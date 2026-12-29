@@ -719,7 +719,7 @@ function openSettings(
     if (tab === "general" && state?.interaction.excludedApp)
       target = { exclusion: state.interaction.excludedApp.rule };
     setupSessionId =
-      (tab === "text" || tab === "ocr") &&
+      (tab === "text" || tab === "ocr" || tab === "tts") &&
       origin === panel &&
       state &&
       !state.pinned &&
