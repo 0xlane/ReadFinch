@@ -14,6 +14,7 @@ await build({
       import React from "react";
       import { createRoot } from "react-dom/client";
       import { flushSync } from "react-dom";
+      import { Result } from "./src/renderer/Result";
       import { SchemaResult } from "./src/renderer/SchemaResult";
       import { renderCard } from "./src/renderer/action-layout";
       import { definition } from "./src/shared/action-templates";
@@ -35,6 +36,9 @@ await build({
         };
         const text = JSON.stringify({body, topic});
         flushSync(() => root.render(<SchemaResult view={view} source={source} text={text} targetLanguage="English" finished={false} />));
+      };
+      window.showMarkdown = (text, finished = false) => {
+        flushSync(() => root.render(<Result text={text} format="markdown" source="demo" finished={finished} />));
       };
       window.checkUnsafe = () => {
         const result = renderCard({outputSchema:[{id:"text",name:"text",type:"string",source:"model",description:""}],layout:'<img src="https://example.invalid/probe"><button onclick="alert(1)" data-speak="javascript:literal text">Speak</button><script>alert(1)</script>'}, {}, "", "", "done");
@@ -222,6 +226,40 @@ try {
   assert.deepEqual(selections, ["Needle", "", ""]);
   console.log(
     "A new heading keeps the selected passage. Changing the text or source releases it.",
+  );
+  for (const [before, suffix, tag] of [
+    ["First Needle", " continues **later**.", "P"],
+    ["First **Needle", "** and another Needle.", "STRONG"],
+    ["First [Needle", "](https://example.invalid) or another Needle.", "SPAN"],
+    ["First `Needle", "` appears in code.", "CODE"],
+    ["See [link](https://example.invalid/Needle", ") later Needle", null],
+  ]) {
+    const result = await page.evaluate(
+      ([before, suffix]) => {
+        window.showMarkdown(before);
+        const walker = document.createTreeWalker(
+          document.querySelector(".markdown p"),
+          NodeFilter.SHOW_TEXT,
+        );
+        let node;
+        while ((node = walker.nextNode()) && !node.data.includes("Needle")) {}
+        const start = node.data.indexOf("Needle");
+        const selection = getSelection();
+        selection.setBaseAndExtent(node, start + 6, node, start);
+        window.showMarkdown(before + suffix, true);
+        if (!selection.toString()) return null;
+        return [
+          selection.toString(),
+          selection.direction,
+          selection.focusNode.parentElement.tagName,
+        ];
+      },
+      [before, suffix],
+    );
+    assert.deepEqual(result, tag ? ["Needle", "backward", tag] : null, before);
+  }
+  console.log(
+    "Markdown selections follow inline formatting and drop hidden link targets.",
   );
 } finally {
   await app.close();

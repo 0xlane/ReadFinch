@@ -1,7 +1,6 @@
 import { t } from "../shared/i18n";
 import { SpeechButton as Speak } from "./SpeechButton";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
+import { MarkdownAnswer } from "./MarkdownAnswer";
 import { WritingResult } from "./WritingResult";
 import type { Action } from "../shared/config";
 import type { OutputView } from "../shared/action-output";
@@ -93,19 +92,5 @@ export function Result({
         {!finished && <span className="stream-caret" />}
       </>
     );
-  return (
-    <div className="markdown">
-      <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        skipHtml
-        components={{
-          a: ({ children }) => <span className="text-link">{children}</span>,
-          img: () => null,
-        }}
-      >
-        {text}
-      </ReactMarkdown>
-      {!finished && <span className="stream-caret" />}
-    </div>
-  );
+  return <MarkdownAnswer text={text} source={source} finished={finished} />;
 }
