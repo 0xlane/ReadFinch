@@ -2,6 +2,7 @@ import { _electron as electron } from "playwright";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { waitForConfig } from "./wait-for-config.mjs";
 
 const isolated = process.argv.includes("--isolated-shortcuts");
 const executable = path.resolve(
@@ -115,8 +116,7 @@ try {
   await page
     .getByRole("switch", { name: "将 gpt-4.1-mini 用于 翻译", exact: true })
     .check();
-  await page.waitForFunction(async () => {
-    const { config } = await window.readfinch.call("snapshot");
+  await waitForConfig(page, (config) => {
     const translation = config.actions.find((a) => a.id === "translate");
     return config.providers.some(
       (p) => p.id === translation.providerId && p.model === "gpt-4.1-mini",

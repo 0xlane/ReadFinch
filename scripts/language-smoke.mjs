@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { mkdir, writeFile, readFile } from "node:fs/promises";
 import path from "node:path";
 import assert from "node:assert/strict";
+import { waitForConfig } from "./wait-for-config.mjs";
 
 const packaged = process.argv.includes("--packaged"),
   executable =
@@ -187,10 +188,12 @@ try {
     await target.locator('option[value="system"],option[value="auto"]').count(),
     0,
   );
-  await main.waitForFunction(async () => {
-    const d = (await window.readfinch.call("snapshot")).config.defaults;
-    return d.sourceLanguage === "Deutsch" && d.targetLanguage === "English";
-  });
+  await waitForConfig(
+    main,
+    ({ defaults }) =>
+      defaults.sourceLanguage === "Deutsch" &&
+      defaults.targetLanguage === "English",
+  );
   await main
     .locator(".translation-languages")
     .screenshot({ path: path.join(dir, "translation-languages.png") });

@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { _electron as electron } from "playwright";
 import { defaultConfig } from "../src/shared/config.ts";
+import { waitForConfig } from "./wait-for-config.mjs";
 
 const dir = path.resolve(".local/editor-" + Date.now());
 await mkdir(dir, { recursive: true });
@@ -209,8 +210,7 @@ try {
   await panel
     .getByLabel("文字提供商", { exact: true })
     .selectOption("second-editor");
-  await panel.waitForFunction(async () => {
-    const { config } = await window.readfinch.call("snapshot");
+  await waitForConfig(panel, (config) => {
     return (
       config.defaults.sourceLanguage === "English" &&
       config.defaults.targetLanguage === "日本語" &&

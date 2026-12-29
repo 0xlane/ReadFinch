@@ -150,12 +150,14 @@ try {
   await endpoint.fill(second.endpoint);
   await main.locator("#provider-key").fill("local-test-fixture");
   await back.click();
-  await panel.waitForFunction(() => !document.hidden);
+  // A background-unthrottled Electron page may report visible while hidden.
+  // Wait until the main process has actually ended this setup session.
+  await back.waitFor({ state: "detached" });
+  assert.equal(await visible(), true);
   const state = await main.evaluate(() => window.readfinch.call("snapshot"));
   assert.ok(state.credentialIds.includes("text:second"));
   const run = button(panel, "运行「翻译」");
   await run.waitFor();
-  assert.equal(await visible(), true);
   assert.equal(await panel.locator(".rf-source-text").innerText(), draft);
   assert.equal(
     await context.inputValue(),
