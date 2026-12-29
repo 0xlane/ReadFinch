@@ -251,6 +251,59 @@ try {
     "PNG pastes and JPEG or WebP drops open OCR previews, preserving drafts and mixed text",
   );
 
+  await main.evaluate(() =>
+    window.readfinch.call("panelOpen", { source: "empty" }),
+  );
+  const importImage = panel.getByRole("button", {
+    name: "导入图片",
+    exact: true,
+  });
+  await importImage.waitFor();
+  const importId = (await info()).id;
+  const choose = async (file) => {
+    await app.evaluate(({ dialog }, path) => {
+      globalThis.filePickerUsed = false;
+      dialog.showOpenDialog = async () => {
+        globalThis.filePickerUsed = true;
+        return { canceled: !path, filePaths: path ? [path] : [] };
+      };
+    }, file);
+    await importImage.click();
+    assert.ok(await app.evaluate(() => globalThis.filePickerUsed));
+  };
+  await choose(null);
+  assert.equal((await info()).id, importId);
+  const webpPath = path.join(dir, "sample.WEBP");
+  await writeFile(webpPath, "not an image");
+  await choose(webpPath);
+  await panel.getByText("图片格式不支持或超过 24 MB").waitFor();
+  await writeFile(webpPath, "RIFF0000WEBPbroken");
+  await choose(webpPath);
+  await panel.getByText("图片格式或大小无效").waitFor();
+  assert.equal((await info()).id, importId);
+  const webp = await panel.evaluate(async (png) => {
+    const image = new Image();
+    image.src = "data:image/png;base64," + png;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    canvas.width = image.naturalWidth;
+    canvas.height = image.naturalHeight;
+    canvas.getContext("2d").drawImage(image, 0, 0);
+    return canvas.toDataURL("image/webp", 0.95);
+  }, png);
+  assert.match(webp, /^data:image\/webp;base64,/);
+  await writeFile(webpPath, Buffer.from(webp.split(",")[1], "base64"));
+  await choose(webpPath);
+  await panel.getByRole("button", { name: "识别文字", exact: true }).waitFor();
+  const imported = await info();
+  assert.equal(imported.source, "image");
+  assert.equal(imported.capture.width, pasted.capture.width);
+  assert.equal(imported.capture.height, pasted.capture.height);
+  assert.equal(requests.length, 0);
+  console.log(
+    "File picker recovers from cancel or invalid images and previews WebP without uploading",
+  );
+
   await sample({ invalid: true });
   await read();
   await panel.getByText("图片格式或大小无效").waitFor();

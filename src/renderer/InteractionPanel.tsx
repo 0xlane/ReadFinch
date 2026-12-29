@@ -500,13 +500,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     const action = cfg.actions.find((item) => item.id === id && item.enabled);
     if (action) void run(action);
   };
-  async function importImage() {
-    try {
-      await window.readfinch.call("imageImport");
-    } catch (error) {
-      setError((error as Error).message);
-    }
-  }
   const testAction = cfg.actions.find(
     (action) =>
       session?.source === "action-test" && action.id === session.actionId,
@@ -612,10 +605,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const missingSelection =
     session?.source === "selection-unavailable" && !image && !text && !editing;
   const imageInput = useOcrImageInput(
-    choosing && !image && !missingSelection && session?.source !== "action-test"
-      ? session?.id
-      : undefined,
+    choosing && !image ? session?.id : undefined,
     !!text || !!context,
+    !missingSelection && session?.source !== "action-test",
   );
   const captureShortcut = cfg.shortcuts.capture
     .replace(
@@ -715,6 +707,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       </header>
       <div className="panel-scroll">
         <div className="rf-body" ref={content}>
+          {imageInput.notice && (
+            <p className="microcopy" role="status">
+              {imageInput.notice}
+            </p>
+          )}
           {missingSelection && (
             <div className="selection-fallback">
               <h3>{t("未读到选中文字")}</h3>
@@ -747,7 +744,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 </button>
                 <button
                   className="text-button"
-                  onClick={() => void importImage()}
+                  onClick={() => void imageInput.importImage()}
                 >
                   <ImagePlus size={14} />
                   {t("导入图片")}
@@ -760,11 +757,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           )}
           {!missingSelection && (
             <section className="rf-source">
-              {imageInput.notice && (
-                <p className="microcopy" role="status">
-                  {imageInput.notice}
-                </p>
-              )}
               {choosing &&
                 !imageInput.notice &&
                 session?.clipboardNotice &&
@@ -1083,7 +1075,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <button
                     className="icon-button"
                     aria-label={t("导入图片")}
-                    onClick={() => void importImage()}
+                    onClick={() => void imageInput.importImage()}
                   >
                     <ImagePlus size={16} />
                   </button>

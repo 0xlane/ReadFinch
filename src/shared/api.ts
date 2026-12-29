@@ -230,7 +230,10 @@ export type CallMap = {
     };
     result: void;
   };
-  imageImport: { arg: void; result: void };
+  imageImport: {
+    arg: void;
+    result: { type: string; bytes: ArrayBuffer } | null;
+  };
   imageInput: {
     arg: {
       sessionId: string;

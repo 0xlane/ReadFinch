@@ -1,5 +1,6 @@
 import { ToolbarHover, toolbarHoverRegions } from "../core/toolbar-hover";
 import { MacPanels } from "./macos-panel";
+import { readPanelImage } from "./panel-image";
 import { isTranslationOnly, requiresApiKey } from "../shared/provider-presets";
 import { modelKind } from "../shared/model-capabilities";
 import { catalogKey } from "../shared/models";
@@ -2586,8 +2587,8 @@ async function handle(
     }
     case "imageImport": {
       const state = panels.get(win);
-      if (state) state.dialog = true;
-      let opened = false;
+      if (!state || state.dialog || !win.isVisible()) return null;
+      state.dialog = true;
       try {
         const result = await dialog.showOpenDialog(win, {
           properties: ["openFile"],
@@ -2595,25 +2596,24 @@ async function handle(
             { name: t("图片"), extensions: ["png", "jpg", "jpeg", "webp"] },
           ],
         });
-        if (!result.canceled) {
-          openImage(
-            imageCapture(nativeImage.createFromPath(result.filePaths[0])),
-            "image",
-          );
-          opened = true;
-        }
-        return;
-      } finally {
-        if (state) state.dialog = false;
         if (
-          !opened &&
-          state &&
+          result.canceled ||
+          !result.filePaths[0] ||
+          panels.get(win) !== state ||
+          win.isDestroyed() ||
+          !win.isVisible()
+        )
+          return null;
+        return await readPanelImage(result.filePaths[0]);
+      } finally {
+        state.dialog = false;
+        if (
+          panels.get(win) === state &&
           !win.isDestroyed() &&
+          win.isVisible() &&
           (state.pinned || win === panel)
-        ) {
-          win.show();
+        )
           win.focus();
-        }
       }
     }
     case "clipboardRead":

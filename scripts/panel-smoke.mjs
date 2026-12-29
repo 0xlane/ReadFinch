@@ -329,6 +329,12 @@ try {
   );
   assert.equal(await visiblePanels(), 1);
   // Importing an image from a pinned window must not refocus it and dismiss the new one.
+  await call(main, "panelOpen", { source: "empty" });
+  const importImage = second.getByRole("button", {
+    name: "导入图片",
+    exact: true,
+  });
+  await importImage.waitFor();
   await second.getByRole("button", { name: "保持浮窗", exact: true }).click();
   const savedSecond = await info(second);
   await app.evaluate(({ dialog }, file) => {
@@ -337,7 +343,7 @@ try {
       filePaths: [file],
     });
   }, path.resolve("tests/fixtures/bilingual-light.png"));
-  await call(second, "imageImport");
+  await importImage.click();
   const third = await pageFor("panel", second);
   await third.locator(".capture-source img").waitFor();
   assert.equal((await info(second)).id, savedSecond.id);

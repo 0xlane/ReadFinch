@@ -3,7 +3,7 @@ import { t } from "../shared/i18n";
 
 const maxBytes = 24_000_000;
 
-async function imageBytes(file: File) {
+async function imageBytes(file: Blob) {
   if (
     !/^image\/(png|jpeg|webp)$/.test(file.type) ||
     !file.size ||
@@ -32,6 +32,7 @@ async function imageBytes(file: File) {
 export function useOcrImageInput(
   sessionId: string | undefined,
   hasDraft: boolean,
+  allowTransfer: boolean,
 ) {
   const revision = useRef(0);
   const [notice, setNotice] = useState("");
@@ -45,20 +46,28 @@ export function useOcrImageInput(
     };
   }, [sessionId, hasDraft]);
 
-  async function accept(files: FileList, source: "image" | "clipboard") {
+  async function accept(files: FileList | null, source: "image" | "clipboard") {
     if (!sessionId) return;
     const request = ++revision.current;
     if (hasDraft) {
       setNotice(t("请先清空原文和补充说明，再添加图片。"));
       return;
     }
-    if (files.length !== 1) {
+    if (files && files.length !== 1) {
       setNotice(t("请一次添加一张图片。"));
       return;
     }
-    setNotice(t("正在读取图片…"));
     try {
-      const bytes = await imageBytes(files[0]);
+      let file: Blob;
+      if (files) file = files[0];
+      else {
+        setNotice("");
+        const selected = await window.readfinch.call("imageImport");
+        if (!selected || revision.current !== request) return;
+        file = new Blob([selected.bytes], { type: selected.type });
+      }
+      setNotice(t("正在读取图片…"));
+      const bytes = await imageBytes(file);
       if (revision.current !== request) return;
       await window.readfinch.call("imageInput", { sessionId, source, bytes });
       if (revision.current === request) setNotice("");
@@ -73,39 +82,46 @@ export function useOcrImageInput(
   }
   function paste(event: React.ClipboardEvent<HTMLTextAreaElement>) {
     const data = event.clipboardData;
-    if (!sessionId || !data.files.length || data.getData("text/plain").trim())
+    if (
+      !allowTransfer ||
+      !sessionId ||
+      !data.files.length ||
+      data.getData("text/plain").trim()
+    )
       return;
     event.preventDefault();
     void accept(data.files, "clipboard");
   }
-  const dragHandlers = sessionId
-    ? {
-        onDragOver(event: React.DragEvent<HTMLDivElement>) {
-          if (!event.dataTransfer.types.includes("Files")) return;
-          event.preventDefault();
-          event.dataTransfer.dropEffect = "copy";
-          setDragging(!hasDraft);
-        },
-        onDragLeave(event: React.DragEvent<HTMLDivElement>) {
-          if (
-            !(event.relatedTarget instanceof Node) ||
-            !event.currentTarget.contains(event.relatedTarget)
-          )
+  const dragHandlers =
+    allowTransfer && sessionId
+      ? {
+          onDragOver(event: React.DragEvent<HTMLDivElement>) {
+            if (!event.dataTransfer.types.includes("Files")) return;
+            event.preventDefault();
+            event.dataTransfer.dropEffect = "copy";
+            setDragging(!hasDraft);
+          },
+          onDragLeave(event: React.DragEvent<HTMLDivElement>) {
+            if (
+              !(event.relatedTarget instanceof Node) ||
+              !event.currentTarget.contains(event.relatedTarget)
+            )
+              setDragging(false);
+          },
+          onDrop(event: React.DragEvent<HTMLDivElement>) {
             setDragging(false);
-        },
-        onDrop(event: React.DragEvent<HTMLDivElement>) {
-          setDragging(false);
-          if (!event.dataTransfer.files.length) return;
-          event.preventDefault();
-          void accept(event.dataTransfer.files, "image");
-        },
-      }
-    : {};
+            if (!event.dataTransfer.files.length) return;
+            event.preventDefault();
+            void accept(event.dataTransfer.files, "image");
+          },
+        }
+      : {};
   return {
     notice,
     dragging,
     paste,
     dragHandlers,
-    ready: !!sessionId && !hasDraft,
+    importImage: () => accept(null, "image"),
+    ready: allowTransfer && !!sessionId && !hasDraft,
   };
 }
