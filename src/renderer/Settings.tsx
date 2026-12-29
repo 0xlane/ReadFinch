@@ -23,6 +23,7 @@ import { Providers } from "./Providers";
 import { ProviderKeyField } from "./ProviderKeyField";
 import { SpeechSettings } from "./SpeechSettings";
 import { OcrSettings } from "./OcrSettings";
+import { useOcrTest } from "./useOcrTest";
 import { ShortcutRecorder } from "./ShortcutRecorder";
 import {
   formatShortcut,
@@ -265,11 +266,10 @@ export function Settings({
   const chooseFile = useRef<HTMLButtonElement>(null);
   const backupTrigger = useRef<HTMLButtonElement | null>(null);
   const [sync, setSync] = useState({ ...snapshot.sync, password: "" });
-  const [visionResult, setVisionResult] = useState({
-    text: "",
-    complete: false,
+  const ocrTest = useOcrTest(draft, async () => {
+    await save();
+    await flushCredentials();
   });
-  const visionJob = useRef("");
   const previousConfig = useRef(snapshot.config);
   const latest = useRef({ draft, snapshot, keys, sync });
   latest.current = { draft, snapshot, keys, sync };
@@ -285,18 +285,6 @@ export function Settings({
   }>();
   useEffect(() => setRejectedShortcut(undefined), [tab]);
   useEffect(() => setRetriedShortcuts(false), [tab, snapshot.revision]);
-  const ocrSignature = JSON.stringify([
-    draft.defaults.ocrProfileId,
-    draft.providers.find((p) => p.id === draft.defaults.ocrProfileId),
-  ]);
-  useEffect(() => {
-    if (visionJob.current) {
-      void window.readfinch.call("cancel", { id: visionJob.current });
-      visionJob.current = "";
-      setBusy(false);
-    }
-    setVisionResult({ text: "", complete: false });
-  }, [ocrSignature]);
   useEffect(() => {
     const previous = previousConfig.current;
     setDraft((current) => rebaseDraft(current, previous, snapshot.config));
@@ -329,27 +317,6 @@ export function Settings({
     if (fileNotice)
       transferStatus.current?.scrollIntoView({ block: "nearest" });
   }, [fileNotice]);
-  useEffect(
-    () =>
-      window.readfinch.on("job", (event) => {
-        if (event.id !== visionJob.current) return;
-        if (event.text !== undefined || event.status === "done")
-          setVisionResult((current) => ({
-            text: event.text ?? current.text,
-            complete: event.status === "done",
-          }));
-        if (event.status === "done") {
-          visionJob.current = "";
-          setBusy(false);
-        }
-        if (event.status === "error") {
-          visionJob.current = "";
-          setBusy(false);
-          setError(event.message ?? t("图片能力测试失败"));
-        }
-      }),
-    [],
-  );
   async function perform<T>(
     fn: () => Promise<T>,
     success?: string,
@@ -1285,23 +1252,7 @@ export function Settings({
           onChange={setDraft}
           ready={snapshot.ocrReady}
           busy={busy}
-          result={visionResult.text}
-          complete={visionResult.complete}
-          test={async (profileId) => {
-            setError("");
-            setBusy(true);
-            setVisionResult({ text: "", complete: false });
-            try {
-              await save();
-              await flushCredentials();
-              const id = crypto.randomUUID();
-              visionJob.current = id;
-              await window.readfinch.call("testVision", { id, profileId });
-            } catch (e) {
-              setBusy(false);
-              setError((e as Error).message);
-            }
-          }}
+          test={ocrTest}
         />
       )}
       {tab === "config" && (

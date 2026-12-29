@@ -118,6 +118,58 @@ try {
   console.log(
     "Cancelling while the sample is rendering prevents the upload and allows a fresh test.",
   );
+  const stop = button("停止测试");
+  const status = section.getByRole("status");
+  mode = "delayed";
+  await start.press("Enter");
+  await stop.waitFor();
+  await until(() => requests.length === 2);
+  assert.match(await status.innerText(), /正在识别文字/);
+  assert.equal(await section.locator(".ocr-test-result").count(), 0);
+  await nav("配置管理");
+  assert.ok(await button("导出 JSON").isEnabled());
+  await nav("截图识别");
+  await stop.press("Enter");
+  await until(() => requests[1].closed);
+  await start.waitFor();
+  assert.equal(await status.innerText(), "已停止");
+  assert.ok(await start.evaluate((el) => document.activeElement === el));
+  console.log("A slow test stays stoppable and does not block other settings.");
+
+  mode = "partial";
+  await start.click();
+  await section.getByText("Incomplete").waitFor();
+  await stop.click();
+  await until(() => requests[2].closed);
+  assert.equal(await status.innerText(), "已停止");
+  assert.equal(await section.locator("pre").innerText(), "Incomplete");
+  assert.equal(await section.locator(".badge").count(), 0);
+
+  mode = "fail";
+  await start.click();
+  await section.getByRole("alert").waitFor();
+  assert.match(await section.getByRole("alert").innerText(), /400/);
+  assert.equal(await section.locator("pre").count(), 0);
+  await method.selectOption("image-b");
+  await section.getByRole("alert").waitFor({ state: "hidden" });
+  assert.equal(await main.getByText(/HTTP 400/).count(), 0);
+
+  mode = "delayed";
+  await start.click();
+  await until(() => requests.length === 5);
+  assert.equal(requests[4].model, "review-b");
+  await method.selectOption(config.providers[0].id);
+  await until(() => requests[4].closed);
+  await start.waitFor();
+  assert.equal(await status.innerText(), "");
+  mode = "success";
+  await start.click();
+  await status.getByText("中英文均已识别").waitFor();
+  assert.equal(requests.length, 6);
+  assert.equal(requests[5].model, "review-a");
+  console.log(
+    "Partial output, errors and progress belong to the tested provider.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   console.error(requests, errors);

@@ -1,26 +1,25 @@
 import { t } from "../shared/i18n";
 import { providerName } from "../shared/provider-labels";
-import { ScanLine, ExternalLink } from "lucide-react";
+import { ScanLine, ExternalLink, LoaderCircle, Square } from "lucide-react";
 import { ocrProfiles, OFFLINE_OCR_ID, type Config } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
 import { Field, Badge } from "./ui";
+import type { useOcrTest } from "./useOcrTest";
 export function OcrSettings({
   config,
   onChange,
   ready,
   busy,
   test,
-  result,
-  complete,
 }: {
   config: Config;
   onChange: (c: Config) => void;
   ready: boolean;
   busy: boolean;
-  test: (id: string) => void;
-  result: string;
-  complete: boolean;
+  test: ReturnType<typeof useOcrTest>;
 }) {
+  const { phase, text: result, progress, message } = test.result;
+  const running = phase === "running";
   const profiles = ocrProfiles(config);
   const selected =
     profiles.find((p) => p.id === config.defaults.ocrProfileId) ?? profiles[0];
@@ -118,14 +117,45 @@ export function OcrSettings({
             </p>
           </div>
         </div>
-        <button
-          className="secondary"
-          disabled={busy || (selected.kind === "offline" && !ready)}
-          onClick={() => test(selected.id)}
-        >
-          <ScanLine size={15} />
-          {t("用样例图片测试")}
-        </button>
+        <div className="inline">
+          <button
+            className="secondary"
+            disabled={
+              !running && (busy || (selected.kind === "offline" && !ready))
+            }
+            onClick={running ? test.stop : () => void test.start()}
+          >
+            {running ? <Square size={14} /> : <ScanLine size={15} />}
+            {t(running ? "停止测试" : "用样例图片测试")}
+          </button>
+          <span className="inline helper" role="status">
+            {running && (
+              <>
+                <LoaderCircle size={14} className="spin" />
+                {t("正在识别文字")}
+                {progress !== undefined &&
+                  " · " + Math.round(progress * 100) + "%"}
+              </>
+            )}
+            {phase === "cancelled" && t("已停止")}
+            {phase === "done" && (
+              <Badge tone={english && chinese ? "green" : "amber"}>
+                {english && chinese
+                  ? t("中英文均已识别")
+                  : english
+                    ? t("仅识别出英文校验文字")
+                    : chinese
+                      ? t("仅识别出中文校验文字")
+                      : t("未识别校验文字，请检查模型的图片能力")}
+              </Badge>
+            )}
+          </span>
+        </div>
+        {phase === "error" && (
+          <p className="form-error" role="alert">
+            {t(message || "图片能力测试失败")}
+          </p>
+        )}
         <p className="helper">
           {selected.kind === "openai"
             ? t(
@@ -138,17 +168,6 @@ export function OcrSettings({
           <div className="ocr-test-result">
             <h3>{t("识别结果")}</h3>
             <pre className="prompt-preview">{result}</pre>
-            {complete && (
-              <Badge tone={english && chinese ? "green" : "amber"}>
-                {english && chinese
-                  ? t("中英文均已识别")
-                  : english
-                    ? t("仅识别出英文校验文字")
-                    : chinese
-                      ? t("仅识别出中文校验文字")
-                      : t("未识别校验文字，请检查模型的图片能力")}
-              </Badge>
-            )}
           </div>
         )}
       </section>
