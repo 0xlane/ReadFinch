@@ -308,6 +308,24 @@ try {
   checks.push(
     "Short input window stays on the cursor's display with its nearest edge within 24 DIP",
   );
+  const chooserProvider = field(second, "文字提供商");
+  const translate = second.getByRole("button", { name: "翻译", exact: true });
+  const dictionary = second.getByRole("button", { name: "词典", exact: true });
+  assert.equal(await chooserProvider.inputValue(), "");
+  assert.equal(
+    await chooserProvider.locator("option:checked").innerText(),
+    "按指令设置",
+  );
+  assert.match(await translate.innerText(), /Second provider · alternate/);
+  assert.match(await dictionary.innerText(), /OpenAI · fixture/);
+  assert.match(await translate.getAttribute("title"), /Second provider/);
+  const beforeChoice = requests.length;
+  await chooserProvider.selectOption(state.config.providers[0].id);
+  assert.match(await translate.innerText(), /OpenAI · fixture/);
+  await chooserProvider.selectOption("");
+  assert.match(await translate.innerText(), /Second provider · alternate/);
+  assert.equal(requests.length, beforeChoice);
+  await second.screenshot({ path: path.join(dir, "assigned-services.png") });
   await field(second, "原文").fill("Another input");
   await field(second, "原文").press("Enter");
   await second.getByText("第二个窗口独立完成", { exact: true }).waitFor();
@@ -316,6 +334,21 @@ try {
   assert.equal(models.at(-1), "alternate");
   checks.push(
     "New input uses the latest saved language and provider preferences",
+  );
+  await call(main, "panelOpen", { source: "empty" });
+  await field(second, "原文").fill("Override just this draft");
+  await chooserProvider.selectOption(state.config.providers[0].id);
+  await translate.click();
+  await second.getByText("第二个窗口独立完成", { exact: true }).waitFor();
+  assert.equal(models.at(-1), "fixture");
+  assert.equal(
+    (await call(main, "snapshot")).config.actions.find(
+      (a) => a.id === "translate",
+    ).providerId,
+    "second-provider",
+  );
+  checks.push(
+    "Command cards identify their providers before sending. A manual override applies only to this input",
   );
   await first
     .getByRole("button", { name: "收起浮窗", exact: true })
@@ -335,6 +368,8 @@ try {
     exact: true,
   });
   await importImage.waitFor();
+  assert.equal(await chooserProvider.inputValue(), "");
+  assert.match(await translate.innerText(), /Second provider · alternate/);
   await second.getByRole("button", { name: "保持浮窗", exact: true }).click();
   const savedSecond = await info(second);
   await app.evaluate(({ dialog }, file) => {
@@ -346,6 +381,10 @@ try {
   await importImage.click();
   const third = await pageFor("panel", second);
   await third.locator(".capture-source img").waitFor();
+  assert.match(
+    await third.getByRole("button", { name: "翻译", exact: true }).innerText(),
+    /Second provider · alternate/,
+  );
   assert.equal((await info(second)).id, savedSecond.id);
   assert.equal(await visiblePanels(), 2);
   checks.push(

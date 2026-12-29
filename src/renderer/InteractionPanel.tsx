@@ -156,9 +156,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         providerId !== submitted.providerId ||
         (activeAction?.id === "translate" &&
           target !== submitted.targetLanguage)));
-  const modelChoice = useRef<
-    { actionId: string | null; ref: ModelRef } | undefined
-  >(undefined);
+  const [inputProvider, setInputProvider] = useState<string | null>(null);
+  const modelChoice = useRef<{ actionId: string; ref: ModelRef } | undefined>(
+    undefined,
+  );
   const autoRan = useRef("");
   const autoRecognized = useRef("");
   const currentJob = useRef("");
@@ -230,6 +231,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       clipboardOpening = 0;
       stop();
       sessionId.current = value.id;
+      setInputProvider(null);
       setPrevious(null);
       setSession(value);
       setText(value.text);
@@ -478,11 +480,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         ? { providerId: override }
         : override?.providerId
           ? override
-          : undefined;
+          : !activeAction && inputProvider
+            ? { providerId: inputProvider }
+            : undefined;
     const remembered =
-      modelChoice.current &&
-      (modelChoice.current.actionId === action.id ||
-        modelChoice.current.actionId === null)
+      activeAction && modelChoice.current?.actionId === action.id
         ? modelChoice.current.ref
         : undefined;
     const currentProvider =
@@ -527,6 +529,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       });
     }
     noteDraft.current = null;
+    setInputProvider(null);
     setProviderId(selectedId);
     setSubmitted({
       text,
@@ -703,6 +706,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           (v) => typeof v === "number" || (typeof v === "string" && v.trim()),
         )));
   const choosing = !working;
+  const firstProvider = enabled[0]?.providerId ?? cfg.defaults.textProfileId;
+  const differentProviders =
+    choosing &&
+    enabled.some(
+      (action) =>
+        (action.providerId ?? cfg.defaults.textProfileId) !== firstProvider,
+    );
+  const chooserProvider =
+    inputProvider ?? (differentProviders ? null : firstProvider);
   const ocrInput = !!image && !working;
   const ocrBusy = running && kind === "ocr";
   const ocrPreview = ocrInput && !ocrBusy && startedOcrProfile !== ocrProfile;
@@ -1449,6 +1461,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               <CommandChooser
                 key={session?.id}
                 actions={enabled}
+                config={cfg}
+                override={inputProvider}
+                showProviders={differentProviders || ocrInput}
                 disabled={!text.trim() || ocrBusy}
                 onRun={(action) => void run(action)}
               />
@@ -1733,21 +1748,28 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         ) : (
           <ProviderSelect
             config={cfg}
-            value={providerId}
+            value={working ? providerId : chooserProvider}
+            emptyLabel={differentProviders ? t("按指令设置") : undefined}
             disabled={inactive}
             label={t("文字提供商")}
             showModel={false}
-            purpose={"action:" + (activeAction?.id ?? "")}
+            purpose={
+              "action:" +
+              (activeAction?.id ?? (enabled.length === 1 ? enabled[0].id : ""))
+            }
             onChange={(id) => {
+              if (!working) {
+                setInputProvider(id);
+                return;
+              }
               const p = cfg.providers.find((p) => p.id === id);
               if (!p) return;
               const ref = { providerId: p.id, model: p.model };
               setProviderId(p.id);
-              modelChoice.current = { actionId: activeAction?.id ?? null, ref };
-              if (activeAction?.id === "translate")
+              modelChoice.current = { actionId: activeAction.id, ref };
+              if (activeAction.id === "translate")
                 rememberTranslation({ providerId: p.id });
-              else if (activeAction && !draftChanged)
-                void run(activeAction, ref);
+              else if (!draftChanged) void run(activeAction, ref);
             }}
           />
         )}

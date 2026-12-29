@@ -22,12 +22,34 @@ function pinnedFirst(actions: Action[]) {
   ];
 }
 
+function serviceLabel(
+  config: Config,
+  action: Action,
+  override?: string | null,
+) {
+  const { providerId, model } = actionModel(
+    config,
+    action,
+    override ? { providerId: override } : undefined,
+  );
+  const provider = config.providers.find((p) => p.id === providerId);
+  return provider
+    ? [provider.name, model].filter(Boolean).join(" · ")
+    : t("提供商不可用");
+}
+
 export function CommandChooser({
   actions,
+  config,
+  override,
+  showProviders,
   disabled,
   onRun,
 }: {
   actions: Action[];
+  config: Config;
+  override: string | null;
+  showProviders: boolean;
   disabled: boolean;
   onRun: (action: Action) => void;
 }) {
@@ -38,6 +60,7 @@ export function CommandChooser({
   function entry(action: Action) {
     const shortcut = action.shortcut && formatShortcut(action.shortcut);
     const label = actionLabel(action);
+    const service = serviceLabel(config, action, override);
     const description = t(descriptions[action.id] ?? "处理选中的文字");
     return (
       <button
@@ -45,7 +68,10 @@ export function CommandChooser({
         key={action.id}
         data-command={action.id}
         aria-label={label}
-        title={[label, description, shortcut].filter(Boolean).join(" · ")}
+        aria-description={description + " · " + service}
+        title={[label, description, service, shortcut]
+          .filter(Boolean)
+          .join(" · ")}
         disabled={disabled}
         onClick={() => onRun(action)}
       >
@@ -58,6 +84,9 @@ export function CommandChooser({
             <span className="launcher-command-description">{description}</span>
             {shortcut && <kbd>{shortcut}</kbd>}
           </span>
+          {showProviders && (
+            <span className="launcher-command-service">{service}</span>
+          )}
         </span>
         <ChevronRight
           className="launcher-command-arrow"
@@ -201,13 +230,7 @@ export function CommandSwitch({
           <div>
             {pinnedFirst(choices).map((action) => {
               const label = actionLabel(action);
-              const { providerId, model } = actionModel(config, action);
-              const provider = config.providers.find(
-                (p) => p.id === providerId,
-              );
-              const service = [provider?.name, model]
-                .filter(Boolean)
-                .join(" · ");
+              const service = serviceLabel(config, action);
               return (
                 <button
                   type="button"
