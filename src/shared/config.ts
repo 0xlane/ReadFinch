@@ -37,6 +37,8 @@ import {
 export const OCR_INSTRUCTION =
   "Extract all visible text exactly as written. Preserve language, punctuation, indentation, line breaks, paths and code. Do not translate, explain, correct or invent missing text. Return only the extracted text.";
 export const OFFLINE_OCR_ID = "ocr-offline";
+export const MAX_EXCLUDED_APPS = 100;
+export const MAX_EXCLUDED_APP_LENGTH = 200;
 import {
   DEFAULT_ACTION_SHORTCUTS,
   currentShortcutPlatform,
@@ -237,7 +239,9 @@ export const ConfigSchema = z
     selection: z
       .object({
         automatic: z.boolean(),
-        excludedApps: z.array(z.string().min(1).max(200)).max(100),
+        excludedApps: z
+          .array(z.string().min(1).max(MAX_EXCLUDED_APP_LENGTH))
+          .max(MAX_EXCLUDED_APPS),
         disabledToolbarApps: z
           .array(z.string().min(1).max(200))
           .max(100)

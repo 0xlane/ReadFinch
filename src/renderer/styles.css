@@ -367,6 +367,12 @@ kbd {
   line-height: 1.55;
   font-size: 11px;
 }
+#excluded-apps textarea[aria-invalid="true"] {
+  border-color: var(--error);
+}
+#excluded-apps [role="alert"] {
+  color: var(--error);
+}
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;

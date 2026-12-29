@@ -44,7 +44,13 @@ import {
   ArrowRight,
   LoaderCircle,
 } from "lucide-react";
-import { type Config, ConfigSchema } from "../shared/config";
+import {
+  type Config,
+  ConfigSchema,
+  MAX_EXCLUDED_APPS,
+  MAX_EXCLUDED_APP_LENGTH,
+} from "../shared/config";
+import { isComposing } from "./keyboard";
 import { rebaseDraft, sameDraft } from "../shared/draft";
 import type {
   Snapshot,
@@ -84,21 +90,32 @@ function saveAfterEdit(save: () => void, delay: number) {
   return cancel;
 }
 
+type ExclusionEdit = {
+  text: string;
+  names: string[];
+  issue?: { line: number } | { count: number };
+};
+
 function ExcludedAppsInput({
   apps,
+  edit,
   target,
   onChange,
   onCommit,
 }: {
   apps: string[];
+  edit?: ExclusionEdit;
   target?: SettingsLocation["target"];
-  onChange: (names: string[]) => void;
+  onChange: (edit?: ExclusionEdit) => void;
   onCommit: () => void;
 }) {
-  // Preserve blank lines and the caret through autosave, but still accept a
-  // different list from an import or another settings change.
-  const [edit, setEdit] = useState<{ text: string; names: string[] }>();
   const field = useRef<HTMLTextAreaElement>(null);
+  const issue = edit?.issue;
+  const invalid = !!issue;
+  useLayoutEffect(() => {
+    if (invalid && document.activeElement === field.current)
+      field.current?.closest(".field")?.scrollIntoView({ block: "nearest" });
+  }, [invalid]);
   useLayoutEffect(() => {
     const input = field.current;
     if (!input || typeof target !== "object") return;
@@ -121,26 +138,63 @@ function ExcludedAppsInput({
     return () => cancelAnimationFrame(frame);
   }, [target]);
   return (
-    <textarea
-      ref={field}
-      rows={3}
-      wrap="off"
-      spellCheck={false}
-      value={edit && sameDraft(edit.names, apps) ? edit.text : apps.join("\n")}
-      onChange={(event) => {
-        const text = event.currentTarget.value;
-        const names = text
-          .split("\n")
-          .map((name) => name.trim())
-          .filter(Boolean);
-        setEdit({ text, names });
-        if (!sameDraft(names, apps)) onChange(names);
-      }}
-      onBlur={() => {
-        if (edit) onCommit();
-        setEdit(undefined);
-      }}
-    />
+    <>
+      <textarea
+        ref={field}
+        rows={3}
+        wrap="off"
+        spellCheck={false}
+        aria-invalid={invalid}
+        aria-describedby={invalid ? "excluded-apps-error" : undefined}
+        value={edit?.text ?? apps.join("\n")}
+        onChange={(event) => {
+          const text = event.currentTarget.value;
+          const lines = text.split("\n").map((name) => name.trim());
+          const names = lines.filter(Boolean);
+          const long = lines.findIndex(
+            (name) => name.length > MAX_EXCLUDED_APP_LENGTH,
+          );
+          const issue =
+            long >= 0
+              ? { line: long + 1 }
+              : names.length > MAX_EXCLUDED_APPS
+                ? { count: names.length }
+                : undefined;
+          onChange({ text, names: issue ? apps : names, issue });
+        }}
+        onKeyDown={(event) => {
+          if (
+            invalid &&
+            event.key === "Escape" &&
+            !isComposing(event.nativeEvent)
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            onChange();
+          }
+        }}
+        onBlur={() => {
+          if (!edit || invalid) return;
+          onCommit();
+          onChange();
+        }}
+      />
+      {issue && (
+        <small role="alert" id="excluded-apps-error">
+          {"line" in issue
+            ? t(
+                "排除名单未保存。第 {0} 行超过 {1} 个字符，请缩短名称或按 Esc 恢复。",
+                issue.line,
+                MAX_EXCLUDED_APP_LENGTH,
+              )
+            : t(
+                "排除名单未保存。最多可填 {0} 个应用，当前有 {1} 个。可按 Esc 恢复。",
+                MAX_EXCLUDED_APPS,
+                issue.count,
+              )}
+        </small>
+      )}
+    </>
   );
 }
 
@@ -165,6 +219,14 @@ export function Settings({
       );
   }, [navigation]);
   const [draft, setDraft] = useState(snapshot.config);
+  // Keep the editable list across tabs without putting invalid names in the
+  // shared configuration. An imported list takes precedence over a stale edit.
+  const [exclusionEdit, setExclusionEdit] = useState<ExclusionEdit>();
+  const apps = draft.selection.excludedApps;
+  useEffect(() => {
+    if (exclusionEdit && !sameDraft(exclusionEdit.names, apps))
+      setExclusionEdit(undefined);
+  }, [apps, exclusionEdit]);
   const [directory, setDirectory] = useState(bundledDirectory);
   useEffect(() => {
     if (tab !== "text") return;
@@ -517,6 +579,8 @@ export function Settings({
     setDraft(update);
   }
   const unavailable = autoState === "已保存" && shortcutErrors.length > 0;
+  const invalidExclusions =
+    tab === "general" && !!exclusionEdit?.issue && autoState === "已保存";
   const unchanged =
     tab === "shortcuts" && rejectedShortcut && autoState === "已保存";
   async function retryShortcuts() {
@@ -574,18 +638,23 @@ export function Settings({
         <span
           className="autosave-state"
           role="status"
-          data-warning={unavailable}
+          data-warning={unavailable || invalidExclusions}
         >
           {autoState.includes("中") ? (
             <LoaderCircle size={13} className="spin" />
-          ) : autoState === "已保存" && !unavailable && !unchanged ? (
+          ) : autoState === "已保存" &&
+            !unavailable &&
+            !unchanged &&
+            !invalidExclusions ? (
             <Check size={13} />
           ) : null}
-          {unavailable
-            ? t("已保存 · {0} 个快捷键未生效", shortcutErrors.length)
-            : unchanged
-              ? t("快捷键未更改")
-              : t(autoState)}
+          {invalidExclusions
+            ? t("排除名单未保存")
+            : unavailable
+              ? t("已保存 · {0} 个快捷键未生效", shortcutErrors.length)
+              : unchanged
+                ? t("快捷键未更改")
+                : t(autoState)}
         </span>
       </header>
       <div aria-live="polite">
@@ -881,15 +950,22 @@ export function Settings({
               }
             >
               <ExcludedAppsInput
-                apps={draft.selection.excludedApps}
+                apps={apps}
+                edit={exclusionEdit}
                 target={navigation?.target}
                 onCommit={savePending}
-                onChange={(excludedApps) =>
+                onChange={(edit) => {
+                  setExclusionEdit(edit);
+                  if (!edit || edit.issue || sameDraft(edit.names, apps))
+                    return;
                   setDraft((current) => ({
                     ...current,
-                    selection: { ...current.selection, excludedApps },
-                  }))
-                }
+                    selection: {
+                      ...current.selection,
+                      excludedApps: edit.names,
+                    },
+                  }));
+                }}
               />
             </Field>
             <p className="helper">{t(snapshot.nativeStatus)}</p>

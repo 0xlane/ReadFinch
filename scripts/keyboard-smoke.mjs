@@ -96,6 +96,40 @@ try {
   console.log(
     "Application exclusions keep newlines while typing and save only trimmed, nonempty names",
   );
+  const valid = Array.from({ length: 100 }, (_, i) => "editor-" + i);
+  await excluded.fill(valid.join("\n"));
+  await persisted(valid);
+  const tooMany = [...valid, "one more app"].join("\n");
+  await excluded.fill(tooMany);
+  const problem = main.locator("#excluded-apps-error");
+  await problem.waitFor();
+  assert.match(await problem.innerText(), /100.*101/);
+  assert.equal(await excluded.getAttribute("aria-invalid"), "true");
+  const cache = main.getByRole("switch", { name: "启用结果缓存" });
+  await cache.click();
+  await waitForConfig(
+    main,
+    (next) => next.cache.enabled !== config.cache.enabled,
+  );
+  await persisted(valid);
+  await button("快捷键").click();
+  await button("通用").click();
+  assert.equal(await excluded.inputValue(), tooMany);
+  await excluded.focus();
+  await ime(excluded, "Escape");
+  assert.equal(await excluded.inputValue(), tooMany);
+  await excluded.press("Escape");
+  assert.equal(await excluded.inputValue(), valid.join("\n"));
+  await problem.waitFor({ state: "detached" });
+  await excluded.fill("editor\n\n" + "x".repeat(201));
+  assert.match(await problem.innerText(), /第 3 行.*200/);
+  await excluded.press("Backspace");
+  await persisted(["editor", "x".repeat(200)]);
+  await problem.waitFor({ state: "detached" });
+  assert.equal(await excluded.getAttribute("aria-invalid"), "false");
+  console.log(
+    "Invalid lists remain editable without blocking other changes. Escape reverts and valid corrections save.",
+  );
   if (process.platform === "win32") {
     const names = [
       ...Array.from({ length: 12 }, (_, i) => "sample-" + i),
