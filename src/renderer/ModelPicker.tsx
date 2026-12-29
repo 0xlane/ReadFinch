@@ -48,7 +48,7 @@ export function ModelPicker({
   const [above, setAbove] = useState(false);
   const [query, setQuery] = useState("");
   const [editing, setEditing] = useState(false);
-  const [index, setIndex] = useState<number | null>(null);
+  const [highlighted, setHighlighted] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [empty, setEmpty] = useState(false);
@@ -58,6 +58,7 @@ export function ModelPicker({
   const custom = provider.customModel;
   const ids = catalogs[key];
   const ready = ids !== undefined;
+  const emptyMessage = t("接口未返回模型，可直接输入自定义 ID。");
   const options = ready
     ? modelOptions(config, provider.id, ids ?? undefined, directory)
     : [];
@@ -79,10 +80,22 @@ export function ModelPicker({
     !choices.some((m) => m.id === manual);
   const count = choices.length + Number(canAdd);
   // Catalogs can list a variant before its base model (for example, "-pro").
-  const preferred = choices.findIndex(
-    (m) => m.id === (manual || provider.model),
-  );
-  const active = Math.min(index ?? Math.max(0, preferred), count - 1);
+  const preferred = manual || provider.model;
+  const preferredIndex = choices.findIndex((m) => m.id === preferred);
+  // A network response can insert or reorder options under the keyboard cursor.
+  const selectedIndex =
+    highlighted === null
+      ? -1
+      : canAdd && highlighted === manual
+        ? choices.length
+        : choices.findIndex((m) => m.id === highlighted);
+  const active =
+    selectedIndex >= 0
+      ? selectedIndex
+      : Math.min(Math.max(0, preferredIndex), count - 1);
+  function highlight(index: number) {
+    setHighlighted(choices[index]?.id ?? (canAdd ? manual : null));
+  }
   function place() {
     const rect = input.current!.getBoundingClientRect();
     const top =
@@ -104,7 +117,14 @@ export function ModelPicker({
     setOpen(true);
     setQuery("");
     setEditing(false);
-    setIndex(null);
+    setHighlighted(null);
+  }
+  function focusAndShow() {
+    const field = input.current;
+    if (!field) return;
+    // Fresh focus on a non-custom field already opens the list via onFocus.
+    if (document.activeElement === field || custom) show();
+    field.focus({ preventScroll: true });
   }
   function choose(model: string, manualChoice = false) {
     onChange(chooseProviderModel(provider, model, manualChoice, directory));
@@ -153,10 +173,13 @@ export function ModelPicker({
         list.scrollTop = row.offsetTop + row.offsetHeight - list.clientHeight;
     });
     return () => cancelAnimationFrame(frame);
-  }, [open, active, id, query]);
+  }, [open, active, id, query, ids]);
   async function refresh() {
     if (!fetchModels || busy) return;
     const scope = key;
+    // Open in response to the click. Completion must never steal focus,
+    // erase a newer search or undo Escape.
+    focusAndShow();
     setBusy(true);
     setError("");
     setEmpty(false);
@@ -164,14 +187,6 @@ export function ModelPicker({
       const models = await fetchModels(provider.id, scope);
       if (currentKey.current !== scope) return;
       setEmpty(models.length === 0);
-      if (models.length) {
-        input.current?.focus({ preventScroll: true });
-        place();
-        setQuery("");
-        setEditing(false);
-        setIndex(0);
-        setOpen(true);
-      }
     } catch (e) {
       if (currentKey.current === scope) setError((e as Error).message);
     } finally {
@@ -239,7 +254,7 @@ export function ModelPicker({
             else show();
             setQuery(e.target.value);
             setEditing(true);
-            setIndex(null);
+            setHighlighted(null);
           }}
           onBlur={(e) => {
             if (custom && e.target.value !== e.target.value.trim())
@@ -268,7 +283,7 @@ export function ModelPicker({
               e.preventDefault();
               if (!open) show();
               else
-                setIndex(
+                highlight(
                   Math.max(
                     0,
                     Math.min(
@@ -280,7 +295,7 @@ export function ModelPicker({
             }
             if (open && (e.key === "Home" || e.key === "End")) {
               e.preventDefault();
-              setIndex(e.key === "Home" ? 0 : Math.max(0, count - 1));
+              highlight(e.key === "Home" ? 0 : Math.max(0, count - 1));
             }
           }}
         />
@@ -291,10 +306,7 @@ export function ModelPicker({
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             if (open) close();
-            else {
-              input.current?.focus({ preventScroll: true });
-              show();
-            }
+            else focusAndShow();
           }}
         >
           <ChevronDown size={15} />
@@ -317,7 +329,7 @@ export function ModelPicker({
                     aria-selected={m.id === provider.model}
                     data-active={i === active}
                     onMouseDown={(e) => e.preventDefault()}
-                    onPointerMove={() => setIndex(i)}
+                    onPointerMove={() => setHighlighted(m.id)}
                     onClick={() => choose(m.id)}
                   >
                     <span>{m.id}</span>
@@ -335,17 +347,19 @@ export function ModelPicker({
                   id={id + "-" + choices.length}
                   data-active={active === choices.length}
                   onMouseDown={(e) => e.preventDefault()}
-                  onPointerMove={() => setIndex(choices.length)}
+                  onPointerMove={() => setHighlighted(manual)}
                   onClick={() => choose(manual, true)}
                 >
                   <span>{t("使用自定义 ID「{0}」", manual)}</span>
                 </button>
               )}
               {!count && (
-                <p>
-                  {t(
-                    ready ? "没有匹配的模型，可直接输入自定义 ID。" : "获取中…",
-                  )}
+                <p role="status">
+                  {!ready || busy
+                    ? t("获取中…")
+                    : ids?.length === 0
+                      ? emptyMessage
+                      : t("没有匹配的模型，可直接输入自定义 ID。")}
                 </p>
               )}
             </div>
@@ -370,9 +384,9 @@ export function ModelPicker({
         </label>
         <ModelSummary provider={provider} directory={directory} />
       </div>
-      {empty && (
+      {empty && !open && (
         <p className="model-fetch-note" role="status">
-          {t("接口未返回模型，可直接输入自定义 ID。")}
+          {emptyMessage}
         </p>
       )}
       {error && (
