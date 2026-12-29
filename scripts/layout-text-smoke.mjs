@@ -101,6 +101,11 @@ try {
           assert.equal(await page.evaluate(() => window.copiedText), revision);
         } else {
           assert.equal(await page.locator(".revision").textContent(), revision);
+          assert.equal(await page.locator(".diff").count(), finished ? 1 : 0);
+          assert.equal(
+            (await page.locator(".revision mark").count()) > 0,
+            finished,
+          );
         }
         const preserved = await page
           .locator("[data-writing]")

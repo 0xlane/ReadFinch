@@ -23,14 +23,15 @@ export function WritingResult({
   const revision = revisionText(data.revision || data.improved);
   const unchanged = !pending && !!revision && revision === source;
   const { copy, copied, copyError } = useCopyFeedback(revision);
-  const revisedParts = useMemo(
-    () =>
-      diffWordsWithSpace(source, revision, {
-        timeout: 25,
-        maxEditLength: 1000,
-      }) ?? [{ value: revision, added: false, removed: false }],
-    [source, revision],
-  );
+  const revisedParts = useMemo(() => {
+    // The unwritten tail of a stream is not a deletion. Wait for the full
+    // revision before doing a word comparison on the renderer thread.
+    if (pending || !revision || source === revision) return;
+    return diffWordsWithSpace(source, revision, {
+      timeout: 25,
+      maxEditLength: 1000,
+    });
+  }, [source, revision, pending]);
   const summary = string(data.explanation || data.summary);
   const ranges = locateAnnotations(source, data.annotations).sort(
     (a, b) => a.start - b.start,
@@ -105,13 +106,13 @@ export function WritingResult({
               </header>
               {showImproved && !unchanged && (
                 <p className="revision">
-                  {revisedParts.map((part, index) =>
+                  {revisedParts?.map((part, index) =>
                     part.removed ? null : part.added ? (
                       <mark key={index}>{part.value}</mark>
                     ) : (
                       <span key={index}>{part.value}</span>
                     ),
-                  )}
+                  ) ?? revision}
                 </p>
               )}
               {copyError && (
@@ -146,7 +147,7 @@ export function WritingResult({
               </ol>
             </details>
           )}
-          {revision && !unchanged && (
+          {revisedParts && (
             <details
               open={showDiff}
               onToggle={(e) => setShowDiff(e.currentTarget.open)}
