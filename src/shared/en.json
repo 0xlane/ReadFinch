@@ -557,7 +557,7 @@
   "服务在生成中返回错误，请稍后重试": "Provider reported a generation error. Try again later.",
   "结果过长，已停止接收": "Result too long. Reception stopped.",
   "流式响应超出限制": "Response stream exceeded the size limit",
-  "连接中断，已保留收到的部分结果；可重试": "Connection interrupted. The partial result is available.",
+  "连接中断，未收到结果，请重试。": "Connection interrupted before any answer arrived. Try again.",
   "模型返回空结果，请检查输入和模型": "Model returned an empty result. Check input and model.",
   "请求超时，已保留部分结果": "Request timed out. The partial result is available.",
   "服务返回的数据格式无效，请检查接口兼容性": "The response format is invalid. Check API compatibility.",

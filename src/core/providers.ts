@@ -4,6 +4,7 @@ import {
   providerAuth,
   responseJson,
   ProviderError,
+  interruptionError,
   httpError,
   endpointUrl,
   type Connection,
@@ -249,6 +250,7 @@ export async function complete(
     signal,
     AbortSignal.timeout(profile.timeoutMs),
   ]);
+  const progress = new CompletionProgress(onText);
   try {
     let streaming = profile.stream;
     const send = (structured: boolean) =>
@@ -309,7 +311,6 @@ export async function complete(
       res = await send(structured);
     }
     if (!res.ok) throw httpError(res.status);
-    const progress = new CompletionProgress(onText);
     if (
       !streaming ||
       !res.headers.get("content-type")?.includes("text/event-stream")
@@ -398,26 +399,21 @@ export async function complete(
       await reader.cancel().catch(() => {});
       reader.releaseLock();
     }
-    if (!finished)
-      throw new ProviderError(
-        "interrupted",
-        t("连接中断，已保留收到的部分结果；可重试"),
-      );
+    if (!finished) throw interruptionError("interrupted", progress.text);
     if (!progress.text.trim())
       throw new ProviderError("empty", t("模型返回空结果，请检查输入和模型"));
     progress.endThinking();
     return progress.text;
   } catch (e) {
     if (signal.aborted) throw new ProviderError("cancelled", t("请求已取消"));
-    if (deadline.aborted)
-      throw new ProviderError("timeout", t("请求超时，已保留部分结果"));
+    if (deadline.aborted) throw interruptionError("timeout", progress.text);
     if (e instanceof ProviderError) throw e;
     if (e instanceof SyntaxError)
       throw new ProviderError(
         "protocol",
         t("服务返回的数据格式无效，请检查接口兼容性"),
       );
-    throw new ProviderError("network", t("连接中断，已保留部分结果；可重试"));
+    throw interruptionError("network", progress.text);
   }
 }
 export function actionMessages(

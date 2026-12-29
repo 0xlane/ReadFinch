@@ -6,6 +6,7 @@ import {
   responseJson,
   providerAuth,
   ProviderError,
+  interruptionError,
   endpointUrl,
   type Connection,
   type TranslationInput,
@@ -158,11 +159,8 @@ export async function translateText(
     onText(text);
     return text;
   } catch (error) {
-    if (deadline.aborted)
-      throw new ProviderError(
-        signal.aborted ? "cancelled" : "timeout",
-        signal.aborted ? t("请求已取消") : t("请求超时，已保留部分结果"),
-      );
+    if (signal.aborted) throw new ProviderError("cancelled", t("请求已取消"));
+    if (deadline.aborted) throw interruptionError("timeout");
     throw error;
   }
 }

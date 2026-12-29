@@ -196,6 +196,83 @@ test("premature stream EOF is a failure and preserves partial output", async () 
     await f.close();
   }
 });
+test("a disconnected reasoning stream does not promise a partial answer", async () => {
+  const f = await fixture((_req, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    res.end(
+      'data: {"choices":[{"delta":{"reasoning_content":"thinking"}}]}\n\n',
+    );
+  });
+  try {
+    await assert.rejects(
+      complete(
+        {
+          ...defaultConfig().providers[0],
+          endpoint: f.url,
+          model: "fixture",
+          requiresKey: false,
+        },
+        [],
+        undefined,
+        new AbortController().signal,
+        () => {},
+      ),
+      { code: "interrupted", message: /连接中断.*未收到结果/ },
+    );
+  } finally {
+    await f.close();
+  }
+});
+test("timeouts only promise retained output after the first answer text", async () => {
+  const f = await fixture((req, res) => {
+    res.writeHead(200, { "Content-Type": "text/event-stream" });
+    if (req.url?.startsWith("/partial/")) {
+      res.write('data: {"choices":[{"delta":{"content":"answer"}}]}\n\n');
+    } else res.flushHeaders();
+  });
+  try {
+    await Promise.all(
+      ["openai", "anthropic", "replicate", "deepl", "partial"].map(
+        async (preset) => {
+          const partial = preset === "partial";
+          const profile = {
+            ...createProvider(partial ? "openai" : preset, "fixture"),
+            endpoint: f.url + (partial ? "/partial" : ""),
+            timeoutMs: 600,
+            stream: true,
+            ...(preset === "deepl" && {
+              translation: {
+                text: "test",
+                sourceLanguage: "English",
+                targetLanguage: "简体中文",
+              },
+            }),
+          };
+          let received = "";
+          await assert.rejects(
+            complete(
+              profile,
+              [{ role: "user", content: "test" }],
+              "fixture",
+              new AbortController().signal,
+              (text) => {
+                received = text;
+              },
+            ),
+            {
+              code: "timeout",
+              message: partial ? /超时.*已保留部分结果/ : /超时.*检查服务/,
+            },
+            preset,
+          );
+          assert.equal(received, partial ? "answer" : "");
+        },
+      ),
+    );
+  } finally {
+    await f.close();
+  }
+});
 test("invalid JSON responses never leak their response text", async () => {
   const f = await fixture((_q, r) => {
     r.setHeader("Content-Type", "application/json");

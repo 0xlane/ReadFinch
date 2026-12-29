@@ -7,6 +7,7 @@ import {
   providerAuth,
   endpointUrl,
   ProviderError,
+  interruptionError,
   httpError,
   type Connection,
 } from "./provider-http";
@@ -104,11 +105,7 @@ async function streamOutput(
         throw new ProviderError("limit", t("流式响应超出限制"));
     }
     if (!finished && buffer.trim()) consume(buffer + decoder.decode());
-    if (!finished)
-      throw new ProviderError(
-        "interrupted",
-        t("连接中断，已保留收到的部分结果；可重试"),
-      );
+    if (!finished) throw interruptionError("interrupted", text);
     return text;
   } finally {
     await reader.cancel().catch(() => {});
@@ -155,6 +152,7 @@ export async function completeReplicate(
     .join("\n");
   let prediction: any;
   let completed = false;
+  let text = "";
   try {
     const path = match[3]
       ? "predictions"
@@ -183,7 +181,6 @@ export async function completeReplicate(
         profile,
       ),
     );
-    let text = "";
     if (
       profile.stream &&
       prediction.urls?.stream &&
@@ -205,7 +202,10 @@ export async function completeReplicate(
           profile.timeoutMs,
           profile,
         ),
-        onText,
+        (partial) => {
+          text = partial;
+          onText(partial);
+        },
       );
     } else {
       while (true) {
@@ -241,11 +241,9 @@ export async function completeReplicate(
     completed = true;
     return text;
   } catch (error) {
+    if (signal.aborted) throw new ProviderError("cancelled", t("请求已取消"));
     if (deadline.aborted)
-      throw new ProviderError(
-        signal.aborted ? "cancelled" : "timeout",
-        signal.aborted ? t("请求已取消") : t("请求超时，已保留部分结果"),
-      );
+      throw interruptionError("timeout", profile.stream ? text : "");
     if (error instanceof ProviderError) throw error;
     throw new ProviderError(
       "protocol",

@@ -21,6 +21,7 @@ import {
   request,
   providerAuth,
   ProviderError,
+  interruptionError,
   httpError,
   type Connection,
 } from "./provider-http";
@@ -186,14 +187,12 @@ function nativeOptions(
   if (protocol === "responses" && profile.reasoningEffort)
     return { readfinch: { reasoningSummary: "auto" } };
 }
-function safeError(error: unknown, signal: AbortSignal): never {
-  if (signal.aborted)
-    throw new ProviderError(
-      signal.reason?.name === "TimeoutError" ? "timeout" : "cancelled",
-      signal.reason?.name === "TimeoutError"
-        ? t("请求超时，已保留部分结果")
-        : t("请求已取消"),
-    );
+function safeError(error: unknown, signal: AbortSignal, answer = ""): never {
+  if (signal.aborted) {
+    if (signal.reason?.name === "TimeoutError")
+      throw interruptionError("timeout", answer);
+    throw new ProviderError("cancelled", t("请求已取消"));
+  }
   if (error instanceof ProviderError) throw error;
   const status = (error as { statusCode?: unknown })?.statusCode;
   if (typeof status === "number" && status >= 400) throw httpError(status);
@@ -214,8 +213,10 @@ export async function completeNative(
     AbortSignal.timeout(profile.timeoutMs),
   ]);
   let emitted = false;
+  let answer = "";
   const emit: CompletionUpdate = (text, thinking) => {
     emitted = true;
+    answer = text;
     onText(text, thinking);
   };
   try {
@@ -278,11 +279,7 @@ export async function completeNative(
         await reader.cancel().catch(() => {});
         reader.releaseLock();
       }
-      if (!finished)
-        throw new ProviderError(
-          "interrupted",
-          t("连接中断，已保留收到的部分结果；可重试"),
-        );
+      if (!finished) throw interruptionError("interrupted", progress.text);
       if (!progress.text.trim())
         throw new ProviderError("empty", t("模型返回空结果，请检查输入和模型"));
       progress.endThinking();
@@ -305,7 +302,7 @@ export async function completeNative(
       throw error;
     }
   } catch (error) {
-    safeError(error, deadline);
+    safeError(error, deadline, answer);
   }
 }
 export async function synthesizeAzureSpeech(

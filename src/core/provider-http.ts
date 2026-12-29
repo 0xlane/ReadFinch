@@ -37,6 +37,26 @@ export class ProviderError extends Error {
     this.name = "ProviderError";
   }
 }
+export function interruptionError(
+  code: "timeout" | "interrupted" | "network",
+  answer = "",
+) {
+  // Reasoning, response headers and whitespace are not a usable answer.
+  const partial = !!answer.trim();
+  if (code === "timeout")
+    return new ProviderError(
+      code,
+      partial
+        ? t("请求超时，已保留部分结果")
+        : t("请求超时，请检查服务或增加超时时间"),
+    );
+  return new ProviderError(
+    code,
+    partial
+      ? t("连接中断，已保留部分结果；可重试")
+      : t("连接中断，未收到结果，请重试。"),
+  );
+}
 export function httpError(status: number): ProviderError {
   const errors: Record<number, [string, string]> = {
     401: ["auth", t("身份验证未通过，请检查 API Key 或认证请求头。")],
@@ -79,10 +99,7 @@ export async function request(
   } catch (e) {
     if (signal.aborted) throw new ProviderError("cancelled", t("请求已取消"));
     if (deadline.aborted || (e as Error).name === "TimeoutError")
-      throw new ProviderError(
-        "timeout",
-        t("请求超时，请检查服务或增加超时时间"),
-      );
+      throw interruptionError("timeout");
     if (e instanceof ProviderError) throw e;
     throw new ProviderError(
       "network",
