@@ -12,7 +12,7 @@ export function SentenceResult({
   source: string;
   marks: string;
 }) {
-  const [current, setCurrent] = useState(0);
+  const [current, setCurrent] = useState<number>();
   const [skeleton, setSkeleton] = useState(false),
     [chunks, setChunks] = useState(false);
   const ranges = locateAnnotations(source, marks);
@@ -47,7 +47,14 @@ export function SentenceResult({
     fold: collapsed.find((r) => r.start <= part.start && r.end > part.start),
   }));
   const kept = parts.filter((part) => !part.fold && part.text.trim());
-  const all = ranges.map((_, i) => i);
+  // Keep model indices stable as annotations stream in. Only the navigation
+  // order follows the text, with a clause before the words that open it.
+  const all = ranges
+    .map((_, i) => i)
+    .sort(
+      (a, b) =>
+        ranges[a].start - ranges[b].start || ranges[b].end - ranges[a].end,
+    );
   const main = all.filter((i) =>
     kept.some(
       (part) => part.start >= ranges[i].start && part.end <= ranges[i].end,
@@ -56,10 +63,15 @@ export function SentenceResult({
   const canFold = main.length > 0 && main.length < all.length;
   const folded = skeleton && canFold;
   const visible = folded ? main : all;
-  const index = Math.max(
-    0,
-    visible.findLastIndex((i) => i <= current),
-  );
+  const active = current ?? all[0];
+  let index = visible.indexOf(active);
+  if (index < 0) {
+    const start = ranges[active]?.start ?? 0;
+    index = Math.max(
+      0,
+      visible.findLastIndex((i) => ranges[i].start <= start),
+    );
+  }
   const selected = ranges[visible[index]];
   const breaks = new Set(
     ranges

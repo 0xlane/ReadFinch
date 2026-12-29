@@ -48,6 +48,14 @@ example("covered", "Where she went and why", [
   { text: "Where she went", type: "subject", form: "clause" },
   { text: "and why", type: "subject", form: "clause" },
 ]);
+example("scrambled", "They know that she knows.", [
+  { text: "knows", type: "predicate" },
+  { text: "that", type: "connector" },
+  { text: "know", type: "predicate" },
+  { text: "They", type: "subject" },
+  { text: "that she knows", type: "object", form: "clause" },
+  { text: "she", type: "subject" },
+]);
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 const env = { ...process.env };
 delete env.ELECTRON_RUN_AS_NODE;
@@ -128,6 +136,31 @@ try {
   await selected("Where she went and why", "1 / 3");
   console.log(
     "Nested annotations collapse together and an isolated clause remains readable",
+  );
+  await open("scrambled", "They know");
+  const order = ["They", "know", "that she knows", "that", "she", "knows"];
+  for (const [i, text] of order.entries()) {
+    if (i) await next.click();
+    await selected(text, i + 1 + " / 6");
+  }
+  await prev.click();
+  await selected("she", "5 / 6");
+  await mode.click();
+  await selected("know", "2 / 2");
+  await mode.click();
+  await selected("she", "5 / 6");
+  console.log(
+    "Navigation follows the sentence, visiting an enclosing clause before its parts",
+  );
+  await main.getByRole("button", { name: "重放", exact: true }).click();
+  await main
+    .locator('.action-card[data-status="streaming"] .sentence-fragment')
+    .filter({ hasText: "knows" })
+    .evaluate((el) => el.click());
+  await main.locator('.action-card[data-status="done"]').waitFor();
+  await selected("knows", "6 / 6");
+  console.log(
+    "Later annotations do not move a selection made during streaming",
   );
   assert.deepEqual(errors, []);
 } catch (error) {
