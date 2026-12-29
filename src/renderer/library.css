@@ -14,9 +14,32 @@
 .provider-select {
   min-width: 0;
 }
-.provider-select > span:last-child {
+.rail-label {
   flex: 1;
-  text-align: left;
+  min-width: 0;
+  text-align: start;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.rail-label > span {
+  display: block;
+  overflow: hidden;
+  max-height: 2lh;
+}
+.rail-label[data-tail] > span {
+  max-height: 1lh;
+}
+.rail-label[data-tail]::after {
+  /* Clip the start of line two without reversing mixed scripts or numbers. */
+  content: "\2068" attr(data-tail) "\2069";
+  direction: rtl;
+  white-space: nowrap;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rail-label[data-rtl]::after {
+  direction: ltr;
 }
 .glyph-popover {
   display: flex;
@@ -94,11 +117,6 @@
   padding: 9px 8px 4px;
   color: var(--api-muted);
   font-size: 11px;
-}
-.provider-list-name > span:first-child {
-  display: block;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .model-capability-badge {
   display: inline-flex;
@@ -258,8 +276,6 @@
 }
 .commands-workspace {
   display: grid;
-  grid-template-columns: clamp(150px, 24%, 220px) minmax(0, 1fr);
-  gap: 16px;
   align-items: start;
 }
 .command-rail {
@@ -276,8 +292,8 @@
 .command-choice {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding-right: 11px;
+  gap: 5px;
+  padding-right: 8px;
   border: 1px solid var(--api-line);
   border-radius: 12px;
 }
@@ -293,14 +309,9 @@
   display: flex;
   align-items: center;
   justify-content: start;
-  gap: 9px;
-  padding: 12px 0 12px 12px;
+  gap: 6px;
+  padding: 9px 0 9px 8px;
   min-height: 46px;
-}
-.command-choice > button span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 .command-choice:hover {
   background: var(--api-hover);

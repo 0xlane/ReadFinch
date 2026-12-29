@@ -33,6 +33,7 @@ import { ActionLayoutEditor } from "./ActionLayoutEditor";
 import { ActionAIHelper } from "./ActionAIHelper";
 import { reorderWithArrows } from "./keyboard";
 import { useSettingsRail } from "./useSettingsRail";
+import { RailLabel } from "./RailLabel";
 import "./commands.css";
 
 export function Actions({
@@ -201,7 +202,7 @@ export function Actions({
           onClick={() => select(a.id)}
         >
           <ActionIcon icon={a.icon} size={20} />
-          <span>{actionLabel(a)}</span>
+          <RailLabel name={actionLabel(a)} />
         </button>
         {a.id !== "translate" && (
           <ProviderSwitch

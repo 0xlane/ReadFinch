@@ -1,5 +1,5 @@
 .commands-workspace {
-  grid-template-columns: clamp(155px, 23%, 210px) minmax(0, 1fr);
+  grid-template-columns: clamp(174px, 24%, 220px) minmax(0, 1fr);
   gap: 16px;
   --editor-line: var(--api-line, var(--line));
 }
@@ -41,21 +41,19 @@
   min-height: 48px;
   border-radius: 12px;
 }
-.command-rail .command-choice > button:first-of-type > span {
-  white-space: normal;
-  overflow-wrap: anywhere;
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.35;
-}
 .command-choice > .command-grip {
-  width: 15px;
-  margin-right: -9px;
-  margin-left: 3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 24px;
+  margin-right: -5px;
+  margin-left: 2px;
   color: var(--muted);
   cursor: grab;
   flex: none;
+}
+.command-choice > .command-grip + button {
+  padding-left: 5px;
 }
 .command-grip:focus-visible,
 .field-grip:focus-visible {

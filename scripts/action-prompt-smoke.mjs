@@ -319,6 +319,17 @@ try {
       c.actions.some((a) => a.name === expected && a.prompt === prompt),
     );
     await visibleChoice(expected);
+    await main.waitForFunction(
+      (name) =>
+        document.querySelector(
+          '.command-choice[data-selected="true"] .rail-label',
+        )?.dataset.tail === name,
+      expected,
+    );
+    assert.equal(
+      await btn(main.locator(".command-rail"), expected).getAttribute("title"),
+      expected,
+    );
     assert.ok(await name.evaluate((el) => el === document.activeElement));
     await main
       .locator(".settings-content")

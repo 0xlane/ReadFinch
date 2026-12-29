@@ -92,8 +92,8 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding-right: 11px;
+  gap: 5px;
+  padding-right: 8px;
   border: 1px solid var(--api-line);
   background: var(--api-paper);
 }
@@ -108,15 +108,14 @@
   flex: 1;
   justify-content: start;
   min-height: 47px;
-  gap: 9px;
-  padding: 9px 0 9px 12px;
+  gap: 6px;
+  padding: 9px 0 9px 8px;
   border-radius: inherit;
-}
-.provider-select > span:last-child {
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  overflow: hidden;
   font-size: 13px;
+}
+.provider-select .provider-icon {
+  width: 20px;
+  height: 20px;
 }
 .provider-list-item[data-enabled="false"] .provider-select {
   color: var(--api-muted);

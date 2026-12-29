@@ -190,6 +190,48 @@ try {
   await button("Copy").click();
   await button(prefix + " Copy").waitFor();
   assert.equal(await field("Name").inputValue(), prefix + " Copy");
+  const label = main.locator(
+    '.provider-select[aria-current="true"] .rail-label',
+  );
+  for (const [value, side] of [
+    [prefix + " Copy", "rtl"],
+    ["🧑‍💻".repeat(12) + " · 公司 23", "rtl"],
+    ["حساب الترجمة باللغة العربية 21", "ltr"],
+  ]) {
+    if ((await field("Name").inputValue()) !== value)
+      await field("Name").fill(value);
+    await main.waitForFunction(
+      ([name, side]) => {
+        const el = document.querySelector(
+          '.provider-select[aria-current="true"] .rail-label',
+        );
+        return (
+          el?.dataset.tail === name &&
+          getComputedStyle(el, "::after").direction === side
+        );
+      },
+      [value, side],
+    );
+    assert.ok(
+      await label.evaluate(
+        (el) =>
+          el.clientHeight <=
+          2 * parseFloat(getComputedStyle(el).lineHeight) + 1,
+      ),
+    );
+    assert.equal(await button(value).getAttribute("title"), value);
+  }
+  await field("Name").fill("Account 21");
+  await main.waitForFunction(
+    () =>
+      !document.querySelector(
+        '.provider-select[aria-current="true"] .rail-label[data-tail]',
+      ),
+  );
+  assert.equal(await label.innerText(), "Account 21");
+  console.log(
+    "Long names keep their distinguishing endings in both writing directions and short names regain the full row.",
+  );
   for (const [preset, selector] of [
     ["custom", "#provider-endpoint"],
     ["openai", "#provider-key"],

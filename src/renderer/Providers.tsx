@@ -47,6 +47,7 @@ import { ProviderIcon, ProviderSwitch } from "./provider-ui";
 import { ProviderModels } from "./ProviderModels";
 import { ProviderCatalog } from "./ProviderCatalog";
 import { useSettingsRail } from "./useSettingsRail";
+import { RailLabel } from "./RailLabel";
 import { FeatureProviders } from "./FeatureProviders";
 import { ProviderChangeDialog, type Replacement } from "./ProviderChangeDialog";
 import type { ModelCatalogAccess } from "./ModelPicker";
@@ -310,9 +311,7 @@ export function Providers(props: ProviderProps) {
                     onClick={() => edit(item.id)}
                   >
                     <ProviderIcon preset={item.preset} />
-                    <span className="provider-list-name">
-                      <span>{name || t("未命名提供商")}</span>
-                    </span>
+                    <RailLabel name={name || t("未命名提供商")} />
                   </button>
                   {assigned.length > 0 && (
                     <span
