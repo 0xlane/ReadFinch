@@ -16,6 +16,7 @@ import {
 import { ModelDirectory } from "../shared/model-directory";
 import { bundledDirectory } from "../shared/model-capabilities";
 import { ProviderSelect } from "./ProviderSelect";
+import { providerName } from "../shared/provider-labels";
 import { Providers } from "./Providers";
 import { ProviderKeyField } from "./ProviderKeyField";
 import { SpeechSettings } from "./SpeechSettings";
@@ -1501,9 +1502,17 @@ export function Settings({
                 </div>
               ))}
               <div className="alert">
-                {imported.missing.map((m) => (
-                  <p key={m}>{m}</p>
-                ))}
+                {imported.config.providers
+                  .filter((p) => imported.missingProviderIds.includes(p.id))
+                  .map((p) => (
+                    <p key={p.id}>
+                      <bdi>{providerName(p)}</bdi>
+                      {t("：需要在本机配置 API Key")}
+                    </p>
+                  ))}
+                <p>
+                  {t("API Key 和 WebDAV 凭据不随配置迁移；离线 OCR 已内置")}
+                </p>
               </div>
               <p className="helper">
                 {t(

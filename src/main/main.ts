@@ -53,7 +53,11 @@ import {
   JobGate,
   setProviderTransport,
 } from "../core/providers";
-import { hasAuthHeader, parseHeaders } from "../shared/headers";
+import {
+  hasAuthHeader,
+  missingProviderKey,
+  parseHeaders,
+} from "../shared/headers";
 import { createNotebase, connectedBook } from "../shared/notebases";
 import {
   MAX_SUGGESTIONS,
@@ -250,12 +254,12 @@ let importRequest = 0;
 function davScope(value: DavSettings) {
   return value.url.replace(/\/+$/, "") + "|" + value.username;
 }
-function credentialScope(id: string) {
+function credentialScope(id: string, providers = store.config.providers) {
   const [kind, profileId] = id.split(":");
   if (id === "webdav") return davScope(settings);
   const profile =
     kind === "text" || kind === "headers"
-      ? store.config.providers.find((p) => p.id === profileId)
+      ? providers.find((p) => p.id === profileId)
       : undefined;
   return profile?.endpoint.replace(/\/+$/, "") ?? "missing";
 }
@@ -324,15 +328,11 @@ function broadcast<K extends keyof EventMap>(key: K, value: EventMap[K]) {
 async function assetDir() {
   return path.join(resource, app.isPackaged ? "ocr" : "assets/ocr");
 }
-async function snapshot(): Promise<Snapshot> {
-  const baseline = await dav.state();
-  let lastSync: string | undefined;
-  try {
-    if (baseline?.endpoint === davUrl(settings)) lastSync = baseline.lastSync;
-  } catch {}
+async function configuredCredentialIds(providers: Config["providers"]) {
+  const scopeFor = (id: string) => credentialScope(id, providers);
   const credentialIds: string[] = [];
-  for (const id of secrets.ids(credentialScope)) {
-    const value = await secrets.get(id, credentialScope(id));
+  for (const id of secrets.ids(scopeFor)) {
+    const value = await secrets.get(id, scopeFor(id));
     if (!value) continue;
     if (id.startsWith("headers:")) {
       try {
@@ -344,6 +344,15 @@ async function snapshot(): Promise<Snapshot> {
     }
     credentialIds.push(id);
   }
+  return credentialIds;
+}
+async function snapshot(): Promise<Snapshot> {
+  const baseline = await dav.state();
+  let lastSync: string | undefined;
+  try {
+    if (baseline?.endpoint === davUrl(settings)) lastSync = baseline.lastSync;
+  } catch {}
+  const credentialIds = await configuredCredentialIds(store.config.providers);
   return {
     permissions: readPermissions(),
     version: app.getVersion(),
@@ -2819,18 +2828,16 @@ async function handle(
       });
       if (file.canceled) return null;
       const config = store.parse(await readFile(file.filePaths[0], "utf8"));
+      const ids = await configuredCredentialIds(config.providers);
       if (request !== importRequest) return null;
       pendingImport = { token: randomUUID(), config, revision: store.revision };
       return {
         ...pendingImport,
         fileName: path.basename(file.filePaths[0]),
         shortcuts: shortcutPreview(config, process.platform),
-        missing: [
-          ...config.providers
-            .filter(requiresApiKey)
-            .map((p) => providerName(p) + t("：需要在本机配置 API Key")),
-          t("API Key 和 WebDAV 凭据不随配置迁移；离线 OCR 已内置"),
-        ],
+        missingProviderIds: config.providers
+          .filter((p) => p.enabled && missingProviderKey(p, ids))
+          .map((p) => p.id),
       };
     }
     case "discardImport":

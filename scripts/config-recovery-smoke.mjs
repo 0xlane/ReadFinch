@@ -83,6 +83,48 @@ await run(
     console.log(
       "An intact configuration and import preview preserve the current file.",
     );
+    const incoming = make("Imported");
+    const p = incoming.providers[0];
+    p.requiresKey = true;
+    const endpoint = p.endpoint;
+    const checkKeys = async (missing) => {
+      await writeFile(importFile, JSON.stringify(parseConfig(incoming)));
+      const result = await call("previewImport");
+      assert.deepEqual(result.missingProviderIds, missing);
+      assert.ok(!JSON.stringify(result).includes("fixture-secret"));
+    };
+    await checkKeys([p.id]);
+    const setKey = (value) =>
+      call("saveCredential", {
+        id: "text:" + p.id,
+        expectedScope: endpoint,
+        value,
+      });
+    await setKey("fixture-secret");
+    await checkKeys([]);
+    p.endpoint = endpoint + "/";
+    await checkKeys([]);
+    p.endpoint = endpoint + "/different";
+    await checkKeys([p.id]);
+    p.endpoint = endpoint;
+    incoming.providers.push({ ...p, id: "same-name" });
+    await checkKeys(["same-name"]);
+    incoming.providers[1].enabled = false;
+    await checkKeys([]);
+    await setKey("");
+    const setHeader = (name) =>
+      call("providerHeaders", {
+        id: p.id,
+        endpoint,
+        value: JSON.stringify({ [name]: "fixture-secret" }),
+      });
+    await setHeader("X-Api-Key");
+    await checkKeys([]);
+    await setHeader("X-Trace");
+    await checkKeys([p.id]);
+    console.log(
+      "Import detects missing keys by account and endpoint without returning credentials.",
+    );
   },
 );
 

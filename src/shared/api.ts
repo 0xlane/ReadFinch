@@ -114,7 +114,7 @@ export type ImportPreview = {
   revision: string;
   config: Config;
   shortcuts: { name: string; key: string }[];
-  missing: string[];
+  missingProviderIds: string[];
 };
 export type SyncResult = {
   status: "synced" | "conflict" | "limited";
