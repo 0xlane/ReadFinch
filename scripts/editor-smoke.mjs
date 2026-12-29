@@ -128,8 +128,33 @@ try {
   await reply(1);
   await button("展开原文").click();
   await button("编辑原文").click();
+  await source.fill("");
+  await source.dispatchEvent("keydown", { key: "Escape", isComposing: true });
+  await source.dispatchEvent("keydown", { key: "Escape", keyCode: 229 });
+  assert.equal(await source.inputValue(), "");
+  await source.press(process.platform === "darwin" ? "Meta+f" : "Control+f");
+  await panel.getByLabel("在结果中查找").press("Escape");
+  assert.ok(await source.evaluate((el) => el === document.activeElement));
+  assert.equal(await source.inputValue(), "");
+  await panel.screenshot({ path: path.join(dir, "empty-draft.png") });
+  await source.press("Escape");
+  await button("编辑原文").waitFor({ timeout: 2000 });
+  assert.ok(
+    await button("编辑原文").evaluate((el) => el === document.activeElement),
+  );
+  await panel.getByText("Original draft", { exact: true }).waitFor();
+  await button("保存到本地笔记库").waitFor();
+  await button("编辑原文").dispatchEvent("keydown", {
+    key: "Escape",
+    repeat: true,
+  });
+  assert.ok(
+    await (await app.browserWindow(panel)).evaluate((win) => win.isVisible()),
+  );
+  await button("编辑原文").click();
   await source.fill(" ");
   assert.ok(await button("更新结果").isDisabled());
+  assert.ok(await button("完成编辑").isDisabled());
   assert.equal(await button("保存到本地笔记库").count(), 0);
   await source.fill("Revised draft");
   await app.evaluate(({ clipboard }) => {
@@ -150,6 +175,16 @@ try {
   await panel.getByText("Revised draft", { exact: true }).waitFor();
   await button("编辑原文").click();
   assert.equal(await source.inputValue(), "Revised draft");
+  await source.fill("Discard this change");
+  await button("取消编辑").click();
+  await panel.getByText("Revised draft", { exact: true }).waitFor();
+  await button("更新结果").waitFor();
+  await button("编辑原文").click();
+  assert.equal(await source.inputValue(), "Revised draft");
+  assert.equal(requests.length, 1);
+  console.log(
+    "Escape restores an erased source and Cancel keeps the previous unsubmitted draft",
+  );
   console.log(
     "Copy while editing succeeds on the first click and keeps the draft editable",
   );

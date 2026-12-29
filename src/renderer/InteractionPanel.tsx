@@ -118,7 +118,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   );
   const [keptOcrText, setKeptOcrText] = useState(false);
   const [pinned, setPinned] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [editor, setEditor] = useState<{ original?: string } | null>(null);
+  const editing = editor !== null;
+  const editButton = useRef<HTMLButtonElement>(null);
   const { copied, copyError, copy, resetCopy } = useCopyFeedback();
   const [expanded, setExpanded] = useState(false);
   const [sourceOverflows, setSourceOverflows] = useState(false);
@@ -240,7 +242,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setError(value.error ?? "");
       setConfidence(undefined);
       setKeptOcrText(false);
-      setEditing(!value.text && value.source !== "selection-unavailable");
+      setEditor(
+        !value.text && value.source !== "selection-unavailable" ? {} : null,
+      );
       setShowImage(true);
       setPinned(!!value.pinned);
       setExpanded(false);
@@ -321,9 +325,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       if (
         event.key === "Escape" &&
         !event.defaultPrevented &&
+        !event.repeat &&
         !isComposing(event)
-      )
-        void window.readfinch.call("window", { command: "dismiss" });
+      ) {
+        event.preventDefault();
+        escapePanel();
+      }
     };
     addEventListener("keydown", key);
     const edits = ["input", "compositionstart", "paste", "drop"];
@@ -444,7 +451,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     if (running && kind === "ocr") return;
     action = cfg.actions.find((current) => current.id === action.id) ?? action;
     if (!text.trim()) {
-      setEditing(true);
+      if (!editing) setEditor({});
       return;
     }
     stop();
@@ -458,7 +465,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setError("");
     setKind("text");
     setKeptOcrText(false);
-    setEditing(false);
+    setEditor(null);
     setShowImage(false);
     const resultLanguage = resultLanguageName(targetOverride ?? target);
     const requested =
@@ -576,7 +583,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setKeptOcrText(false);
     if (text.trim()) replacementOcr.current = { text: "" };
     else setText("");
-    setEditing(true);
+    setEditor({});
     setResult("");
     setError("");
     setProgress(0);
@@ -762,12 +769,52 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     } else stop();
     setText(value);
   }
-  function editSource() {
-    flushSync(() => setEditing(true));
-    const editor = sourceEditor.current;
-    if (!editor || editor.readOnly) return;
-    editor.focus();
-    editor.setSelectionRange(editor.value.length, editor.value.length);
+  function editSource(original?: string) {
+    flushSync(() => setEditor({ original }));
+    const field = sourceEditor.current;
+    if (!field || field.readOnly) return;
+    field.focus();
+    field.setSelectionRange(field.value.length, field.value.length);
+  }
+  function finishEditing(cancel = false) {
+    flushSync(() => {
+      if (cancel && editor?.original !== undefined && editor.original !== text)
+        changeSource(editor.original);
+      setEditor(null);
+    });
+    editButton.current?.focus({ preventScroll: true });
+  }
+  const escapePanel = useEffectEvent(() => {
+    if (editor?.original !== undefined) finishEditing(true);
+    else void window.readfinch.call("window", { command: "dismiss" });
+  });
+  function editControls(size: number) {
+    const label = editing ? t("完成编辑") : t("编辑原文");
+    return (
+      <>
+        <button
+          ref={editButton}
+          className="icon-button"
+          aria-label={label}
+          title={label}
+          disabled={ocrBusy || (editing && !text.trim())}
+          onClick={() => (editing ? finishEditing() : editSource(text))}
+        >
+          {editing ? <Check size={size} /> : <Pencil size={size} />}
+        </button>
+        {editor?.original !== undefined && (
+          <button
+            className="icon-button"
+            aria-label={t("取消编辑")}
+            aria-keyshortcuts="Escape"
+            title={t("取消编辑") + " · Esc"}
+            onClick={() => finishEditing(true)}
+          >
+            <X size={size} />
+          </button>
+        )}
+      </>
+    );
   }
   function editRecognizedText() {
     stop();
@@ -959,7 +1006,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         <button
           className="icon-button"
           aria-label={t("收起浮窗")}
-          title={t("关闭 · Esc")}
+          title={
+            editor?.original !== undefined ? t("收起浮窗") : t("关闭 · Esc")
+          }
           onClick={() =>
             void window.readfinch.call("window", { command: "dismiss" })
           }
@@ -1045,7 +1094,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <ImagePlus size={14} />
                   {t("导入图片")}
                 </button>
-                <button className="text-button" onClick={editSource}>
+                <button className="text-button" onClick={() => editSource()}>
                   {t("输入文字")}
                 </button>
               </div>
@@ -1083,15 +1132,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                         <Copy size={13} />
                       )}
                     </button>
-                    <button
-                      className="icon-button"
-                      aria-label={editing ? t("完成编辑") : t("编辑原文")}
-                      title={editing ? t("完成编辑") : t("编辑原文")}
-                      disabled={editing && !text}
-                      onClick={editing ? () => setEditing(false) : editSource}
-                    >
-                      {editing ? <Check size={13} /> : <Pencil size={13} />}
-                    </button>
+                    {editControls(13)}
                   </div>
                 </div>
               )}
@@ -1258,15 +1299,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       sourceLanguage === "auto" ? undefined : sourceLanguage
                     }
                   />
-                  <button
-                    className="icon-button"
-                    aria-label={editing ? t("完成编辑") : t("编辑原文")}
-                    title={editing ? t("完成编辑") : t("编辑原文")}
-                    disabled={ocrBusy || (editing && !text)}
-                    onClick={editing ? () => setEditing(false) : editSource}
-                  >
-                    {editing ? <Check size={15} /> : <Pencil size={15} />}
-                  </button>
+                  {editControls(15)}
                 </div>
               )}
               {expanded && !ocrInput && (
