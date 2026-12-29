@@ -127,6 +127,13 @@ try {
   console.log(
     "Existing assignments immediately show renamed accounts and changed models",
   );
+  const prefix = "A".repeat(63) + "🐦" + "x".repeat(9);
+  const longName = prefix + "🧑‍💻!";
+  await field("Name").fill(longName);
+  await waitForConfig(main, (c) => c.providers[0].name === longName);
+  await button("Copy").click();
+  await button(prefix + " Copy").waitFor();
+  assert.equal(await field("Name").inputValue(), prefix + " Copy");
   assert.deepEqual(errors, []);
   console.log(
     "Language changes preserve all stored provider fields, including user text that matches unrelated UI labels",

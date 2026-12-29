@@ -64,6 +64,7 @@ import {
 } from "../shared/notes";
 import { getLocale, resolveLocale, setLocale, t } from "../shared/i18n";
 import { providerName } from "../shared/provider-labels";
+import { uniqueName } from "../shared/names";
 import {
   canonicalizeBuiltinConfig,
   localizeBuiltinConfig,
@@ -2260,14 +2261,11 @@ async function handle(
         throw Error(t("配置已更改，请重试"));
       const id = randomUUID(),
         scope = p.endpoint.replace(/\/+$/, "");
-      const name = providerName(p).slice(0, 64) + " " + t("副本");
-      let unique = name;
-      for (
-        let n = 2;
-        cfg.providers.some((p) => providerName(p) === unique);
-        n++
-      )
-        unique = name + " " + n;
+      const unique = uniqueName(
+        providerName(p).trim(),
+        (name) => cfg.providers.some((p) => providerName(p).trim() === name),
+        " " + t("副本"),
+      );
       cfg.providers.push({ ...p, id, name: unique });
       const copied: string[] = [];
       try {

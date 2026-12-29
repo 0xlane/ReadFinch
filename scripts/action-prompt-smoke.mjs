@@ -136,6 +136,24 @@ try {
   console.log(
     "Prompt variables replace selections and survive undo, redo and save.",
   );
+  const name = main.getByLabel("指令名称", { exact: true });
+  const original = "A".repeat(74) + "🐦雀名测试";
+  await name.fill(original);
+  const copy = btn(main.locator(".command-footer"), "复制");
+  for (const expected of [
+    "A".repeat(74) + " · 副本",
+    "A".repeat(73) + " · 副本 2",
+  ]) {
+    await btn(main.locator(".command-rail"), original).click();
+    await copy.click();
+    assert.equal(await name.inputValue(), expected);
+    await waitForConfig(main, (c) =>
+      c.actions.some((a) => a.name === expected && a.prompt === prompt),
+    );
+  }
+  console.log(
+    "Numbered copies of a full-length command retain their suffix and save.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   await main

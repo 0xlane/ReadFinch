@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { Action, Config } from "./config";
 import { OutputFieldSchema, type OutputField } from "./action-output";
 import { actionLabel, t } from "./i18n";
+import { uniqueName } from "./names";
 
 const bookId = z
   .string()
@@ -85,20 +86,18 @@ export function createNotebase(
   columnNames: Record<string, string> = {},
   titleFieldId?: string,
 ) {
-  const base = (requestedName ?? actionLabel(action)).trim().slice(0, 80);
-  if (!base) throw Error(t("请输入笔记库名称"));
-  let name = base;
-  for (
-    let i = 2;
-    config.localNotebases.some(
-      (b) => normalizeColumn(b.name) === normalizeColumn(name),
-    );
-    i++
-  ) {
-    if (requestedName !== undefined) throw Error(t("已有同名笔记库"));
-    const suffix = " " + i;
-    name = base.slice(0, 80 - suffix.length) + suffix;
-  }
+  const names = new Set(
+    config.localNotebases.map((b) => normalizeColumn(b.name)),
+  );
+  const name = uniqueName(
+    (requestedName ?? actionLabel(action)).trim(),
+    (candidate) => {
+      if (!names.has(normalizeColumn(candidate))) return false;
+      if (requestedName !== undefined) throw Error(t("已有同名笔记库"));
+      return true;
+    },
+  );
+  if (!name) throw Error(t("请输入笔记库名称"));
   const fields = noteFields(action);
   const columns = fields.map((f) => ({
     id: crypto.randomUUID(),

@@ -14,6 +14,7 @@ import {
 import { actionLabel, t } from "../shared/i18n";
 import { type Action, type Config } from "../shared/config";
 import { connectedBook, resolveNoteColumns } from "../shared/notebases";
+import { uniqueName } from "../shared/names";
 import {
   builtinId,
   definition,
@@ -93,13 +94,16 @@ export function Actions({
   function create(kind: TemplateId, copy?: Action) {
     if (full) return;
     const base = copy
-      ? actionLabel(copy) + t(" · 副本")
+      ? actionLabel(copy).trim()
       : kind === "blank"
         ? t("新指令")
         : t(templateInfo[kind].name);
-    const names = new Set(items.map((a) => a.name));
-    let name = base;
-    for (let n = 2; names.has(name); n++) name = base + " " + n;
+    const names = new Set(config.actions.map((a) => actionLabel(a).trim()));
+    const name = uniqueName(
+      base,
+      (name) => names.has(name),
+      copy ? t(" · 副本") : "",
+    );
     const next: Action = {
       providerId: null,
       enabled: true,
