@@ -118,7 +118,8 @@ function ExcludedAppsInput({
   }, [invalid]);
   useLayoutEffect(() => {
     const input = field.current;
-    if (!input || typeof target !== "object") return;
+    if (!input || typeof target !== "object" || !("exclusion" in target))
+      return;
     const start = ("\n" + input.value + "\n").indexOf(
       "\n" + target.exclusion + "\n",
     );
@@ -668,6 +669,12 @@ export function Settings({
       {tab === "tts" && (
         <SpeechSettings
           config={draft}
+          target={
+            typeof navigation?.target === "object" &&
+            "speechLanguage" in navigation.target
+              ? navigation.target
+              : undefined
+          }
           flush={save}
           value={draft.tts}
           onChange={(tts) => setDraft((c) => ({ ...c, tts }))}

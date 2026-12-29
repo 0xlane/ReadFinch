@@ -1,4 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import {
   Check,
   ChevronDown,
@@ -253,11 +260,13 @@ function Dial({
 
 export function SpeechSettings({
   config,
+  target,
   value,
   onChange,
   flush,
 }: {
   config: Config;
+  target?: { speechLanguage: string };
   value: SpeechConfig;
   onChange: (v: SpeechConfig) => void;
   flush: () => Promise<unknown>;
@@ -267,6 +276,13 @@ export function SpeechSettings({
     [language, setLanguage] = useState("en"),
     [custom, setCustom] = useState(""),
     [error, setError] = useState("");
+  const languageField = useRef<HTMLSelectElement>(null);
+  useLayoutEffect(() => {
+    if (!target || target.speechLanguage === "und") return;
+    setLanguage(target.speechLanguage);
+    languageField.current?.focus({ preventScroll: true });
+    languageField.current?.scrollIntoView({ block: "center" });
+  }, [target]);
   const provider = config.providers.find(
     (p) => p.id === value.onlineProviderId,
   );
@@ -293,6 +309,7 @@ export function SpeechSettings({
       ..."af am az be bg bn bs ca cs cy da el et eu fa fi fil ga gl gu he hr hu hy id is jv ka kk km kn ku ky la lo lt lv mk ml mn mr ms mt my ne nl no pa pl ps ro si sk sl so sq sr sv sw ta te th tr uk ur uz vi yue zu".split(
         " ",
       ),
+      language,
     ]),
   ];
   const update = (p: Partial<SpeechConfig>) => onChange({ ...value, ...p });
@@ -384,6 +401,7 @@ export function SpeechSettings({
           </div>
           <div className="tts-voice-line">
             <select
+              ref={languageField}
               aria-label={t("朗读语言")}
               value={language}
               onChange={(e) => setLanguage(e.target.value)}

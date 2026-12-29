@@ -196,6 +196,16 @@ try {
   await button(result, "文本转语音").click();
   await back.waitFor();
   assert.equal(await win.evaluate((w) => w.isVisible()), false);
+  const language = main.getByRole("combobox", {
+    name: "朗读语言",
+    exact: true,
+  });
+  const voice = main.getByRole("combobox", { name: "语言音色", exact: true });
+  assert.equal(await language.inputValue(), "zh");
+  assert.equal(await voice.inputValue(), "nova");
+  await voice.click();
+  await voice.fill("echo");
+  await main.getByRole("option").filter({ hasText: "echo" }).first().click();
   const speed = main.getByRole("spinbutton", { name: "语速数值" });
   await speed.fill("15");
   await speed.press("Enter");
@@ -218,6 +228,10 @@ try {
   rejectSpeech = false;
   await button(result, "朗读").click();
   await until(() => speech.length === 5, "retry reading the same result");
+  assert.equal(speech[4].voice, "echo");
+  const saved = await main.evaluate(() => window.readfinch.call("snapshot"));
+  assert.equal(saved.config.tts.languageVoices.en, "api:alloy");
+  assert.equal(saved.config.tts.languageVoices.zh, "api:echo");
   await button(result, "停止朗读").click();
   await until(() => speech[4].cancelled, "stop the retry");
   assert.deepEqual(errors, []);

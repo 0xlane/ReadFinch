@@ -141,7 +141,7 @@ export function voiceForLanguage(
   voices: VoiceChoice[],
   settings: SpeechConfig,
   language: string,
-) {
+): (VoiceChoice & { assignedLanguage?: string }) | undefined {
   const tag = speechTag(language);
   const locale = new Intl.Locale(tag);
   const base = locale.language;
@@ -151,7 +151,9 @@ export function voiceForLanguage(
   languageKeys.push(base);
   for (const key of languageKeys) {
     const chosen = voices.find((v) => v.id === settings.languageVoices[key]);
-    if (chosen) return chosen;
+    // A regional tag can use a script or base-language assignment. Settings
+    // should open that existing rule instead of creating a narrower override.
+    if (chosen) return { ...chosen, assignedLanguage: key };
   }
   const fallback = voices.find((v) => v.id === settings.defaultVoice);
   if (fallback) return fallback;

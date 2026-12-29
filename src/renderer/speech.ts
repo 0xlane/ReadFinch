@@ -63,11 +63,17 @@ type State = {
   status: "idle" | "loading" | "playing" | "error";
   key: string;
   error: string;
+  language?: string;
 };
 let state: State = { status: "idle", key: "", error: "" };
 const listeners = new Set<() => void>();
-function changed(status: State["status"], key = "", error = "") {
-  state = { status, key, error };
+function changed(
+  status: State["status"],
+  key = "",
+  error = "",
+  language?: string,
+) {
+  state = { status, key, error, language };
   listeners.forEach((f) => f());
 }
 const subscribe = (f: () => void) => {
@@ -79,13 +85,19 @@ const subscribe = (f: () => void) => {
 export function useSpeechStatus() {
   return useSyncExternalStore(subscribe, () => state);
 }
-type Playback = { id: string; key: string; release?: () => void };
+type Playback = {
+  id: string;
+  key: string;
+  language?: string;
+  release?: () => void;
+};
 let active: Playback | undefined;
 function finish(job: Playback, error = "") {
   if (job !== active) return;
   active = undefined;
   job.release?.();
-  changed(error ? "error" : "idle", error ? job.key : "", error);
+  if (error) changed("error", job.key, error, job.language);
+  else changed("idle");
   void window.readfinch.call("speechEnd", { id: job.id }).catch(() => {});
 }
 export function stopSpeaking(key?: string) {
@@ -221,9 +233,13 @@ export async function speakText(
     ]);
     if (active !== job) return;
     const choices = [...voices, ...saved.onlineVoices];
+    const assigned = options.voice
+      ? undefined
+      : voiceForLanguage(choices, settings, code);
+    job.language = assigned?.assignedLanguage ?? speechTag(code);
     const choice = options.voice
       ? choices.find((v) => v.id === options.voice)
-      : voiceForLanguage(choices, settings, code);
+      : assigned;
     if (!choice)
       throw Error(t("没有可用的朗读音色，请在文本转语音设置中选择。"));
     const online = choice.id.startsWith("api:");

@@ -78,7 +78,11 @@ export type SettingsLocation = {
   actionId?: string;
   noteId?: string;
   provider?: { id: string; field?: "key" | "model" };
-  target?: "new-action" | "toolbar-settings" | { exclusion: string };
+  target?:
+    | "new-action"
+    | "toolbar-settings"
+    | { exclusion: string }
+    | { speechLanguage: string };
 };
 export type Interaction = {
   id: string;
@@ -133,7 +137,9 @@ export type CallMap = {
   clearCache: { arg: void; result: void };
   setTheme: { arg: { theme: "light" | "dark" | "system" }; result: Snapshot };
   settingsOpen: {
-    arg: Pick<SettingsLocation, "tab" | "noteId" | "actionId" | "provider">;
+    arg: Pick<SettingsLocation, "tab" | "noteId" | "actionId" | "provider"> & {
+      speechLanguage?: string;
+    };
     result: void;
   };
   settingsTab: { arg: void; result: SettingsTab };

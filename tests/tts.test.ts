@@ -63,6 +63,22 @@ test("voice routing follows exact, script, base-language and explicit fallback b
     undefined,
   );
 });
+test("voice failures point to the assignment that supplied the voice", () => {
+  const config = defaultSpeech();
+  config.languageVoices = {
+    zh: "system:cn",
+    "zh-Hant": "system:tw",
+    "zh-HK": "system:en",
+  };
+  const language = (tag: string) =>
+    voiceForLanguage(voices, config, tag)?.assignedLanguage;
+  assert.equal(language("zh-HK"), "zh-HK");
+  assert.equal(language("繁體中文"), "zh-Hant");
+  assert.equal(language("简体中文"), "zh");
+  config.languageVoices["zh-HK"] = "system:missing";
+  assert.equal(language("zh-HK"), "zh-Hant");
+  assert.equal(language("ja"), undefined);
+});
 test("long speech preserves characters and bounds individual requests; online pitch and speed compose independently", () => {
   const phrase = "🦊这是一个测试。 This is a sentence! ";
   const text = phrase.repeat(90).trim();

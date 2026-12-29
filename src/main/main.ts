@@ -6,7 +6,7 @@ import { modelKind } from "../shared/model-capabilities";
 import { catalogKey } from "../shared/models";
 import { PublicModelDirectory } from "../core/public-model-directory";
 import { APP_NAME, APP_ID } from "../shared/brand";
-import { OnlineVoiceIdSchema, onlineVoices } from "../shared/tts";
+import { OnlineVoiceIdSchema, onlineVoices, speechTag } from "../shared/tts";
 import {
   app,
   BrowserWindow,
@@ -1906,7 +1906,13 @@ async function handle(
             "about",
           ])
           .parse(arg.tab),
-        undefined,
+        arg.tab === "tts" && arg.speechLanguage
+          ? {
+              speechLanguage: speechTag(
+                z.string().max(48).parse(arg.speechLanguage),
+              ),
+            }
+          : undefined,
         arg.tab === "notes"
           ? z
               .string()

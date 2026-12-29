@@ -1435,7 +1435,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <button
                     className="text-button"
                     onClick={() =>
-                      void window.readfinch.call("settingsOpen", { tab: "tts" })
+                      void window.readfinch.call("settingsOpen", {
+                        tab: "tts",
+                        speechLanguage: narration.language,
+                      })
                     }
                   >
                     {t("文本转语音")}
