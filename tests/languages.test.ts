@@ -63,6 +63,40 @@ test("first use selects a concrete target from supported OS language preferences
   assert.equal(resultLanguageName("Italiano"), "Italiano");
 });
 
+test("regional preferences use matching built-in examples without rewriting the requested dialect", () => {
+  for (const [tag, preset] of [
+    ["de-DE", "Deutsch"],
+    ["fr_CA", "Français"],
+    ["ja-JP", "日本語"],
+    ["ko-KR", "한국어"],
+    ["es-419", "Español"],
+    ["zh-HK", "繁體中文"],
+    ["zh_Hant_TW", "繁體中文"],
+    ["zh-Hans-HK", "简体中文"],
+    ["en-GB", "English"],
+  ]) {
+    const config = defaultConfig();
+    config.defaults.targetLanguage = tag;
+    const view = localizeBuiltinConfig(config, "en");
+    assert.equal(view.defaults.targetLanguage, tag);
+    assert.equal(resultLanguageName(tag), tag);
+    for (const kind of ["dictionary", "sentence", "polish"] as const) {
+      const sample = view.actions.find((a) => a.id === kind)!.sample!;
+      assert.equal(sample.targetLanguage, tag);
+      assert.deepEqual(
+        sample.values,
+        localizedSample(kind, preset).values,
+        tag,
+      );
+    }
+    assert.deepEqual(canonicalizeBuiltinConfig(view).defaults, config.defaults);
+  }
+  assert.deepEqual(
+    localizedSample("sentence", "fr_CA", "zh-HK").values,
+    localizedSample("sentence", "Français", "繁體中文").values,
+  );
+});
+
 test("fresh defaults do not depend on global UI initialization order", () => {
   try {
     setLocale("zh-CN");
