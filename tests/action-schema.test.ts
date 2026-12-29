@@ -5,6 +5,7 @@ import { definition } from "../src/shared/action-templates";
 import {
   defaultLayout,
   displayFields,
+  MAX_LAYOUT_LENGTH,
   jsonContract,
   OutputSchema,
   parseOutput,
@@ -12,7 +13,8 @@ import {
   streamingValues,
   type OutputField,
 } from "../src/shared/action-output";
-import { noteOutput } from "../src/shared/notes";
+import { mapNoteToBook, noteOutput } from "../src/shared/notes";
+import { createNotebase } from "../src/shared/notebases";
 import { LocalNotes } from "../src/core/local-notes";
 import { actionMessages } from "../src/core/providers";
 import { parseSuggestions } from "../src/core/note-suggestions";
@@ -204,6 +206,44 @@ test("mapped local notes and recommendations snapshot numeric data and original 
     );
   } finally {
     vault.close();
+  }
+});
+test("long column labels never push an otherwise valid complete note beyond its storage limits", () => {
+  const template = '<p>{{ ["term"] }}</p>';
+  const outputSchema = [{ ...fields[1], name: "term" }];
+  const db = new LocalNotes(":memory:");
+  try {
+    for (const [layout, term] of [
+      [template.padEnd(MAX_LAYOUT_LENGTH, " "), "full layout"],
+      [template, "x".repeat(1_000_000 - JSON.stringify({ term: "" }).length)],
+    ]) {
+      const action = { ...command, layout, outputSchema };
+      const cfg = defaultConfig();
+      cfg.actions.push(action);
+      const next = createNotebase(cfg, action, "Terms", {
+        gloss: "Definition in this context",
+      });
+      const stored = next.actions.at(-1)!;
+      const result = JSON.stringify({ term });
+      const mapped = mapNoteToBook(next, stored, {
+        source: "example",
+        result,
+        outputView: { layout, outputSchema },
+        notebook: "Terms",
+        format: action.format,
+        actionId: action.id,
+        actionName: action.name,
+        targetLanguage: "English",
+        sourceApp: "Reader",
+        model: "fixture",
+      });
+      const note = db.get(db.save(mapped))!;
+      assert.equal(note.result, result);
+      assert.deepEqual(note.outputView, { layout, outputSchema });
+      assert.equal(note.cells?.[stored.noteConnection!.mappings.gloss!], term);
+    }
+  } finally {
+    db.close();
   }
 });
 test("native JSON Schema is requested; only an explicit format rejection falls back, and malformed output never enters cache", async (t) => {

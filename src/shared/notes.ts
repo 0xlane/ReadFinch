@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  MAX_LAYOUT_LENGTH,
   OutputViewSchema,
   parseOutput,
   snapshotOutput,
@@ -24,6 +25,7 @@ export const notebookKey = legacyBookName;
 export function notebookName(action: Action) {
   return t(notebookKey(action));
 }
+const MAX_NOTE_RESULT_LENGTH = 1_000_000;
 export const NoteInputSchema = z
   .object({
     notebook: z.string().trim().min(1).max(80),
@@ -31,7 +33,7 @@ export const NoteInputSchema = z
     cells: z
       .record(
         z.string().max(100),
-        z.union([z.string().max(1000000), z.number(), z.null()]),
+        z.union([z.string().max(MAX_NOTE_RESULT_LENGTH), z.number(), z.null()]),
       )
       .optional(),
     actionId: z.string().min(1).max(100),
@@ -41,7 +43,7 @@ export const NoteInputSchema = z
     title: z.string().max(250).optional(),
     source: z.string().min(1).max(100000),
     excerpt: z.string().max(100000).optional(),
-    result: z.string().min(1).max(1000000),
+    result: z.string().min(1).max(MAX_NOTE_RESULT_LENGTH),
     sourceApp: z.string().max(250),
     model: z.string().max(200),
     targetLanguage: z.string().max(80),
@@ -80,19 +82,25 @@ export function noteOutput(
     view.layout && changes.size
       ? renameLayoutFields(view.layout, changes)
       : view.layout;
+  const result = JSON.stringify(
+    Object.fromEntries(
+      view.outputSchema.flatMap((f, i) =>
+        f.source === "model" ? [[names[i], values[f.name]]] : [],
+      ),
+    ),
+  );
+  // Long column labels can push a valid card past the storage limit. Keep
+  // its original schema and JSON together. The mapped cells are independent.
+  const keepOriginal =
+    (layout?.length ?? 0) > MAX_LAYOUT_LENGTH ||
+    result.length > MAX_NOTE_RESULT_LENGTH;
   return {
     title:
       title === null || title === undefined
         ? undefined
         : String(title).slice(0, 250),
-    outputView: { outputSchema: fields, layout },
-    result: JSON.stringify(
-      Object.fromEntries(
-        view.outputSchema.flatMap((f, i) =>
-          f.source === "model" ? [[names[i], values[f.name]]] : [],
-        ),
-      ),
-    ),
+    outputView: keepOriginal ? view : { outputSchema: fields, layout },
+    result: keepOriginal ? raw : result,
   };
 }
 export function mapNoteToBook(
