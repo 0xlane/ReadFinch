@@ -4,6 +4,7 @@ import { t, actionLabel } from "../shared/i18n";
 import { stopSpeaking, useSpeechStatus } from "./speech";
 import { isComposing } from "./keyboard";
 import { useCopyFeedback } from "./useCopyFeedback";
+import { useOcrImageInput } from "./useOcrImageInput";
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import {
@@ -610,6 +611,12 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   }
   const missingSelection =
     session?.source === "selection-unavailable" && !image && !text && !editing;
+  const imageInput = useOcrImageInput(
+    choosing && !image && !missingSelection && session?.source !== "action-test"
+      ? session?.id
+      : undefined,
+    !!text || !!context,
+  );
   const captureShortcut = cfg.shortcuts.capture
     .replace(
       /CommandOrControl|CmdOrCtrl/g,
@@ -650,6 +657,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       className={
         "interaction-shell rf-popover" + (choosing ? " command-launcher" : "")
       }
+      data-image-drop={imageInput.dragging}
+      {...imageInput.dragHandlers}
     >
       <header className="panel-titlebar rf-header">
         <GripHorizontal className="drag-grip" size={16} />
@@ -751,7 +760,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           )}
           {!missingSelection && (
             <section className="rf-source">
+              {imageInput.notice && (
+                <p className="microcopy" role="status">
+                  {imageInput.notice}
+                </p>
+              )}
               {choosing &&
+                !imageInput.notice &&
                 session?.clipboardNotice &&
                 text === session.text && (
                   <p className="microcopy" role="status">
@@ -761,6 +776,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               {choosing && !image && (
                 <div className="command-source-heading">
                   <span>{t("原文")}</span>
+                  {imageInput.ready && !imageInput.notice && (
+                    <span className="image-input-hint">
+                      {t("可粘贴截图或拖入图片")}
+                    </span>
+                  )}
                   <div>
                     <button
                       className="icon-button"
@@ -872,6 +892,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                 <textarea
                   ref={sourceEditor}
                   className="source-editor"
+                  onPaste={imageInput.paste}
                   aria-keyshortcuts={editorShortcut}
                   title={editorHint}
                   aria-label={t("原文")}

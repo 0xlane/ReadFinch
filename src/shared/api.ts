@@ -231,6 +231,14 @@ export type CallMap = {
     result: void;
   };
   imageImport: { arg: void; result: void };
+  imageInput: {
+    arg: {
+      sessionId: string;
+      source: "clipboard" | "image";
+      bytes: ArrayBuffer;
+    };
+    result: void;
+  };
   clipboardRead: { arg: void; result: string };
   clipboardWrite: { arg: { text: string }; result: void };
   replace: { arg: { token: string; text: string }; result: void };

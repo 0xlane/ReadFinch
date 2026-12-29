@@ -1353,7 +1353,7 @@ function imageCapture(image: Electron.NativeImage): Capture {
     throw Error(t("图片为空或尺寸过大"));
   return { dataUrl: image.toDataURL(), ...size };
 }
-function openImage(image: Capture, source: "capture" | "image") {
+function openImage(image: Capture, source: "capture" | "image" | "clipboard") {
   openPanel({ id: randomUUID(), source, text: "", capture: image });
 }
 function restoreAfterCapture(cancelled = true) {
@@ -2507,6 +2507,31 @@ async function handle(
         await visionTestImage(),
         true,
       );
+    case "imageInput": {
+      const state = panels.get(win);
+      if (
+        !state ||
+        state.interaction.id !== arg.sessionId ||
+        !win.isVisible() ||
+        quitting ||
+        captureBusy
+      )
+        return;
+      const source = z.enum(["clipboard", "image"]).parse(arg.source);
+      if (
+        !(arg.bytes instanceof ArrayBuffer) ||
+        !arg.bytes.byteLength ||
+        arg.bytes.byteLength > 24_000_000
+      )
+        throw Error(t("图片格式不支持或超过 24 MB"));
+      const image = imageCapture(
+        nativeImage.createFromBuffer(Buffer.from(arg.bytes)),
+      );
+      if (image.dataUrl.length > 32_000_000)
+        throw Error(t("图片格式或大小无效"));
+      openImage(image, source);
+      return;
+    }
     case "capture":
       return capture();
     case "captureData":

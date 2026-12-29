@@ -38,6 +38,15 @@
   display: flex;
   gap: 1px;
 }
+.command-source-heading .image-input-hint {
+  margin: 0 8px;
+  text-align: center;
+  line-height: 16px;
+}
+.command-launcher[data-image-drop="true"] .rf-source {
+  outline: 2px dashed var(--accent);
+  background: var(--accent-soft);
+}
 .command-source-heading .icon-button {
   width: 22px;
   height: 22px;

@@ -143,6 +143,114 @@ try {
   assert.equal((await info()).source, "empty");
   console.log("A delayed clipboard read cannot overwrite another draft");
 
+  const transfer = (kind, options = {}) =>
+    source.evaluate(
+      async (el, { kind, png, options }) => {
+        const data = new DataTransfer();
+        const bytes = Uint8Array.from(atob(png), (c) => c.charCodeAt(0));
+        const original = new Blob([bytes], { type: "image/png" });
+        let file = original;
+        if (options.encode) {
+          const decoded = await createImageBitmap(original);
+          const canvas = new OffscreenCanvas(decoded.width, decoded.height);
+          canvas.getContext("2d").drawImage(decoded, 0, 0);
+          decoded.close();
+          file = await canvas.convertToBlob({ type: options.encode });
+          if (file.type !== options.encode)
+            throw Error("Fixture encoding failed");
+        }
+        if (options.invalid)
+          file = new Blob(["invalid"], { type: "image/png" });
+        if (options.text) data.setData("text/plain", options.text);
+        data.items.add(
+          new File([file], "fixture." + file.type.split("/")[1], {
+            type: file.type,
+          }),
+        );
+        if (options.multiple)
+          data.items.add(new File([file], "second.png", { type: "image/png" }));
+        const common = { bubbles: true, cancelable: true };
+        const event =
+          kind === "paste"
+            ? new ClipboardEvent("paste", { ...common, clipboardData: data })
+            : new DragEvent("drop", { ...common, dataTransfer: data });
+        el.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { kind, png, options },
+    );
+  assert.equal(await transfer("paste", { text: "Text and image" }), false);
+  assert.equal(await transfer("paste"), true);
+  await panel.getByText(/请先清空原文/).waitFor();
+  assert.equal(await source.inputValue(), "New draft");
+  await source.fill("");
+  const emptyId = (await info()).id;
+  await panel.evaluate(() => {
+    const decode = window.createImageBitmap;
+    window.createImageBitmap = async (blob) => {
+      window.createImageBitmap = decode;
+      const result = await decode(blob);
+      await new Promise((resolve) => {
+        window.releaseBitmap = resolve;
+      });
+      return result;
+    };
+  });
+  await transfer("paste");
+  await panel.waitForFunction(() => !!window.releaseBitmap);
+  await source.fill("Typed during image decoding");
+  await panel.evaluate(async () => {
+    window.releaseBitmap();
+    await new Promise((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(resolve)),
+    );
+  });
+  assert.equal(await source.inputValue(), "Typed during image decoding");
+  assert.equal((await info()).id, emptyId);
+  await source.fill("");
+  assert.equal(await transfer("drop", { invalid: true }), true);
+  await panel.getByText("图片格式或大小无效").waitFor();
+  assert.equal(await transfer("drop", { multiple: true }), true);
+  await panel.getByText("请一次添加一张图片。").waitFor();
+  assert.equal(await transfer("paste"), true);
+  await panel.getByText("剪贴板图片", { exact: true }).waitFor();
+  await panel.getByRole("button", { name: "识别文字", exact: true }).waitFor();
+  assert.equal((await info()).source, "clipboard");
+  assert.equal(requests.length, 0);
+  const pasted = await info();
+  for (const encode of ["image/webp", "image/jpeg"]) {
+    await main.evaluate(() =>
+      window.readfinch.call("panelOpen", { source: "empty" }),
+    );
+    await panel.getByText("可粘贴截图或拖入图片").waitFor();
+    if (encode === "image/webp") {
+      // Capturing the previous viewport mid-resize can freeze CDP's emulated size.
+      await panel.waitForFunction(() => {
+        const scroll = document.querySelector(".panel-scroll");
+        const body = document.querySelector(".rf-body");
+        return (
+          scroll &&
+          body &&
+          Math.abs(scroll.clientHeight - body.clientHeight) < 6
+        );
+      });
+      await panel.screenshot({ path: path.join(dir, "paste-ready.png") });
+    }
+    assert.equal(await transfer("drop", { encode }), true);
+    await panel.getByText("来自图片", { exact: true }).waitFor();
+    await panel
+      .getByRole("button", { name: "识别文字", exact: true })
+      .waitFor();
+    const dropped = await info();
+    assert.equal(dropped.source, "image");
+    assert.equal(dropped.capture.width, pasted.capture.width);
+    assert.equal(dropped.capture.height, pasted.capture.height);
+    assert.equal(requests.length, 0);
+  }
+  console.log(
+    "PNG pastes and JPEG or WebP drops open OCR previews, preserving drafts and mixed text",
+  );
+
   await sample({ invalid: true });
   await read();
   await panel.getByText("图片格式或大小无效").waitFor();
