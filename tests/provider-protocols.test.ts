@@ -743,6 +743,52 @@ for (const preset of [
           assert.equal(new URL(url, f.url).searchParams.get("to"), "zh-Hans");
           assert.deepEqual(body, ["Hello &lt;safe&gt;"]);
         }
+        // Detection can return a complete BCP 47 tag, and older profiles
+        // can use underscores. Verify the codes that leave the application.
+        const mapped = async (
+          sourceLanguage: string,
+          targetLanguage: string,
+        ) => {
+          const translation = { text: "Hello", sourceLanguage, targetLanguage };
+          await complete(
+            { ...profile, translation },
+            messages,
+            "fixture:key",
+            new AbortController().signal,
+            () => {},
+          );
+          const request = requests.at(-1);
+          const params = new URL(request.url, f.url).searchParams;
+          if (preset === "google-translate")
+            return [params.get("sl"), params.get("tl")];
+          if (preset === "microsoft-translate")
+            return [params.get("from"), params.get("to")];
+          return [request.body.source_lang, request.body.target_lang];
+        };
+        const chinese = await mapped("zh_Hant_TW", "zh-Hans-HK");
+        const traditional = await mapped("en-US", "zh-HK");
+        const regional = await mapped("ja-JP", "en_GB");
+        const canadian = await mapped("de-DE", "fr_CA");
+        if (preset === "deepl" || preset === "deeplx") {
+          assert.deepEqual(
+            chinese,
+            preset === "deepl" ? ["ZH", "ZH-HANS"] : ["ZH-HANT", "ZH"],
+          );
+          assert.deepEqual(traditional, ["EN", "ZH-HANT"]);
+          assert.deepEqual(regional, ["JA", "EN-GB"]);
+          assert.deepEqual(canadian, ["DE", "FR-CA"]);
+          assert.deepEqual(await mapped("fr-CA", "de-CH"), ["FR", "DE-CH"]);
+          assert.deepEqual(await mapped("pt_BR", "es-419"), ["PT", "ES-419"]);
+        } else if (preset === "microsoft-translate") {
+          assert.deepEqual(chinese, ["zh-Hant", "zh-Hans"]);
+          assert.deepEqual(traditional, ["en", "zh-Hant"]);
+          assert.deepEqual(regional, ["ja", "en"]);
+          assert.deepEqual(canadian, ["de", "fr-CA"]);
+        } else {
+          assert.deepEqual(chinese, ["zh-TW", "zh-CN"]);
+          assert.deepEqual(traditional, ["en", "zh-TW"]);
+          assert.deepEqual(canadian, ["de", "fr-CA"]);
+        }
         await assert.rejects(
           () =>
             complete(

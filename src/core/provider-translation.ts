@@ -12,23 +12,55 @@ import {
   type TranslationInput,
 } from "./provider-http";
 
+// DeepL uses regional variants for output and base codes for input.
+const deepLTargets = new Set([
+  "de-CH",
+  "de-DE",
+  "en-GB",
+  "en-US",
+  "es-419",
+  "es-ES",
+  "fr-CA",
+  "fr-FR",
+  "pt-BR",
+  "pt-PT",
+]);
+
 function language(value: string, provider: string, target: boolean) {
-  const normalized =
-    languages.find((language) => language.name === value)?.code ?? value;
-  if (provider === "deepl" || provider === "deeplx") {
-    if (normalized === "auto") return provider === "deepl" ? undefined : "auto";
-    if (/^zh(?:-CN|-Hans)?$/i.test(normalized))
-      return target && provider === "deepl" ? "ZH-HANS" : "ZH";
-    if (/^zh-(?:TW|Hant)$/i.test(normalized))
-      return provider === "deepl" && !target ? "ZH" : "ZH-HANT";
-    return normalized.toUpperCase();
+  if (value === "auto") {
+    if (provider === "deepl") return undefined;
+    return provider === "microsoft-translate" ? "" : "auto";
   }
-  if (provider === "microsoft-translate") {
-    if (normalized === "auto") return "";
-    if (/^zh(?:-CN|-Hans)?$/i.test(normalized)) return "zh-Hans";
-    if (/^zh-(?:TW|Hant)$/i.test(normalized)) return "zh-Hant";
+  const deepL = provider === "deepl" || provider === "deeplx";
+  const code = languages.find((l) => l.name === value)?.code ?? value;
+  const fallback = deepL ? code.toUpperCase() : code;
+  let locale: Intl.Locale;
+  try {
+    locale = new Intl.Locale(code.replaceAll("_", "-"));
+  } catch {
+    return fallback;
   }
-  return normalized;
+  const { language: base, region } = locale;
+  if (base === "zh") {
+    // An explicit script wins over the region, including zh-Hans-HK.
+    const script = locale.maximize().script;
+    if (script !== "Hans" && script !== "Hant") return fallback;
+    if (provider === "microsoft-translate") return "zh-" + script;
+    if (provider === "deepl")
+      return target ? "ZH-" + script.toUpperCase() : "ZH";
+    if (provider === "deeplx") return script === "Hant" ? "ZH-HANT" : "ZH";
+    if (!target && locale.baseName === "zh") return "zh";
+    return script === "Hant" ? "zh-TW" : "zh-CN";
+  }
+  // Preserve provider-specific codes outside the built-in languages.
+  if (!base || (base !== "pt" && !languages.some((l) => l.code === base)))
+    return fallback;
+  const dialect = region ? base + "-" + region : base;
+  if (deepL)
+    return (target && deepLTargets.has(dialect) ? dialect : base).toUpperCase();
+  if (dialect === "fr-CA" || dialect === "pt-PT") return dialect;
+  if (provider === "google-translate" && target) return dialect;
+  return base;
 }
 const escapeHtml = (text: string) =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
