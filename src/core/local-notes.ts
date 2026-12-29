@@ -129,14 +129,24 @@ export class LocalNotes {
     return [...books.values()];
   }
   indexLegacyBooks(books: LocalNotebase[]) {
-    const db = this.db(),
-      update = db.prepare(
-        "UPDATE notes SET notebaseId=? WHERE notebaseId IS NULL AND notebook=?",
-      );
+    const db = this.db();
+    const rows = db
+      .prepare("SELECT DISTINCT notebook FROM notes WHERE notebaseId IS NULL")
+      .all();
+    if (!rows.length) return;
+    const ids = new Set(books.map((b) => b.id));
+    const update = db.prepare(
+      "UPDATE notes SET notebaseId=? WHERE notebaseId IS NULL AND notebook=?",
+    );
     db.exec("BEGIN");
     try {
-      for (const book of books)
-        if (book.id === legacyBookId(book.name)) update.run(book.id, book.name);
+      // Synced settings may have renamed a book since this device saved
+      // the note. Only its original name determines the version 9 ID.
+      for (const row of rows) {
+        const original = String(row.notebook);
+        const id = legacyBookId(original);
+        if (ids.has(id)) update.run(id, original);
+      }
       db.exec("COMMIT");
     } catch (e) {
       db.exec("ROLLBACK");

@@ -164,6 +164,38 @@ test("freeform translation preserves its readable result and stores original and
   }
 });
 
+test("older notes follow a renamed notebook by ID even when its old name has been reused", () => {
+  const db = new LocalNotes(":memory:");
+  const original = "旧名称";
+  const id = legacyBookId(original);
+  const columns = [{ id: "meaning", name: "释义", type: "string" as const }];
+  const books = [
+    { id, name: "改名之后", columns },
+    { id: "another", name: original, columns },
+  ];
+  try {
+    const saved = db.save({ ...result, notebook: original });
+    const other = db.save({
+      ...result,
+      notebook: original,
+      notebaseId: "another",
+      source: "written",
+    });
+    assert.deepEqual(db.legacyBooks({ ...cfg, localNotebases: books }), []);
+    db.indexLegacyBooks(books);
+    db.indexLegacyBooks(books);
+    const query = { search: "", notebook: "", offset: 0, notebaseId: id };
+    assert.deepEqual(
+      db.list(query).notes.map((n) => n.id),
+      [saved],
+    );
+    assert.equal(db.get(saved)?.notebook, original);
+    assert.equal(db.get(other)?.notebaseId, "another");
+  } finally {
+    db.close();
+  }
+});
+
 test("version 9 names and field aliases migrate; notes from deleted actions remain addressable by their original IDs", () => {
   const { localNotebases: _, ...old } = cfg;
   const customized = {
