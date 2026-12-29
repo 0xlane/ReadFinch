@@ -1435,6 +1435,9 @@ details {
 }
 .tts-options small {
   flex: none;
+  max-width: 48%;
+  text-align: right;
+  overflow-wrap: anywhere;
   color: var(--muted);
 }
 .tts-fallback,

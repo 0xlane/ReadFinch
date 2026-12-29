@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useState } from "react";
 import {
   Check,
   ChevronDown,
@@ -36,6 +36,27 @@ const examples: Record<string, string> = {
   ar: "مرحباً. هذا هو صوتي عند القراءة.",
   hi: "नमस्ते। यह मेरी आवाज़ है।",
 };
+const english = new Intl.DisplayNames(["en"], { type: "language" });
+const normalize = (text: string) => text.normalize("NFKC").toLowerCase();
+
+function voiceOption(voice: VoiceChoice, names: Intl.DisplayNames) {
+  const tag = speechTag(voice.lang);
+  const language = tag !== "und" && tag !== "mul" ? names.of(tag) : "";
+  const source = voice.local ? t("本机") : t("在线");
+  const description = language ? source + " · " + language : source;
+  const keywords = normalize(
+    [
+      voice.name,
+      voice.id,
+      voice.lang,
+      tag,
+      description,
+      language && english.of(tag),
+    ].join(" "),
+  );
+  return { ...voice, description, keywords };
+}
+
 function VoicePicker({
   label,
   value,
@@ -45,7 +66,7 @@ function VoicePicker({
 }: {
   label: string;
   value: string;
-  voices: VoiceChoice[];
+  voices: ReturnType<typeof voiceOption>[];
   empty: string;
   change: (s: string) => void;
 }) {
@@ -54,14 +75,17 @@ function VoicePicker({
     [highlighted, setHighlighted] = useState<string | null>(null);
   const id = useId();
   const selected = voices.find((v) => v.id === value);
+  const terms = normalize(query).trim().split(/\s+/);
   const items = [
-    { id: "", name: empty, lang: "", local: true },
+    {
+      id: "",
+      name: empty,
+      lang: "",
+      description: "",
+      keywords: normalize(empty),
+    },
     ...voices,
-  ].filter((v) =>
-    (v.name + " " + v.lang + " " + v.id)
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
+  ].filter((v) => terms.every((term) => v.keywords.includes(term)));
   // System voices can arrive after the menu has opened. Follow the voice ID,
   // not its old position or the reset option at the top of the list.
   const activeId = highlighted ?? (query.trim() ? items[0]?.id : value);
@@ -151,7 +175,9 @@ function VoicePicker({
               type="button"
               role="option"
               id={id + "-" + i}
-              title={v.name}
+              title={
+                v.lang && v.lang !== "mul" ? v.name + " · " + v.lang : v.name
+              }
               tabIndex={-1}
               aria-selected={v.id === value}
               data-active={active?.id === v.id}
@@ -160,12 +186,7 @@ function VoicePicker({
               onClick={() => choose(v.id)}
             >
               <span>{v.name}</span>
-              {v.id && (
-                <small>
-                  {v.local ? t("本机") : t("在线")}{" "}
-                  {v.lang === "mul" ? "" : v.lang}
-                </small>
-              )}
+              {v.description && <small>{v.description}</small>}
               {v.id === value && <Check size={14} aria-hidden />}
             </button>
           ))}
@@ -249,7 +270,18 @@ export function SpeechSettings({
   const provider = config.providers.find(
     (p) => p.id === value.onlineProviderId,
   );
-  const voices = [...installed, ...onlineVoices(value, provider)];
+  const locale = document.documentElement.lang || "zh-CN";
+  const names = useMemo(
+    () => new Intl.DisplayNames([locale], { type: "language" }),
+    [locale],
+  );
+  const voices = useMemo(
+    () =>
+      [...installed, ...onlineVoices(value, provider)].map((voice) =>
+        voiceOption(voice, names),
+      ),
+    [installed, value, provider, names],
+  );
   const tags = [
     ...new Set([
       ...Object.keys(examples),
@@ -263,10 +295,6 @@ export function SpeechSettings({
       ),
     ]),
   ];
-  const names = new Intl.DisplayNames(
-    [document.documentElement.lang || "zh-CN"],
-    { type: "language" },
-  );
   const update = (p: Partial<SpeechConfig>) => onChange({ ...value, ...p });
   function bind(id: string) {
     const languageVoices = { ...value.languageVoices };

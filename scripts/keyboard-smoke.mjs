@@ -111,6 +111,35 @@ try {
     size,
   );
   console.log("Reopening a voice keeps it visible and selected until changed");
+  // Use language-neutral names to exercise the language index, irrespective
+  // of which voices the host actually has installed.
+  await main.evaluate(() => {
+    const samples = [
+      { name: "Aoi", lang: "ja-JP" },
+      { name: "Brook", lang: "en_US" },
+      { name: "Sophie", lang: "fr-FR" },
+    ];
+    speechSynthesis.getVoices = () =>
+      samples.map((v) => ({ ...v, localService: true, voiceURI: v.name }));
+    speechSynthesis.dispatchEvent(new Event("voiceschanged"));
+  });
+  const languageVoice = combo("语言音色");
+  await languageVoice.click();
+  for (const [query, name] of [
+    ["日语", "Aoi"],
+    ["本机 英语", "Brook"],
+    ["en-US", "Brook"],
+    ["ＦＲＥＮＣＨ", "Sophie"],
+    ["在线 春", "春风"],
+  ]) {
+    await languageVoice.fill(query);
+    assert.equal(await voices.getByRole("option").count(), 1, query);
+    assert.equal(await activeVoice.locator("span").first().textContent(), name);
+  }
+  await languageVoice.fill("日语");
+  await main.screenshot({ path: path.join(dir, "language-search.png") });
+  await languageVoice.press("Escape");
+  console.log("Voice search matches localized languages, tags and source");
   await button("自定义 AI 指令").click();
   await button("添加 AI 指令").click();
   await button("空白").click();
