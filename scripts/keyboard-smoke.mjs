@@ -521,6 +521,37 @@ try {
   assert.equal(await icon.isVisible(), false);
   assert.equal(await iconId.inputValue(), "ri:translate-2");
   console.log("Model, voice and icon pickers leave candidate keys to the IME");
+  const savedIcon = (expected) =>
+    waitForConfig(main, (config) =>
+      config.actions.some((a) => a.name === "新指令" && a.icon === expected),
+    );
+  await iconId.fill("tabler:book");
+  await savedIcon("tabler:book");
+  await iconId.press("End");
+  await iconId.pressSequentially("-unknown");
+  await savedIcon("ri:translate-2");
+  assert.equal(await iconId.inputValue(), "tabler:book-unknown");
+  assert.equal(await iconId.getAttribute("aria-invalid"), "true");
+  await main
+    .locator(".autosave-state")
+    .filter({ hasText: "图标 ID 未保存" })
+    .waitFor();
+  await ime(iconId, "Escape", true);
+  assert.equal(await iconId.inputValue(), "tabler:book-unknown");
+  await iconId.press("Escape");
+  assert.equal(await iconId.inputValue(), "ri:translate-2");
+  await iconId.fill(" ＴＡＢＬＥＲ：ＢＯＯＫ－２ ");
+  await iconId.press("Enter");
+  await savedIcon("tabler:book-2");
+  assert.equal(await iconId.inputValue(), "tabler:book-2");
+  await iconId.fill("tabler:microscope");
+  await savedIcon("tabler:microscope");
+  await iconId.press("Escape");
+  await savedIcon("tabler:book-2");
+  await main.locator(".autosave-state").filter({ hasText: "已保存" }).waitFor();
+  console.log(
+    "Invalid icon IDs and cancelled edits restore the pre-edit icon even after a valid prefix was saved",
+  );
 
   await main.evaluate(() =>
     window.readfinch.call("panelOpen", { source: "empty" }),

@@ -24,15 +24,22 @@ import { ActionIcon } from "./ui";
 
 const columns = 6;
 const pageSize = columns * 8;
+const iconId = (value: string) =>
+  defaultIconId[value as (typeof legacyIcons)[number]] ?? value;
+const normalizedId = (value: string) =>
+  value.normalize("NFKC").trim().toLowerCase();
 
 export function CommandIconPicker({
   value,
   onChange,
+  onDraftChange,
 }: {
   value: string;
   onChange: (id: string) => void;
+  onDraftChange: (invalid: boolean) => void;
 }) {
-  const current = defaultIconId[value as (typeof legacyIcons)[number]] ?? value;
+  const current = iconId(value);
+  const editing = useRef<{ original: string; applied: string } | null>(null);
   const [draft, setDraft] = useState(current),
     [open, setOpen] = useState(false),
     [query, setQuery] = useState("");
@@ -46,7 +53,31 @@ export function CommandIconPicker({
     trigger = useRef<HTMLButtonElement>(null),
     grid = useRef<HTMLDivElement>(null),
     search = useRef<HTMLInputElement>(null);
-  useEffect(() => setDraft(current), [current]);
+  const valid = !!iconPosition(normalizedId(draft));
+  useLayoutEffect(() => {
+    if (valid) return;
+    onDraftChange(true);
+    return () => onDraftChange(false);
+  }, [valid, onDraftChange]);
+  useEffect(() => {
+    if (editing.current?.applied === value) return;
+    editing.current = null;
+    setDraft(current);
+  }, [value, current]);
+  function editIcon(raw: string) {
+    setDraft(raw);
+    // A prefix can be an icon of its own (e.g. tabler:book vs tabler:book-2).
+    // Keep the pre-edit icon when a longer ID is invalid or cancelled.
+    const session = (editing.current ??= { original: value, applied: value });
+    const id = normalizedId(raw);
+    const next =
+      iconPosition(id) && id !== iconId(session.original)
+        ? id
+        : session.original;
+    if (session.applied === next) return;
+    session.applied = next;
+    onChange(next);
+  }
   useLayoutEffect(() => {
     if (grid.current) grid.current.scrollTop = 0;
     if (pendingFocus.current !== null) {
@@ -182,7 +213,10 @@ export function CommandIconPicker({
         if (e.key === "Escape" && !isComposing(e.nativeEvent)) {
           e.preventDefault();
           setOpen(false);
-          setDraft(current);
+          const original = editing.current?.original ?? value;
+          editing.current = null;
+          if (original !== value) onChange(original);
+          setDraft(iconId(original));
           trigger.current?.focus();
         }
       }}
@@ -225,17 +259,31 @@ export function CommandIconPicker({
           value={draft}
           spellCheck={false}
           maxLength={140}
-          aria-invalid={!iconPosition(draft.trim())}
+          aria-invalid={!valid}
+          aria-describedby={!valid ? id + "-error" : undefined}
+          onFocus={() => setOpen(false)}
+          onBlur={() => {
+            if (editing.current && valid) setDraft(normalizedId(draft));
+            editing.current = null;
+          }}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || isComposing(e.nativeEvent)) return;
+            e.preventDefault();
+            if (valid) trigger.current?.focus();
+          }}
+          onCompositionEnd={(e) => editIcon(e.currentTarget.value)}
           onChange={(e) => {
-            const v = e.target.value.trim();
-            setDraft(e.target.value);
-            if (iconPosition(v)) onChange(v);
+            if ((e.nativeEvent as InputEvent).isComposing)
+              setDraft(e.target.value);
+            else editIcon(e.target.value);
           }}
         />
       </div>
-      {draft !== current && !iconPosition(draft.trim()) && (
-        <small role="status">
-          {t("请输入本地图标库中的完整 ID，例如 tabler:book-2。")}
+      {!valid && (
+        <small id={id + "-error"} role="status">
+          {t(
+            "图标 ID 无效，已保留原图标。请输入完整的本地 ID，例如 tabler:book-2。",
+          )}
         </small>
       )}
       {open && (

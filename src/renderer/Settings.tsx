@@ -267,6 +267,7 @@ export function Settings({
   const saveQueue = useRef<Promise<unknown>>(Promise.resolve());
   const [autoState, setAutoState] = useState("已保存");
   const [providerDraft, setProviderDraft] = useState(false);
+  const [iconDraft, setIconDraft] = useState(false);
   const [autoError, setAutoError] = useState("");
   const [retriedShortcuts, setRetriedShortcuts] = useState(false);
   const [rejectedShortcut, setRejectedShortcut] = useState<{
@@ -586,10 +587,13 @@ export function Settings({
     setDraft(update);
   }
   const unavailable = autoState === "已保存" && shortcutErrors.length > 0;
-  const unsavedProvider =
-    tab === "text" && providerDraft && autoState === "已保存";
-  const invalidExclusions =
-    tab === "general" && !!exclusionEdit?.issue && autoState === "已保存";
+  let draftWarning = "";
+  if (autoState === "已保存") {
+    if (tab === "text" && providerDraft) draftWarning = t("提供商草稿未保存");
+    if (tab === "general" && exclusionEdit?.issue)
+      draftWarning = t("排除名单未保存");
+    if (tab === "actions" && iconDraft) draftWarning = t("图标 ID 未保存");
+  }
   const unchanged =
     tab === "shortcuts" && rejectedShortcut && autoState === "已保存";
   async function retryShortcuts() {
@@ -647,26 +651,22 @@ export function Settings({
         <span
           className="autosave-state"
           role="status"
-          data-warning={unavailable || invalidExclusions || unsavedProvider}
+          data-warning={unavailable || !!draftWarning}
         >
           {autoState.includes("中") ? (
             <LoaderCircle size={13} className="spin" />
           ) : autoState === "已保存" &&
             !unavailable &&
-            !unsavedProvider &&
-            !unchanged &&
-            !invalidExclusions ? (
+            !draftWarning &&
+            !unchanged ? (
             <Check size={13} />
           ) : null}
-          {unsavedProvider
-            ? t("提供商草稿未保存")
-            : invalidExclusions
-              ? t("排除名单未保存")
-              : unavailable
-                ? t("已保存 · {0} 个快捷键未生效", shortcutErrors.length)
-                : unchanged
-                  ? t("快捷键未更改")
-                  : t(autoState)}
+          {draftWarning ||
+            (unavailable
+              ? t("已保存 · {0} 个快捷键未生效", shortcutErrors.length)
+              : unchanged
+                ? t("快捷键未更改")
+                : t(autoState))}
         </span>
       </header>
       <div aria-live="polite">
@@ -694,6 +694,7 @@ export function Settings({
       {tab === "actions" && (
         <Actions
           config={draft}
+          onIconDraft={setIconDraft}
           focusId={navigation?.actionId}
           focusRequest={navigation?.request}
           onChange={setDraft}

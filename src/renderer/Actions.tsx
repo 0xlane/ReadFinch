@@ -36,6 +36,7 @@ import "./commands.css";
 export function Actions({
   config,
   onChange,
+  onIconDraft,
   test,
   createRequest = 0,
   focusId,
@@ -43,6 +44,7 @@ export function Actions({
 }: {
   config: Config;
   onChange: (c: Config) => void;
+  onIconDraft: (invalid: boolean) => void;
   test: (id: string) => Promise<void>;
   createRequest?: number;
   focusId?: string;
@@ -379,6 +381,7 @@ export function Actions({
                   <fieldset disabled={locked} className="plain-fieldset">
                     <CommandIconPicker
                       value={current.icon}
+                      onDraftChange={onIconDraft}
                       onChange={(icon) => update({ icon })}
                     />
                   </fieldset>
