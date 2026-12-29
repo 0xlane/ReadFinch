@@ -211,7 +211,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       item.id === selectedProviderId &&
       providerCanServe(item, providerPurpose),
   );
-  const availableOcr = ocrProfiles(cfg);
+  const availableOcr = ocrProfiles(cfg).map((item) =>
+    item.kind === "offline" ? { ...item, name: t(item.name) } : item,
+  );
   const selectedOcr = availableOcr.find((item) => item.id === ocrProfile);
   const missingKey = missingProviderKey(provider, snapshot.credentialIds);
   const configured =
@@ -1812,6 +1814,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           <select
             className="provider-selector"
             aria-label={t("识别方式")}
+            title={selectedOcr?.name}
             value={ocrProfile}
             onChange={(event) => {
               const id = event.target.value;
@@ -1834,10 +1837,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               }
             }}
           >
-            <SelectCaption />
+            <SelectCaption>{selectedOcr?.name}</SelectCaption>
             {availableOcr.map((item) => (
               <option key={item.id} value={item.id}>
-                {item.kind === "offline" ? t(item.name) : item.name}
+                {item.name}
               </option>
             ))}
           </select>

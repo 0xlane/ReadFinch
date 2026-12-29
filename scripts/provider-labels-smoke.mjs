@@ -94,6 +94,9 @@ try {
     "Google 翻译",
   );
   await language("zh-CN");
+  await main
+    .getByRole("combobox", { name: "默认提供商", exact: true })
+    .waitFor();
   await button("Google 翻译").click();
   assert.equal(await field("描述").inputValue(), "专注于文字翻译");
   await button("通用").click();
@@ -104,6 +107,26 @@ try {
   assert.equal(await field("Name").inputValue(), "通用");
   assert.equal(await field("Description").inputValue(), "OpenAI 模型");
   assert.deepEqual(await providers(), stored);
+  await button("OpenAI").click();
+  const assigned = main.getByRole("combobox", {
+    name: "Default provider",
+    exact: true,
+  });
+  const caption = assigned.locator("button");
+  await field("Name").fill("Reading account");
+  assert.equal(
+    await caption.innerText(),
+    "Reading account · " + config.providers[0].model,
+  );
+  const model = main.getByRole("combobox", { name: "Model", exact: true });
+  await model.fill("gpt-5.4");
+  await model.press("Enter");
+  await waitForConfig(main, (c) => c.providers[0].model === "gpt-5.4");
+  assert.equal(await caption.innerText(), "Reading account · gpt-5.4");
+  assert.equal(await assigned.inputValue(), config.providers[0].id);
+  console.log(
+    "Existing assignments immediately show renamed accounts and changed models",
+  );
   assert.deepEqual(errors, []);
   console.log(
     "Language changes preserve all stored provider fields, including user text that matches unrelated UI labels",

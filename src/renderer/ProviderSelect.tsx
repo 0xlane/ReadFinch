@@ -37,6 +37,8 @@ export function ProviderSelect({
   const selected = choices.find((p) => p.id === value);
   const optionLabel = (p: (typeof choices)[number]) =>
     showModel && p.model ? providerName(p) + " · " + p.model : providerName(p);
+  const placeholder = emptyLabel ?? t("选择提供商");
+  const caption = selected ? optionLabel(selected) : placeholder;
   return (
     <div className="assignment-select">
       {selected ? (
@@ -48,13 +50,13 @@ export function ProviderSelect({
         aria-label={label}
         disabled={disabled}
         value={selected?.id ?? ""}
-        title={selected ? optionLabel(selected) : emptyLabel}
+        title={caption}
         onChange={(e) => onChange(e.target.value || null)}
       >
-        <SelectCaption />
+        <SelectCaption>{caption}</SelectCaption>
         {(emptyLabel || !selected) && (
           <option value="" disabled={!emptyLabel}>
-            {emptyLabel ?? t("选择提供商")}
+            {placeholder}
           </option>
         )}
         {choices.map((p) => (

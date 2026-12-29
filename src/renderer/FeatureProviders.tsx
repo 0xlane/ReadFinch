@@ -77,7 +77,7 @@ export function FeatureProviders({
                   <p title={description}>{description}</p>
                 </div>
                 <ProviderSelect
-                  label={name + t("的提供商")}
+                  label={purpose.id === "default" ? name : name + t("的提供商")}
                   config={config}
                   value={purpose.providerId}
                   vision={isOcr}

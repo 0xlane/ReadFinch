@@ -84,6 +84,15 @@ try {
   };
   const source = panel.getByLabel("原文", { exact: true });
   await button("识别文字").waitFor();
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.providers[0].name = "扫描测试";
+    await window.readfinch.call("saveConfig", { config, revision });
+  });
+  await panel.getByText("点击识别后，将原图发送到「扫描测试」").waitFor();
+  const destination = panel.getByLabel("识别方式").locator("button");
+  assert.equal(await destination.innerText(), "扫描测试");
+  assert.equal(requests.length, 0);
   await panel.evaluate(() => {
     window.partial = 0;
     window.readfinch.on("job", (event) => {

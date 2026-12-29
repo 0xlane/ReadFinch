@@ -3,11 +3,12 @@ import { isComposing } from "./keyboard";
 import "./panel-select.css";
 
 // The inert button lets long labels ellipsize independently of the menu.
-// selectedcontent mirrors the current option without a second source of truth.
-export function SelectCaption() {
+// Chromium clones selectedcontent when the selection changes. For mutable
+// names, render the same label as the option even when its ID stays put.
+export function SelectCaption({ children }: { children?: string }) {
   return (
     <button type="button" aria-hidden="true">
-      {createElement("selectedcontent")}
+      {children ?? createElement("selectedcontent")}
     </button>
   );
 }
