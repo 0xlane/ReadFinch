@@ -65,6 +65,10 @@ const shortcut = z
     }
   }, "快捷键需包含 Ctrl、Alt、⌘ 或 Win 及一个普通按键；留空可停用");
 
+const captureDefaults = {
+  captureTranslate: "Alt+S",
+};
+
 export const TargetLanguageSchema = z
   .string()
   .trim()
@@ -262,6 +266,7 @@ export const ConfigSchema = z
       .object({
         input: shortcut,
         selection: shortcut,
+        captureTranslate: shortcut.default(""),
         capture: shortcut,
         clipboard: shortcut,
       })
@@ -555,6 +560,7 @@ function baseConfig(preferred: readonly string[] = []): Config {
     shortcuts: {
       input: "Alt+A",
       selection: "CommandOrControl+Shift+Space",
+      ...captureDefaults,
       capture: "Alt+Shift+S",
       clipboard: "CommandOrControl+Shift+V",
     },
@@ -1323,7 +1329,23 @@ export function parseConfig(
           .map((i) => `${i.path.join(".")}: ${i.message}`)
           .join("；"),
     );
-  return result.data;
+  // Add only missing entries. An empty value is an intentional opt-out.
+  // Reserve dormant actions too, including alternate spellings such as Option.
+  const original = (candidate as Config).shortcuts;
+  const config = result.data;
+  for (const key of Object.keys(
+    captureDefaults,
+  ) as (keyof typeof captureDefaults)[]) {
+    if (Object.hasOwn(original, key) || !config.shortcuts.capture) continue;
+    const combo = captureDefaults[key];
+    if (
+      !shortcutBindings(config, true).some(
+        (item) => shortcutIdentity(item.key) === shortcutIdentity(combo),
+      )
+    )
+      config.shortcuts[key] = combo;
+  }
+  return config;
 }
 export function mergeConfig(local: Config, incoming: Config): Config {
   const merge = <T extends { id: string }>(a: T[], b: T[]) => {

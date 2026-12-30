@@ -19,11 +19,22 @@ export function CaptureOverlay() {
     setEnd(null);
   }
   useEffect(() => {
-    void window.readfinch.call("captureData").then(setImage);
-    void window.readfinch.call("snapshot").then(({ config }) => {
+    void Promise.all([
+      window.readfinch.call("captureData"),
+      window.readfinch.call("snapshot"),
+    ]).then(([frame, { config }]) => {
+      setImage(frame);
       const profile = ocrProfiles(config).find(
         (item) => item.id === config.defaults.ocrProfileId,
       );
+      if (frame?.mode === "captureTranslate") {
+        setHint(
+          profile?.kind === "openai"
+            ? t("框选后确认在线识别并翻译")
+            : t("框选后自动识别并翻译"),
+        );
+        return;
+      }
       setHint(
         profile?.kind === "openai"
           ? t("框选文字，松开后预览并选择识别")

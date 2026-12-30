@@ -72,6 +72,7 @@ export type MacPermissions = {
   screen: "not-determined" | "granted" | "denied" | "restricted" | "unknown";
 };
 export type Capture = { dataUrl: string; width: number; height: number };
+export type CaptureMode = "capture" | "captureTranslate";
 export type SettingsTab =
   | "general"
   | "text"
@@ -276,7 +277,7 @@ export type CallMap = {
   };
   testVision: { arg: { id: string; profileId: string }; result: void };
   capture: { arg: void; result: void };
-  captureData: { arg: void; result: Capture | null };
+  captureData: { arg: void; result: (Capture & { mode: CaptureMode }) | null };
   captureReady: { arg: void; result: void };
   crop: {
     arg: {

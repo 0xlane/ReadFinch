@@ -1160,19 +1160,28 @@ export function Settings({
             <div className="shortcut-section-label">{t("取词与入口")}</div>
             {Object.entries(draft.shortcuts).map(([key, value]) => (
               <div className="setting-row shortcut-row" key={key}>
-                <strong>
-                  {{
-                    input: t("输入翻译"),
-                    selection: t("选区指令菜单"),
-                    capture: t("框选屏幕文字（OCR）"),
-                    clipboard: t("读取剪贴板"),
-                  }[key] ?? key}
-                </strong>
+                <div>
+                  <strong>
+                    {{
+                      input: t("输入翻译"),
+                      selection: t("选区指令菜单"),
+                      captureTranslate: t("截图翻译"),
+                      capture: t("框选屏幕文字（OCR）"),
+                      clipboard: t("读取剪贴板"),
+                    }[key] ?? key}
+                  </strong>
+                  {key === "captureTranslate" && (
+                    <p className="microcopy">
+                      {t("识别后将文字交给翻译指令，在线识别前会先确认。")}
+                    </p>
+                  )}
+                </div>
                 <ShortcutRecorder
                   label={
                     ({
                       input: t("输入翻译"),
                       selection: t("选区指令菜单"),
+                      captureTranslate: t("截图翻译"),
                       capture: t("框选屏幕文字（OCR）"),
                       clipboard: t("读取剪贴板"),
                     }[key] ?? key) +

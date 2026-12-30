@@ -151,6 +151,7 @@ try {
       config.shortcuts = {
         input: "Control+Alt+Shift+F4",
         selection: "Control+Alt+Shift+F8",
+        captureTranslate: "Control+Alt+Shift+F9",
         capture: "Control+Alt+Shift+F11",
         clipboard: "Control+Alt+Shift+F12",
       };
@@ -190,8 +191,8 @@ try {
   );
   check(
     isolated
-      ? "All seven isolated bindings are registered with the actual Electron OS API; installed app keeps its default keys"
-      : "All seven default shortcuts are registered with the actual Electron OS API",
+      ? "All isolated bindings are registered with the actual Electron OS API"
+      : "All default shortcuts are registered with the actual Electron OS API",
   );
   await editConfig((config) => {
     config.selection.automatic = false;

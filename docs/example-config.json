@@ -279,6 +279,7 @@
   "shortcuts": {
     "input": "Alt+A",
     "selection": "CommandOrControl+Shift+Space",
+    "captureTranslate": "Alt+S",
     "capture": "Alt+Shift+S",
     "clipboard": "CommandOrControl+Shift+V"
   }

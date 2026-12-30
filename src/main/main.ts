@@ -131,6 +131,7 @@ import type {
   Snapshot,
   Selection,
   Capture,
+  CaptureMode,
   JobEvent,
   EventMap,
   CallMap,
@@ -214,7 +215,7 @@ let toolbarSpeech: ToolbarSpeech = { status: "idle" };
 let panel: BrowserWindow | undefined;
 let overlay: BrowserWindow | undefined;
 let tray: Tray | undefined;
-let activeCapture: Capture | null = null;
+let activeCapture: (Capture & { mode: CaptureMode }) | null = null;
 let captureDisplay: Electron.Display | undefined;
 let captureBusy = false;
 let quitting = false;
@@ -616,6 +617,14 @@ function updateTray() {
       label: t("输入翻译"),
       accelerator: store.config.shortcuts.input || undefined,
       click: openInput,
+    },
+    {
+      label: t("截图翻译"),
+      accelerator: store.config.shortcuts.captureTranslate || undefined,
+      click: () =>
+        void capture(undefined, "captureTranslate").catch((e) =>
+          contextError(e, "capture"),
+        ),
     },
     {
       label: t("框选屏幕文字（OCR）"),
@@ -1521,8 +1530,8 @@ async function dispatchShortcut(id: string) {
     openInput();
     return;
   }
-  if (id === "capture") {
-    await capture();
+  if (id === "capture" || id === "captureTranslate") {
+    await capture(undefined, id);
     return;
   }
   if (id === "clipboard") {
@@ -1587,8 +1596,24 @@ function imageCapture(image: Electron.NativeImage): Capture {
     throw Error(t("图片为空或尺寸过大"));
   return { dataUrl: image.toDataURL(), ...size };
 }
-function openImage(image: Capture, source: "capture" | "image" | "clipboard") {
-  openPanel({ id: randomUUID(), source, text: "", capture: image });
+function openImage(
+  image: Capture,
+  source: "capture" | "image" | "clipboard",
+  translate = false,
+) {
+  openPanel({
+    id: randomUUID(),
+    source,
+    text: "",
+    capture: image,
+    actionId: translate ? "translate" : undefined,
+  });
+}
+function completeCapture(image: Capture, mode: CaptureMode) {
+  activeCapture = null;
+  restoreAfterCapture(false);
+  overlay?.close();
+  openImage(image, "capture", mode === "captureTranslate");
 }
 function restoreAfterCapture(cancelled = true) {
   for (const win of captureHidden) {
@@ -1606,7 +1631,10 @@ function restoreAfterCapture(cancelled = true) {
   captureHidden = [];
   watchPanelFocus();
 }
-async function capture(requester?: BrowserWindow) {
+async function capture(
+  requester?: BrowserWindow,
+  mode: CaptureMode = "capture",
+) {
   if (captureBusy || quitting) return;
   if (!requirePermission("screen")) return;
   shortcutGeneration++;
@@ -1645,12 +1673,10 @@ async function capture(requester?: BrowserWindow) {
       if (result.error) throw Error(result.error);
       if (!result.uri?.startsWith("file:"))
         throw Error(t("截图门户未返回本地图片"));
-      activeCapture = imageCapture(
+      const image = imageCapture(
         nativeImage.createFromPath(fileURLToPath(result.uri)),
       );
-      restoreAfterCapture(false);
-      openImage(activeCapture, "capture");
-      activeCapture = null;
+      completeCapture(image, mode);
       return;
     }
     const display = screen.getDisplayNearestPoint(
@@ -1669,7 +1695,7 @@ async function capture(requester?: BrowserWindow) {
       (sources.length === 1 ? sources[0] : undefined);
     if (!source || source.thumbnail.isEmpty())
       throw Error(t("无法获取屏幕，请检查系统录屏权限"));
-    activeCapture = imageCapture(source.thumbnail);
+    activeCapture = { ...imageCapture(source.thumbnail), mode };
     overlay = createWindow("capture", {
       ...display.bounds,
       // Normal Windows bounds are constrained by the taskbar and thick frame.
@@ -2897,8 +2923,15 @@ async function handle(
       openImage(image, source);
       return;
     }
-    case "capture":
-      return capture(win);
+    case "capture": {
+      const origin = panels.get(win)?.interaction;
+      return capture(
+        win,
+        origin?.source === "capture" && origin.actionId === "translate"
+          ? "captureTranslate"
+          : "capture",
+      );
+    }
     case "captureData":
       return activeCapture;
     case "captureReady":
@@ -2943,10 +2976,7 @@ async function handle(
       const cropped = imageCapture(
         nativeImage.createFromDataURL(activeCapture.dataUrl).crop(rect),
       );
-      activeCapture = null;
-      restoreAfterCapture(false);
-      overlay.close();
-      openImage(cropped, "capture");
+      completeCapture(cropped, activeCapture.mode);
       return;
     }
     case "imageImport": {

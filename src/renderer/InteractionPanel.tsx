@@ -179,6 +179,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   );
   const autoRan = useRef("");
   const autoRecognized = useRef("");
+  const translateAfterOcr = useRef("");
+  const translateImage = !!image && session?.actionId === "translate";
+  const firstTranslationScan =
+    translateImage && !startedOcrProfile && !text.trim();
   const currentJob = useRef("");
   const translationIntent = useRef(0);
   const latestRun = useRef(run);
@@ -254,6 +258,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     pendingInputRead.current = 0;
   }
   function stop() {
+    translateAfterOcr.current = "";
     // Running or retrying the current text or image is a new decision even
     // when pressing Enter or clicking a command produces no input event.
     cancelInputRead();
@@ -508,6 +513,27 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     autoRecognized.current = session.id;
     if (selectedOcr?.kind === "offline") void recognize();
   }, [session?.id]);
+  // Wait for the final OCR text to commit, including the last streamed chunk.
+  // Consume this intent once. Later retries and edits stay in the review flow.
+  useLayoutEffect(() => {
+    if (
+      !session ||
+      session.id !== translateAfterOcr.current ||
+      kind !== "ocr" ||
+      phase !== "done"
+    )
+      return;
+    translateAfterOcr.current = "";
+    const translate = enabled.find((action) => action.id === "translate");
+    if (
+      translate &&
+      selectedOcr &&
+      text.trim() &&
+      !overLimit &&
+      session.id === sessionId.current
+    )
+      void run(translate);
+  }, [phase, kind, session?.id]);
   useEffect(() => {
     const element = sourceText.current;
     if (!element) {
@@ -717,6 +743,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   async function recognize(refresh = false, profileId = ocrProfile) {
     if (!image) return;
     stop();
+    if (firstTranslationScan && session && !refresh)
+      translateAfterOcr.current = session.id;
     setStartedOcrProfile(profileId);
     setKind("ocr");
     setActiveAction(null);
@@ -1242,7 +1270,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       : actionLabel(activeAction)
     : image
       ? session?.source === "capture"
-        ? t("屏幕取词")
+        ? translateImage
+          ? t("截图翻译")
+          : t("屏幕取词")
         : t("图片取词")
       : missingSelection
         ? t("选取文字")
@@ -1532,7 +1562,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                           onClick={() => void recognize()}
                         >
                           <ScanLine size={14} />
-                          {t("识别文字")}
+                          {firstTranslationScan
+                            ? t("识别并翻译")
+                            : t("识别文字")}
                         </button>
                       )}
                       {!ocrPreview && phase === "done" && !text.trim() && (

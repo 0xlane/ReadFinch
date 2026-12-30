@@ -870,6 +870,11 @@
           "type": "string",
           "maxLength": 100
         },
+        "captureTranslate": {
+          "default": "",
+          "type": "string",
+          "maxLength": 100
+        },
         "capture": {
           "type": "string",
           "maxLength": 100
@@ -882,6 +887,7 @@
       "required": [
         "input",
         "selection",
+        "captureTranslate",
         "capture",
         "clipboard"
       ],
