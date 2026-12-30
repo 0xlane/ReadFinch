@@ -37,6 +37,12 @@ jobs:
       - name: Exercise the macOS selection toolbar
         if: runner.os == 'macOS'
         run: node scripts/toolbar-smoke.mjs --verify-only
+      - name: Exercise the v1.3 profile upgrade, reading tools and result recall on macOS
+        if: runner.os == 'macOS'
+        run: |
+          node scripts/profile-upgrade-smoke.mjs
+          npm run test:reading
+          npm run test:results
       - run: npm run test:ocr
       - uses: actions/upload-artifact@v4
         with:

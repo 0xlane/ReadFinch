@@ -5,7 +5,7 @@ import type { ConfigBackup } from "../shared/api";
 const previous = "config.json.bak";
 const unavailable = "备份已更改或移除。请刷新列表后重试。";
 const pattern =
-  /^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z-(before-import|before-restore|before-download|conflict-local|conflict-remote|external-local)-[0-9a-f]{6}\.json$/;
+  /^(\d{4}-\d{2}-\d{2}T\d{2})-(\d{2})-(\d{2})-(\d{3})Z-(before-upgrade|before-import|before-restore|before-download|conflict-local|conflict-remote|external-local)-[0-9a-f]{6}\.json$/;
 
 async function info(file: string) {
   try {

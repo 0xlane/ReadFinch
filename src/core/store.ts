@@ -14,6 +14,7 @@ import type { ConfigBackup, ConfigRecovery } from "../shared/api";
 import {
   defaultConfig,
   mergeConfig,
+  NewerConfigError,
   parseConfig,
   type CredentialMove,
   type Config,
@@ -103,6 +104,9 @@ export class ConfigStore {
       this.value = this.readConfig(raw);
       this.persisted = raw;
     } catch (e) {
+      // A downgrade is not corruption. Never replace a newer profile with
+      // older preferences (in particular, older application exclusions).
+      if (e instanceof NewerConfigError) throw e;
       if ((e as NodeJS.ErrnoException).code === "ENOENT") {
         this.value = this.normalize(defaultConfig(this.preferredLanguages()));
         await this.persist(JSON.stringify(this.value, null, 2));
@@ -116,7 +120,8 @@ export class ConfigStore {
           await readFile(this.file + ".bak", "utf8"),
         );
         this.recovery = { source: "backup", originalFile };
-      } catch {
+      } catch (error) {
+        if (error instanceof NewerConfigError) throw error;
         this.value = this.normalize(defaultConfig(this.preferredLanguages()));
         // The user's exclusions are unavailable. Leave automatic reads off
         // until they can review the list or restore a working configuration.
@@ -144,8 +149,15 @@ export class ConfigStore {
               targetLanguage: this.value.defaults.targetLanguage,
             },
           };
+      const serialized = JSON.stringify(upgraded, null, 2) + "\n";
+      // Leave a large but valid legacy file readable on the next launch.
+      // A later explicit save will run the normal size check.
+      if (Buffer.byteLength(serialized) > 2_000_000) return;
+      // A subsequent autosave rotates .bak. Keep the exact pre-upgrade file
+      // independently, without re-parsing it through the current schema.
+      if (persistUpgrade) await this.writeBackup("before-upgrade", raw);
       await atomicWrite(this.file + ".bak", raw);
-      await this.persist(JSON.stringify(upgraded, null, 2) + "\n");
+      await this.persist(serialized);
     }
   }
   private prepare(input: unknown) {
@@ -227,15 +239,21 @@ export class ConfigStore {
     return task;
   }
   async backup(
-    label: Exclude<ConfigBackup["source"], "previous">,
+    label: Exclude<ConfigBackup["source"], "previous" | "before-upgrade">,
     value: Config = this.config,
+  ) {
+    return this.writeBackup(label, JSON.stringify(parseConfig(value), null, 2));
+  }
+  private async writeBackup(
+    label: Exclude<ConfigBackup["source"], "previous">,
+    raw: string,
   ) {
     const file = path.join(
       this.dir,
       "backups",
       `${new Date().toISOString().replace(/[:.]/g, "-")}-${label}-${randomUUID().slice(0, 6)}.json`,
     );
-    await atomicWrite(file, JSON.stringify(parseConfig(value), null, 2));
+    await atomicWrite(file, raw);
     return file;
   }
 }

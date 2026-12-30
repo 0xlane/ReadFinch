@@ -156,6 +156,7 @@ export type ConfigBackup = {
   savedAt: number;
   source:
     | "previous"
+    | "before-upgrade"
     | "before-import"
     | "before-restore"
     | "before-download"

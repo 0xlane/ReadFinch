@@ -12,6 +12,10 @@ import {
   cleanupLines,
 } from "../src/shared/config";
 import { ConfigStore, digest, readJson } from "../src/core/store";
+import {
+  listConfigBackups,
+  readConfigBackup,
+} from "../src/core/config-backups";
 test("a UTF-8 BOM never resets valid desktop preferences or hides a working backup", async () => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "readfinch-bom-"));
   const store = new ConfigStore(dir);
@@ -204,15 +208,17 @@ test("v17 profiles keep a byte-for-byte backup and respect both opt-outs after r
   );
   const old: any = defaultConfig(["zh-CN"]);
   old.schemaVersion = 17;
+  delete old.selection.toolbarPosition;
   delete old.defaults.secondaryLanguage;
   delete old.shortcuts.lastResult;
   old.shortcuts.input = "Ctrl+Alt+I";
-  const original = JSON.stringify(old, null, 2) + "\n";
+  const original = "\uFEFF" + JSON.stringify(old) + "\r\n";
   const store = new ConfigStore(dir);
   await writeFile(store.file, original);
   await store.init();
   const upgraded = JSON.parse(await readFile(store.file, "utf8"));
   assert.equal(upgraded.schemaVersion, 18);
+  assert.equal(upgraded.selection.toolbarPosition, "auto");
   assert.deepEqual(upgraded.defaults, {
     ...old.defaults,
     secondaryLanguage: "English",
@@ -228,4 +234,36 @@ test("v17 profiles keep a byte-for-byte backup and respect both opt-outs after r
   const restarted = new ConfigStore(dir);
   await restarted.init();
   assert.deepEqual(restarted.config, upgraded);
+  const backups = (await listConfigBackups(dir)).filter(
+    (item) => item.source === "before-upgrade",
+  );
+  assert.equal(backups.length, 1);
+  const { raw } = await readConfigBackup(dir, backups[0]);
+  assert.equal(raw, original);
+  assert.equal(
+    restarted.previewImport(raw, backups[0]).config.schemaVersion,
+    18,
+  );
+  assert.notEqual(await readFile(store.file + ".bak", "utf8"), original);
+});
+
+test("opening a newer profile leaves it and the rolling backup untouched", async () => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "readfinch-newer-"));
+  const store = new ConfigStore(dir);
+  const current = defaultConfig();
+  const future = JSON.stringify({
+    ...current,
+    schemaVersion: current.schemaVersion + 1,
+    extraPreference: true,
+  });
+  const backup = JSON.stringify(current);
+  await writeFile(store.file, future);
+  await writeFile(store.file + ".bak", backup);
+  await assert.rejects(store.init(), /更新版本/);
+  assert.equal(await readFile(store.file, "utf8"), future);
+  assert.equal(await readFile(store.file + ".bak", "utf8"), backup);
+  assert.deepEqual((await readdir(dir)).sort(), [
+    "config.json",
+    "config.json.bak",
+  ]);
 });

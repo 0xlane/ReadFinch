@@ -51,6 +51,13 @@ jobs:
       - name: Verify native macOS panel loading and shutdown
         if: runner.os == 'macOS'
         run: node .github/scripts/retry-network.mjs node scripts/macos-panel-smoke.mjs
+      - name: Exercise profile upgrade and reading panels on both Mac architectures
+        if: runner.os == 'macOS'
+        run: |
+          node scripts/profile-upgrade-smoke.mjs
+          node --import tsx scripts/panel-keys-smoke.mjs
+          npm run test:reading
+          npm run test:results
       - run: npm run test:ocr
       - name: Build platform packages
         env:

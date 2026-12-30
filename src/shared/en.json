@@ -588,6 +588,8 @@
   "合并不会更改当前配置。替换前会先备份。": "Merging would leave your settings unchanged. Replacing them creates a backup first.",
   "恢复预览 · schema v": "Restore preview · schema v",
   "上次保存前": "Previous save",
+  "配置升级前": "Before configuration upgrade",
+  "此配置来自更新版本的伴读雀。请升级应用后再打开，原文件已保留。": "This configuration requires a newer version of ReadFinch. Update the app to open it. The original file has been preserved.",
   "导入前": "Before import",
   "恢复前": "Before restore",
   "下载远程配置前": "Before downloading remote settings",

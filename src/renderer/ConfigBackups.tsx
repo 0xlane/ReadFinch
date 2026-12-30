@@ -6,6 +6,7 @@ import "./config-backups.css";
 
 const sources: Record<ConfigBackup["source"], string> = {
   previous: "上次保存前",
+  "before-upgrade": "配置升级前",
   "before-import": "导入前",
   "before-restore": "恢复前",
   "before-download": "下载远程配置前",

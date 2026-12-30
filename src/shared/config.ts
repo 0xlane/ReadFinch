@@ -800,6 +800,8 @@ function assignedShortcuts(
   );
 }
 
+export class NewerConfigError extends Error {}
+
 export function parseConfig(
   raw: unknown,
   moves: CredentialMove[] = [],
@@ -814,6 +816,16 @@ export function parseConfig(
       throw Error("JSON 格式无效，原配置未修改");
     }
   }
+  if (
+    candidate &&
+    typeof candidate === "object" &&
+    "schemaVersion" in candidate &&
+    typeof candidate.schemaVersion === "number" &&
+    candidate.schemaVersion > ConfigSchema.shape.schemaVersion.value
+  )
+    throw new NewerConfigError(
+      t("此配置来自更新版本的伴读雀。请升级应用后再打开，原文件已保留。"),
+    );
   if (
     candidate &&
     typeof candidate === "object" &&
