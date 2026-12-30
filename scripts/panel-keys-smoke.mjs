@@ -16,9 +16,11 @@ for (const id of Object.keys(config.shortcuts)) config.shortcuts[id] = "";
 for (const action of config.actions) action.shortcut = "";
 
 let requests = 0;
+const prompts = [];
 const server = createServer(async (req, res) => {
-  for await (const chunk of req) {
-  } // drain the fixture request
+  let body = "";
+  for await (const chunk of req) body += chunk;
+  prompts.push(JSON.stringify(JSON.parse(body).messages));
   const answer = "测试回复 " + ++requests;
   res.writeHead(200, { "Content-Type": "text/event-stream" });
   res.end(
@@ -61,6 +63,7 @@ try {
   const command = (id) => panel.locator('[data-panel-command="' + id + '"]');
   const field = panel.locator(".source-editor");
   await field.fill("The library opens early on weekdays.");
+  await press("l");
   await press("r");
   await press("s");
   assert.equal(requests, 0);
@@ -122,6 +125,32 @@ try {
   await press("r");
   await panel.getByText("测试回复 2", { exact: true }).waitFor();
   assert.equal(requests, 2);
+  await command("reverse").waitFor();
+  const target = panel.locator(".rf-header .language-select");
+  const originalLanguage = await target.inputValue();
+  await press("l");
+  await panel.getByText("测试回复 3", { exact: true }).waitFor();
+  await command("reverse").waitFor();
+  assert.equal(
+    await panel.locator(".rf-source-text").textContent(),
+    "测试回复 2",
+  );
+  assert.match(prompts.at(-1), /测试回复 2/);
+  assert.doesNotMatch(prompts.at(-1), /The library opens/);
+  assert.equal(await target.inputValue(), "English");
+  await press("l");
+  await panel.getByText("测试回复 2", { exact: true }).waitFor();
+  assert.equal(await target.inputValue(), originalLanguage);
+  assert.equal(
+    await panel.locator(".rf-source-text").textContent(),
+    "The library opens early on weekdays.",
+  );
+  assert.equal(requests, 3);
+  const defaults = await main.evaluate(
+    async () => (await window.readfinch.call("snapshot")).config.defaults,
+  );
+  assert.equal(defaults.sourceLanguage, config.defaults.sourceLanguage);
+  assert.equal(defaults.targetLanguage, config.defaults.targetLanguage);
   await press("w");
   const visible = () =>
     app.evaluate(({ BrowserWindow }) =>
@@ -135,7 +164,7 @@ try {
   assert.equal(await visible(), false);
   assert.deepEqual(errors, []);
   console.log(
-    "Panel keys passed. Draft, IME, repeat, modal, reading size, pin, speech, note, refresh, close.",
+    "Panel keys passed. Draft, IME, repeat, modal, reading size, pin, speech, note, refresh, reverse, restore, close.",
   );
 } finally {
   await app.close();

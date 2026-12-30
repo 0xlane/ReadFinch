@@ -4,6 +4,7 @@ import { isComposing } from "./keyboard";
 export const panelKeys = {
   retry: "R",
   save: "S",
+  reverse: "L",
   read: "P",
   pin: "Shift+P",
   close: "W",
@@ -71,7 +72,7 @@ export function handlePanelCommand(
       )
     )
       return;
-    if (dirty && (command === "save" || command === "retry")) return;
+    if (dirty && command !== "read") return;
   }
   const selector = `button[data-panel-command="${command}"]`;
   if (command === "read" && !event.repeat && !document.querySelector(selector))

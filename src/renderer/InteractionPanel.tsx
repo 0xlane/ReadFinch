@@ -12,6 +12,7 @@ import {
   selectReadingBlock,
 } from "./keyboard";
 import { handlePanelCommand, panelButton } from "./panel-shortcuts";
+import { reverseLanguages } from "./reverse-languages";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
 import { PanelTextArea } from "./PanelTextArea";
@@ -47,6 +48,7 @@ import {
   ChevronUp,
   PanelTop,
   GripHorizontal,
+  ArrowLeftRight,
 } from "lucide-react";
 import type { EventMap, Interaction, Snapshot, Capture } from "../shared/api";
 import type { Action } from "../shared/config";
@@ -160,6 +162,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     thinking: ThinkingState | null;
     note: Omit<NoteInput, "result">;
     suggestionId?: string;
+    reverse?: { image: Capture | null };
     savedNote: string;
   } | null>(null);
   const [showImage, setShowImage] = useState(true);
@@ -408,7 +411,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           if (completed && replacementOcr.current)
             flushSync(() => setPhase(outcome));
           else setPhase(outcome);
-          if (completed) setPrevious(null);
+          if (completed) setPrevious((old) => (old?.reverse ? old : null));
           if (event.kind === "ocr") finishOcr(completed);
           setThinking((value) => finishThinking(value, outcome));
           setError(
@@ -592,6 +595,25 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     setOcrProfile(cfg.defaults.ocrProfileId);
   }, [selectedOcr?.id, cfg.defaults.ocrProfileId, kind, running]);
 
+  function completedCard() {
+    if (
+      phase !== "done" ||
+      !activeAction ||
+      !submitted ||
+      !result ||
+      !noteDraft.current
+    )
+      return null;
+    return {
+      action: activeAction,
+      submitted,
+      result,
+      thinking,
+      note: noteDraft.current,
+      suggestionId: suggestions?.id,
+      savedNote,
+    };
+  }
   async function run(
     action: Action,
     override?: string | ModelRef,
@@ -670,16 +692,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       (!switching && !retrying && phase !== "setup")
     ) {
       setPrevious(null);
-    } else if (phase === "done" && result && noteDraft.current) {
-      setPrevious({
-        action: activeAction,
-        submitted,
-        result,
-        thinking,
-        note: noteDraft.current,
-        suggestionId: suggestions?.id,
-        savedNote,
-      });
+    } else if (
+      phase === "done" &&
+      !(previous?.reverse && retrying && !switching)
+    ) {
+      setPrevious(completedCard());
     }
     noteDraft.current = null;
     setInputProvider(null);
@@ -1167,10 +1184,58 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     if (ocrInput) void recognize(true);
     else if (activeAction) void run(activeAction, undefined, undefined, true);
   }
+  const reversePair = reverseLanguages(
+    sourceLanguage,
+    detectedLanguage,
+    target,
+  );
+  const reverseLabel = previous?.reverse ? t("返回原译文") : t("反向翻译");
+  function reverseTranslation() {
+    if (
+      !session ||
+      session.id !== sessionId.current ||
+      hasEdits ||
+      editing ||
+      running
+    )
+      return;
+    if (previous?.reverse) return restoreResult();
+    const card = completedCard();
+    if (
+      !reversePair ||
+      !card ||
+      card.action.id !== "translate" ||
+      blocked ||
+      !output.trim() ||
+      output.length > MAX_INPUT_LENGTH
+    )
+      return;
+    const reverse = { image };
+    // Swap the displayed pair locally, keeping the user's automatic defaults.
+    // The original context and screenshot belong to the first direction only.
+    stopSpeaking();
+    flushSync(() => {
+      setText(output);
+      setContext("");
+      setImage(null);
+      setSourceLanguage(reversePair.source);
+      setTarget(reversePair.target);
+    });
+    void latestRun.current(card.action, undefined, reversePair.target);
+    setPrevious({ ...card, reverse });
+  }
   function restoreResult() {
     if (!previous || !session || hasEdits || session.id !== sessionId.current)
       return;
     stop();
+    if (previous.reverse) {
+      stopSpeaking();
+      setText(previous.submitted.text);
+      setContext(previous.submitted.context);
+      setSourceLanguage(previous.submitted.sourceLanguage);
+      setTarget(previous.submitted.targetLanguage);
+      setImage(previous.reverse.image);
+    }
     setActiveAction(previous.action);
     setSubmitted(previous.submitted);
     setProviderId(previous.submitted.providerId);
@@ -1203,9 +1268,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       <button
         className="text-button"
         title={actionLabel(previous.action)}
+        {...(previous.reverse ? panelButton("reverse", reverseLabel) : {})}
         onClick={restoreResult}
       >
-        {t("恢复上次结果")}
+        {previous.reverse ? reverseLabel : t("恢复上次结果")}
       </button>
     );
   const resultNotice = working && phase !== "setup";
@@ -1893,6 +1959,29 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       text={output}
                     />
                   )}
+                  {activeAction.id === "translate" &&
+                    phase === "done" &&
+                    !hasEdits &&
+                    !editing &&
+                    (previous?.reverse ||
+                      (reversePair &&
+                        !blocked &&
+                        output.trim() &&
+                        output.length <= MAX_INPUT_LENGTH)) && (
+                      <button
+                        type="button"
+                        className="icon-button"
+                        aria-label={reverseLabel}
+                        {...panelButton("reverse", reverseLabel)}
+                        onClick={reverseTranslation}
+                      >
+                        {previous?.reverse ? (
+                          <RotateCcw size={15} />
+                        ) : (
+                          <ArrowLeftRight size={16} />
+                        )}
+                      </button>
+                    )}
                   {phase === "done" && currentCommand && noteDraft.current && (
                     <button
                       className={

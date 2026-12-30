@@ -1,10 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { reverseLanguages } from "../src/renderer/reverse-languages";
 import {
   panelCommand,
   panelKeyLabel,
   panelKeys,
 } from "../src/renderer/panel-shortcuts";
+
+test("reverse translation uses the actual direction and never guesses an unknown source", () => {
+  assert.deepEqual(reverseLanguages("auto", "en", "简体中文"), {
+    source: "简体中文",
+    target: "English",
+  });
+  assert.deepEqual(reverseLanguages("auto", "zh", "English"), {
+    source: "English",
+    target: "简体中文",
+  });
+  assert.deepEqual(reverseLanguages("繁體中文", "en", "zh-CN"), {
+    source: "简体中文",
+    target: "繁體中文",
+  });
+  assert.equal(reverseLanguages("auto", undefined, "English"), undefined);
+  assert.equal(reverseLanguages("auto", "und", "English"), undefined);
+  assert.equal(reverseLanguages("auto", "en", "English"), undefined);
+});
 
 function press(key: string, options: Partial<KeyboardEvent> = {}, mac = false) {
   return panelCommand(
@@ -17,6 +36,7 @@ function press(key: string, options: Partial<KeyboardEvent> = {}, mac = false) {
     mac,
   );
 }
+
 test("panel actions distinguish speech from pin and leave other modifiers alone", () => {
   for (const mac of [false, true]) {
     for (const [command, key] of Object.entries(panelKeys)) {

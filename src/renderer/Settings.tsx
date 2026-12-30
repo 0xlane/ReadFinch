@@ -1244,6 +1244,7 @@ export function Settings({
                         retry: t("重新生成或重新识别"),
                         save: t("保存或查看笔记"),
                         read: t("朗读原文或停止"),
+                        reverse: t("反向翻译或返回原译文"),
                         pin: t("置顶或取消置顶"),
                         close: t("收起浮窗"),
                         larger: t("放大阅读字号"),
