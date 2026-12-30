@@ -12,7 +12,41 @@ import {
   signingTool,
 } from "./macos-signing.mjs";
 
+function verifyDeploymentTarget(app) {
+  const contents = path.join(app, "Contents");
+  const minimum = run("/usr/bin/plutil", [
+    "-extract",
+    "LSMinimumSystemVersion",
+    "raw",
+    "-o",
+    "-",
+    path.join(contents, "Info.plist"),
+  ]).trim();
+  const normalized = (version) => version.replace(/(\.0)+$/, "");
+  for (const file of [
+    "MacOS/ReadFinch",
+    "Resources/native/bin/readfinch-selection",
+    "Resources/native/bin/readfinch-updater",
+    "Resources/native/bin/readfinch-panel.node",
+  ]) {
+    const info = run("/usr/bin/xcrun", [
+      "vtool",
+      "-show-build",
+      path.join(contents, file),
+    ]);
+    const version = info.match(/^\s*minos\s+([\d.]+)/m)?.[1];
+    if (!version || normalized(version) !== normalized(minimum))
+      throw Error(
+        `${file} targets macOS ${version ?? "unknown"}, expected ${minimum} from Info.plist`,
+      );
+  }
+  console.log(
+    `Verified macOS ${minimum} for ReadFinch and its three native components.`,
+  );
+}
+
 export async function verifyIdentity(app, { trustedCI = false } = {}) {
+  if (trustedCI) verifyDeploymentTarget(app);
   const certificate = await readFile(publicCertificate, "utf8");
   const expected = fingerprint(certificate);
   const temp = await mkdtemp(path.join(tmpdir(), "readfinch-signature-check-"));

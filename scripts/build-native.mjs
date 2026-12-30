@@ -56,6 +56,9 @@ if (process.platform === "win32") {
     { stdio: "inherit" },
   );
 } else if (process.platform === "darwin") {
+  // Match Electron's deployment target independently of the CI host OS.
+  const arch = process.arch === "arm64" ? "arm64" : "x86_64";
+  const target = ["-target", `${arch}-apple-macosx13.0`];
   const headers = path.join(
     path.dirname(path.dirname(realpathSync(process.execPath))),
     "include/node",
@@ -67,6 +70,7 @@ if (process.platform === "win32") {
   execFileSync(
     "clang++",
     [
+      ...target,
       "-std=c++17",
       "-fobjc-arc",
       "-dynamiclib",
@@ -87,6 +91,7 @@ if (process.platform === "win32") {
   execFileSync(
     "swiftc",
     [
+      ...target,
       "native/macos/SelectionBridge.swift",
       "native/macos/SelectionReading.swift",
       "-o",
@@ -97,6 +102,7 @@ if (process.platform === "win32") {
   execFileSync(
     "swiftc",
     [
+      ...target,
       "native/macos/UpdateInstaller.swift",
       "native/macos/UpdateHelper.swift",
       "-o",
