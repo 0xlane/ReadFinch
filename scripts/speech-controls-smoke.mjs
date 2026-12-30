@@ -18,6 +18,7 @@ let translation = phrase;
 const speech = [];
 const errors = [];
 let translations = 0;
+let detections = 0;
 let rejectSpeech = false;
 const server = createServer(async (req, res) => {
   let raw = "";
@@ -34,6 +35,13 @@ const server = createServer(async (req, res) => {
     res.on("close", () => {
       entry.cancelled = !res.writableEnded;
     });
+    return;
+  }
+  const { messages } = JSON.parse(raw);
+  if (messages[0].content.startsWith("Identify the language")) {
+    detections++;
+    res.writeHead(200, { "content-type": "application/json" });
+    res.end(JSON.stringify({ choices: [{ message: { content: "zh-TW" } }] }));
     return;
   }
   translations++;
@@ -585,10 +593,47 @@ try {
   console.log(
     "A single speech error stays visible in previews, the editor and saved notes",
   );
-  assert.deepEqual(errors, []);
   console.log(
     "Speech and copy errors stay visible without covering a long translation or moving away from the source",
   );
+  rejectSpeech = false;
+  await main.evaluate(async () => {
+    const { config, revision } = await window.readfinch.call("snapshot");
+    config.defaults.sourceLanguage = "auto";
+    config.languageDetection = {
+      mode: "llm",
+      providerId: config.defaults.textProfileId,
+    };
+    config.tts.languageVoices["zh-TW"] = "api:onyx";
+    await window.readfinch.call("saveConfig", { config, revision });
+    await window.readfinch.call("panelOpen", {
+      source: "empty",
+      actionId: "translate",
+    });
+  });
+  await editor.fill("這段原文使用臺灣的繁體中文。");
+  await editor.press("Enter");
+  await button(panel, "重新生成").waitFor();
+  await button(panel, "展开原文").click();
+  const readSource = async (expected) => {
+    const index = speech.length;
+    await button(source, "朗读").click();
+    await until(() => speech.length === index + 1, "source voice");
+    assert.equal(speech[index].voice, expected);
+    await button(source, "停止朗读").click();
+    await until(() => speech[index].cancelled, "stop original");
+  };
+  await readSource("onyx");
+  await button(source, "编辑原文").click();
+  await editor.fill("我正在编辑简体中文草稿。");
+  await readSource("nova");
+  await editor.press("Escape");
+  await readSource("onyx");
+  assert.equal(detections, 1);
+  console.log(
+    "The detected voice follows the submitted source without sending edits to the model.",
+  );
+  assert.deepEqual(errors, []);
 } catch (error) {
   await panel
     ?.screenshot({ path: path.join(dir, "failure.png") })

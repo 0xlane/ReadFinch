@@ -1596,7 +1596,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <Speak
                     text={text}
                     language={
-                      sourceLanguage === "auto" ? undefined : sourceLanguage
+                      sourceLanguage === "auto"
+                        ? detectedLanguage
+                        : sourceLanguage
                     }
                   />
                   {editControls(15)}
