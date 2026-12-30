@@ -225,8 +225,17 @@ try {
   check(
     "Direct translation and dictionary use a fresh key-press selection even with automatic toolbar disabled (selection/keypress callbacks are fixtures)",
   );
+  const beforeMiss = await call(panel, "interactionGet");
   await trigger("action:translate", undefined);
-  await panel.getByText("未读到选中文字", { exact: true }).waitFor();
+  const notice = panel.locator(".reading-notice");
+  await notice.getByRole("button", { name: "框选文字" }).waitFor();
+  assert.match(await notice.innerText(), /未读到选中文字/);
+  assert.equal((await call(panel, "interactionGet")).id, beforeMiss.id);
+  assert.ok(
+    await panel
+      .getByRole("heading", { name: "keyboard", exact: true })
+      .isVisible(),
+  );
   assert.equal(requests.length, 2);
   check("Missing fresh selection cannot submit cached text or start OCR");
   await trigger("selection", "Open only the action menu.");
@@ -250,15 +259,16 @@ try {
     (await call(main, "snapshot")).config.actions[0].shortcut,
     translationKey,
   );
-  await record("翻译快捷键", "Control+Alt+F9");
+  const replacementKey = isolated ? "Control+Alt+Shift+F1" : "Control+Alt+F9";
+  await record("翻译快捷键", replacementKey);
   await waitFor(
     async () =>
       (await call(main, "snapshot")).config.actions[0].shortcut ===
-      "Control+Alt+F9",
+      replacementKey,
     "autosaved translation shortcut",
   );
   assert.equal(await isRegistered(translationKey), false);
-  assert.equal(await isRegistered("Control+Alt+F9"), true);
+  assert.equal(await isRegistered(replacementKey), true);
   check(
     "Recorder suspends OS shortcuts, Esc preserves the binding, and changes autosave and replace the old OS registration",
   );
@@ -268,9 +278,9 @@ try {
     .waitFor();
   assert.equal(
     (await call(main, "snapshot")).config.actions[0].shortcut,
-    "Control+Alt+F9",
+    replacementKey,
   );
-  await record("翻译快捷键", "Control+Alt+F9");
+  await record("翻译快捷键", replacementKey);
   await main.locator(".alert.error").waitFor({ state: "hidden" });
   await record("词典快捷键", "Backspace");
   await waitFor(
@@ -297,6 +307,57 @@ try {
   });
   check(
     "Duplicate combinations keep the last valid binding; clearing an action or OCR entry shortcut unregisters it after autosave",
+  );
+
+  const { captureTranslate, captureCopy, clipboard } = initial.config.shortcuts;
+  const clipboardLabel = "剪贴板翻译快捷键";
+  await record(clipboardLabel, captureTranslate);
+  await main
+    .getByText(
+      /剪贴板翻译.*截图翻译.*快捷键冲突|截图翻译.*剪贴板翻译.*快捷键冲突/,
+    )
+    .waitFor();
+  assert.equal(
+    (await call(main, "snapshot")).config.shortcuts.clipboardTranslate,
+    "",
+  );
+  assert.equal(await isRegistered(captureTranslate), true);
+  await record(clipboardLabel, "Escape");
+  await record("静默截图 OCR快捷键", "Backspace");
+  await waitFor(
+    async () =>
+      !(await isRegistered(captureCopy)) &&
+      (await call(main, "snapshot")).config.shortcuts.captureCopy === "",
+    "silent copy disabled",
+  );
+  await record(clipboardLabel, captureCopy);
+  await waitFor(
+    async () =>
+      (await isRegistered(captureCopy)) &&
+      (await call(main, "snapshot")).config.shortcuts.clipboardTranslate ===
+        captureCopy,
+    "clipboard translation enabled",
+  );
+  assert.equal(await isRegistered(clipboard), true);
+  await record(clipboardLabel, "Backspace");
+  await waitFor(
+    async () => !(await isRegistered(captureCopy)),
+    "clipboard translation disabled",
+  );
+  await record("静默截图 OCR快捷键", captureCopy);
+  await waitFor(
+    async () =>
+      (await isRegistered(captureCopy)) &&
+      (await call(main, "snapshot")).config.shortcuts.captureCopy ===
+        captureCopy,
+    "silent copy restored",
+  );
+  assert.equal(
+    (await call(main, "snapshot")).config.shortcuts.clipboardTranslate,
+    "",
+  );
+  check(
+    "Screen translation rejects collisions and clipboard translation can reuse a cleared key without changing clipboard review",
   );
 
   await record("翻译快捷键", translationKey);
@@ -341,12 +402,12 @@ try {
       .inputValue(),
     "",
   );
-  await record("快捷键自定义指令快捷键", "Control+Alt+F10");
+  const customKey = isolated ? "Control+Alt+Shift+F2" : "Control+Alt+F10";
+  await record("快捷键自定义指令快捷键", customKey);
   await waitFor(
     async () =>
       (await call(main, "snapshot")).config.actions.some(
-        (a) =>
-          a.name === "快捷键自定义指令" && a.shortcut === "Control+Alt+F10",
+        (a) => a.name === "快捷键自定义指令" && a.shortcut === customKey,
       ),
     "custom shortcut saved",
   );
@@ -354,14 +415,14 @@ try {
     (action) => action.name === "快捷键自定义指令",
   );
   assert.ok(custom);
-  assert.equal(custom.shortcut, "Control+Alt+F10");
+  assert.equal(custom.shortcut, customKey);
   await trigger("action:" + custom.id, "custom shortcut selection");
   await waitFor(() => requests.length === 3, "custom action request");
   assert.match(JSON.stringify(requests.at(-1)), /custom shortcut selection/);
   await editConfig((config) => {
     config.actions.find((action) => action.id === custom.id).enabled = false;
   });
-  assert.equal(await isRegistered("Control+Alt+F10"), false);
+  assert.equal(await isRegistered(customKey), false);
   check(
     "Duplicating an action clears its shortcut; custom bindings autosave and unregister when disabled",
   );
