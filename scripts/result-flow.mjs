@@ -186,6 +186,10 @@ try {
     .locator(".translation-languages")
     .screenshot({ path: path.join(dir, "languages.png") });
   assert.equal(await secondary.inputValue(), "English");
+  await main
+    .locator("#secondaryLanguage small")
+    .filter({ hasText: "简体中文 → 英语" })
+    .waitFor();
   assert.equal(await secondary.locator('option[value="简体中文"]').count(), 0);
   await primary.selectOption("English");
   assert.equal(await secondary.inputValue(), "简体中文");
@@ -205,6 +209,10 @@ try {
   await done(panel, "Answer-English");
   assert.equal(await field(panel, "目标语言").inputValue(), "English");
   await panel.getByText("自动切换", { exact: true }).waitFor();
+  assert.match(
+    await panel.locator(".auto-language").getAttribute("title"),
+    /译为英语/,
+  );
   assert.match(requests[0][1].content, /源语言：zh\n目标语言：English/);
   assert.equal(
     (await api(main, "snapshot")).config.defaults.targetLanguage,

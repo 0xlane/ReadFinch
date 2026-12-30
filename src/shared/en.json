@@ -919,7 +919,7 @@
   "自定义 AI 指令": "Custom AI Commands",
   "编辑划词工具栏中的指令，选择图标、提示词和结果的保存位置。": "Edit selection toolbar commands, choose their icons and prompts, and decide where to save results.",
   "AI 结果缓存": "AI result cache",
-  "相同请求在有效期内复用结果。缓存仅保存在内存中，退出应用后清空。": "Reuse matching answers for a limited time. The cache stays in memory and clears when ReadFinch quits.",
+  "相同请求在有效期内复用结果。缓存只保存在内存中，退出应用或清空缓存也会清除上次结果。": "Reuse matching answers in memory for a limited time. Quitting ReadFinch or clearing the cache also forgets the last result.",
   "启用结果缓存": "Enable result cache",
   "有效时间（分钟）": "Retention (minutes)",
   "缓存时间（分钟）": "Cache duration (minutes)",

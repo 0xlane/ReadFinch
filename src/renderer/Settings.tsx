@@ -69,6 +69,7 @@ import type {
   SettingsLocation,
 } from "../shared/api";
 import { Field, Toggle, LanguageSelect } from "./ui";
+import { languageCaption } from "./language-picker";
 import { LocalNotebook } from "./LocalNotebook";
 import { Actions } from "./Actions";
 import { About } from "./About";
@@ -890,8 +891,8 @@ export function Settings({
                   secondaryLanguage
                     ? t(
                         "{0} → {1}，其他语言 → {0}。仅影响翻译。",
-                        draft.defaults.targetLanguage,
-                        secondaryLanguage,
+                        languageCaption(draft.defaults.targetLanguage),
+                        languageCaption(secondaryLanguage),
                       )
                     : t("原文与目标语言相同时也不自动切换。"),
                 ],
@@ -939,7 +940,7 @@ export function Settings({
                 <h3>{t("AI 结果缓存")}</h3>
                 <p>
                   {t(
-                    "相同请求在有效期内复用结果。缓存仅保存在内存中，退出应用后清空。",
+                    "相同请求在有效期内复用结果。缓存只保存在内存中，退出应用或清空缓存也会清除上次结果。",
                   )}
                 </p>
               </div>

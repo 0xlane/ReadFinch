@@ -2,6 +2,7 @@ import { isTranslationOnly } from "../shared/provider-presets";
 import { withProviderNames } from "../shared/provider-labels";
 import { missingProviderKey } from "../shared/headers";
 import { resultLanguageName } from "../shared/languages";
+import { languageCaption } from "./language-picker";
 import { t, actionLabel } from "../shared/i18n";
 import { stopSpeaking } from "./speech";
 import { CaptureNotice, ReadingNotice, SpeechNotice } from "./ReadingNotice";
@@ -1475,7 +1476,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               className="auto-language"
               title={t(
                 "原文与目标语言相同，已自动译为{0}。",
-                direction.targetLanguage,
+                languageCaption(direction.targetLanguage),
               )}
             >
               {t("自动切换")}
