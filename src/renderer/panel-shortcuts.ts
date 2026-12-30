@@ -1,25 +1,9 @@
 import { currentShortcutPlatform } from "../shared/shortcuts";
+import { panelKeyLabel, panelKeys } from "../shared/panel-shortcuts";
 import { isComposing } from "./keyboard";
-
-export const panelKeys = {
-  retry: "R",
-  save: "S",
-  reverse: "L",
-  read: "P",
-  pin: "Shift+P",
-  close: "W",
-  larger: "+",
-  smaller: "-",
-  reset: "0",
-} as const;
 
 type Command = keyof typeof panelKeys;
 type ButtonCommand = Exclude<Command, "larger" | "smaller" | "reset">;
-
-export function panelKeyLabel(command: Command, mac: boolean) {
-  const key = panelKeys[command];
-  return mac ? "⌘ " + key.replace("Shift+", "⇧ ") : "Ctrl+" + key;
-}
 
 export function panelButton(command: ButtonCommand, title?: string) {
   const mac = currentShortcutPlatform() === "darwin";

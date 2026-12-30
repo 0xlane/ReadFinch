@@ -1,11 +1,29 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { reverseLanguages } from "../src/renderer/reverse-languages";
+import { panelCommand } from "../src/renderer/panel-shortcuts";
 import {
-  panelCommand,
   panelKeyLabel,
   panelKeys,
-} from "../src/renderer/panel-shortcuts";
+  panelShortcutRows,
+} from "../src/shared/panel-shortcuts";
+
+test("each panel shortcut has a unique, stable settings target on both platforms", () => {
+  const win = panelShortcutRows(false);
+  const mac = panelShortcutRows(true);
+  assert.deepEqual(
+    win.map((r) => r.id),
+    mac.map((r) => r.id),
+  );
+  assert.equal(
+    new Set(win.map((r) => r.id)).size,
+    Object.keys(panelKeys).length,
+  );
+  for (const rows of [win, mac]) {
+    assert.ok(rows.every((r) => r.name && r.label));
+    assert.equal(new Set(rows.map((r) => r.label)).size, rows.length);
+  }
+});
 
 test("reverse translation uses the actual direction and never guesses an unknown source", () => {
   assert.deepEqual(reverseLanguages("auto", "en", "简体中文"), {

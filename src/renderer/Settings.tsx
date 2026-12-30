@@ -1,5 +1,5 @@
 import { t, actionLabel } from "../shared/i18n";
-import { panelKeyLabel, panelKeys } from "./panel-shortcuts";
+import { panelShortcutRows } from "../shared/panel-shortcuts";
 import {
   useEffect,
   useState,
@@ -1235,27 +1235,11 @@ export function Settings({
               )}
             </p>
             <div className="shortcut-section-label">{t("浮窗内快捷键")}</div>
-            {(Object.keys(panelKeys) as (keyof typeof panelKeys)[]).map(
-              (key) => (
-                <div className="setting-row shortcut-row" key={key}>
-                  <span>
-                    {
-                      {
-                        retry: t("重新生成或重新识别"),
-                        save: t("保存或查看笔记"),
-                        read: t("朗读原文或停止"),
-                        reverse: t("反向翻译或返回原译文"),
-                        pin: t("置顶或取消置顶"),
-                        close: t("收起浮窗"),
-                        larger: t("放大阅读字号"),
-                        smaller: t("缩小阅读字号"),
-                        reset: t("恢复默认阅读字号"),
-                      }[key]
-                    }
-                  </span>
-                  <kbd>
-                    {panelKeyLabel(key, snapshot.platform.startsWith("darwin"))}
-                  </kbd>
+            {panelShortcutRows(snapshot.platform.startsWith("darwin")).map(
+              ({ id, name, label }) => (
+                <div className="setting-row shortcut-row" key={id} id={id}>
+                  <span>{t(name)}</span>
+                  <kbd>{label}</kbd>
                 </div>
               ),
             )}

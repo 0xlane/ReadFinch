@@ -49,6 +49,30 @@ const mod = process.platform === "darwin" ? "Meta+" : "Control+";
 try {
   const main = await app.firstWindow();
   await main.locator("#root > *").first().waitFor();
+  main.setDefaultTimeout(8000);
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", { tab: "shortcuts" }),
+  );
+  const row = main.locator("#shortcut-panel-reverse");
+  await row.waitFor();
+  assert.equal(
+    await row.locator("kbd").textContent(),
+    mod === "Meta+" ? "⌘ L" : "Ctrl+L",
+  );
+  const search = main.locator(".settings-search input");
+  if (await search.count()) {
+    for (const [query, target] of [
+      ["截图翻译", "captureTranslate"],
+      ["静默截图 OCR", "captureCopy"],
+      ["剪贴板翻译", "clipboardTranslate"],
+      [await row.locator("kbd").textContent(), "panel-reverse"],
+    ]) {
+      await search.fill(query);
+      await main.locator(".settings-search [role=option]").first().waitFor();
+      await search.press("Enter");
+      await main.locator("#shortcut-" + target + ".setting-found").waitFor();
+    }
+  }
   await main.evaluate(() =>
     window.readfinch.call("panelOpen", {
       source: "empty",
@@ -126,6 +150,22 @@ try {
   await panel.getByText("测试回复 2", { exact: true }).waitFor();
   assert.equal(requests, 2);
   await command("reverse").waitFor();
+  const nativePanel = await app.browserWindow(panel);
+  await nativePanel.evaluate((win) => {
+    win.emit("will-resize", {}, win.getBounds());
+    win.setContentSize(320, 460);
+  });
+  await panel.waitForFunction(() => window.innerWidth <= 322);
+  assert.ok(
+    await command("reverse").evaluate((el) => {
+      const toolbar = el.closest(".rf-inline-tools");
+      return (
+        toolbar.scrollWidth <= toolbar.clientWidth + 1 &&
+        toolbar.getBoundingClientRect().right <= window.innerWidth + 1
+      );
+    }),
+    "the result toolbar fits the minimum window width",
+  );
   const target = panel.locator(".rf-header .language-select");
   const originalLanguage = await target.inputValue();
   await press("l");
