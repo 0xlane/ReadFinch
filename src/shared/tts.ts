@@ -129,20 +129,35 @@ const names: Record<string, string> = {
   Deutsch: "de",
   Español: "es",
 };
-export function speechTag(language: string) {
+function speechLocale(language: string) {
   try {
-    return new Intl.Locale(names[language] ?? language.replaceAll("_", "-"))
-      .baseName;
+    return new Intl.Locale(names[language] ?? language.replaceAll("_", "-"));
   } catch {
-    return "und";
+    return new Intl.Locale("und");
   }
+}
+export function speechTag(language: string) {
+  return speechLocale(language).baseName;
 }
 // A preview should use the same script and language as the actual reader.
 export function speechLanguageKeys(locale: Intl.Locale) {
   const keys = new Set([locale.baseName]);
-  if (locale.language === "zh" && locale.baseName !== "zh")
-    keys.add("zh-" + locale.maximize().script);
-  if (locale.language) keys.add(locale.language);
+  const { language, region } = locale;
+  if (!language) return [...keys];
+  let script = locale.script;
+  if (region) {
+    // zh-TW and zh-Hant-TW are equivalent. Never drop an explicit
+    // non-default script (zh-Hans-TW), or infer a region from a script.
+    const regional = new Intl.Locale(language + "-" + region);
+    const expanded = regional.maximize();
+    script ??= expanded.script;
+    if (script === expanded.script) {
+      keys.add(regional.baseName);
+      keys.add(expanded.baseName);
+    }
+  }
+  if (script) keys.add(language + "-" + script);
+  keys.add(language);
   return [...keys];
 }
 export function voiceForLanguage(
@@ -150,9 +165,7 @@ export function voiceForLanguage(
   settings: SpeechConfig,
   language: string,
 ): (VoiceChoice & { assignedLanguage?: string }) | undefined {
-  const tag = speechTag(language);
-  const locale = new Intl.Locale(tag);
-  const base = locale.language;
+  const locale = speechLocale(language);
   for (const key of speechLanguageKeys(locale)) {
     const chosen = voices.find((v) => v.id === settings.languageVoices[key]);
     // A regional tag can use a script or base-language assignment. Settings
@@ -162,16 +175,24 @@ export function voiceForLanguage(
   const fallback = voices.find((v) => v.id === settings.defaultVoice);
   if (fallback) return fallback;
   const local = voices.filter((v) => v.local);
+  const script = locale.maximize().script;
+  let regionMatch: VoiceChoice | undefined;
+  let scriptMatch: VoiceChoice | undefined;
+  let languageMatch: VoiceChoice | undefined;
+  for (const voice of local) {
+    const candidate = speechLocale(voice.lang);
+    if (candidate.baseName === locale.baseName) return voice;
+    if (!locale.language || candidate.language !== locale.language) continue;
+    languageMatch ??= voice;
+    if (candidate.maximize().script !== script) continue;
+    scriptMatch ??= voice;
+    if (locale.region && candidate.region === locale.region)
+      regionMatch ??= voice;
+  }
   return (
-    local.find((v) => speechTag(v.lang) === tag) ??
-    local.find(
-      (v) =>
-        base === "zh" &&
-        new Intl.Locale(speechTag(v.lang)).maximize().script ===
-          locale.maximize().script &&
-        speechTag(v.lang).split("-")[0] === base,
-    ) ??
-    local.find((v) => speechTag(v.lang).split("-")[0] === base) ??
+    regionMatch ??
+    scriptMatch ??
+    languageMatch ??
     local.find((v) => v.preferred) ??
     local[0]
   );

@@ -66,12 +66,19 @@ test("voice routing follows exact, script, base-language and explicit fallback b
 });
 test("speech previews follow regional, script and base rules without duplicates", () => {
   const keys = (tag: string) => speechLanguageKeys(new Intl.Locale(tag));
-  assert.deepEqual(keys("zh-TW"), ["zh-TW", "zh-Hant", "zh"]);
-  assert.deepEqual(keys("zh-HK"), ["zh-HK", "zh-Hant", "zh"]);
-  assert.deepEqual(keys("zh-SG"), ["zh-SG", "zh-Hans", "zh"]);
+  assert.deepEqual(keys("zh-TW"), ["zh-TW", "zh-Hant-TW", "zh-Hant", "zh"]);
+  assert.deepEqual(keys("zh-Hant-TW"), [
+    "zh-Hant-TW",
+    "zh-TW",
+    "zh-Hant",
+    "zh",
+  ]);
+  assert.deepEqual(keys("zh-Hans-TW"), ["zh-Hans-TW", "zh-Hans", "zh"]);
+  assert.deepEqual(keys("zh-HK"), ["zh-HK", "zh-Hant-HK", "zh-Hant", "zh"]);
+  assert.deepEqual(keys("zh-SG"), ["zh-SG", "zh-Hans-SG", "zh-Hans", "zh"]);
   assert.deepEqual(keys("zh-Hant"), ["zh-Hant", "zh"]);
   assert.deepEqual(keys("zh"), ["zh"]);
-  assert.deepEqual(keys("en-GB"), ["en-GB", "en"]);
+  assert.deepEqual(keys("en-GB"), ["en-GB", "en-Latn-GB", "en-Latn", "en"]);
   assert.deepEqual(keys("und"), ["und"]);
 });
 test("voice failures point to the assignment that supplied the voice", () => {
@@ -134,4 +141,46 @@ test("online voices follow the selected protocol and model instead of always lis
       (v) => v.id === "api:marin",
     ),
   );
+});
+
+test("equivalent regional tags share a voice without overriding explicit scripts", () => {
+  const settings = defaultSpeech();
+  const installed = [
+    "en-US",
+    "en-GB",
+    "zh-HK",
+    "zh-TW",
+    "zh-CN",
+    "sr-Cyrl-RS",
+    "sr-Latn",
+  ].map((lang) => ({ id: lang, lang, name: lang, local: true }));
+  const voice = (tag: string) => voiceForLanguage(installed, settings, tag);
+  assert.equal(voice("en-Latn-GB")?.id, "en-GB");
+  assert.equal(voice("zh-Hant-TW")?.id, "zh-TW");
+  assert.equal(voice("zh-Hans-TW")?.id, "zh-CN");
+  assert.equal(voice("sr-Latn-RS")?.id, "sr-Latn");
+  settings.defaultVoice = "en-US";
+  assert.equal(voice("en-Latn-GB")?.id, "en-US");
+  settings.languageVoices = {
+    "en-Latn-GB": "en-GB",
+    en: "en-US",
+    "zh-TW": "zh-TW",
+    "zh-Hant": "zh-HK",
+    "zh-Hans": "zh-CN",
+    "sr-Latn": "sr-Latn",
+    "sr-RS": "sr-Cyrl-RS",
+  };
+  assert.equal(voice("en-GB")?.assignedLanguage, "en-Latn-GB");
+  assert.equal(voice("en-GB")?.id, "en-GB");
+  assert.equal(voice("zh-Hant-TW")?.assignedLanguage, "zh-TW");
+  assert.equal(voice("zh-Hans-TW")?.assignedLanguage, "zh-Hans");
+  assert.equal(voice("sr-Latn-RS")?.assignedLanguage, "sr-Latn");
+  settings.languageVoices["zh-Hant-TW"] = "en-US";
+  assert.equal(voice("zh-Hant-TW")?.id, "en-US");
+  assert.equal(voice("zh-TW")?.assignedLanguage, "zh-TW");
+  settings.languageVoices["zh-Hant-TW"] = "missing";
+  assert.equal(voice("zh-Hant-TW")?.assignedLanguage, "zh-TW");
+  assert.equal(voice("zh-HK")?.assignedLanguage, "zh-Hant");
+  assert.equal(voice("zh-Hant")?.assignedLanguage, "zh-Hant");
+  assert.equal(voice("en")?.assignedLanguage, "en");
 });
