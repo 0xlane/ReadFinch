@@ -4,6 +4,24 @@ import type { Snapshot } from "../shared/api";
 import { t } from "../shared/i18n";
 import "./config-recovery.css";
 
+export function CredentialRecoveryLink({ id }: { id?: string }) {
+  return (
+    <button
+      type="button"
+      id={id}
+      className="text-button credential-link"
+      onClick={() => {
+        const retry = document.getElementById("credential-retry");
+        retry?.focus({ preventScroll: true });
+        retry?.closest("section")?.scrollIntoView({ block: "center" });
+      }}
+    >
+      <TriangleAlert size={14} aria-hidden="true" />
+      {t("凭据暂不可用，前往恢复")}
+    </button>
+  );
+}
+
 export function CredentialRecoveryNotice({
   file,
 }: {
@@ -36,6 +54,7 @@ export function CredentialRecoveryNotice({
         <div className="credential-actions">
           <button
             type="button"
+            id="credential-retry"
             className="text-button"
             disabled={busy}
             onClick={retry}

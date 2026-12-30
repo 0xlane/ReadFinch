@@ -107,6 +107,43 @@ try {
   console.log(
     "Local notes and offline OCR remain usable while account storage is unavailable.",
   );
+  await call("settingsOpen", { tab: "config" });
+  const sync = main.locator("#webdav-settings");
+  await sync.locator(".credential-link").waitFor();
+  assert.equal(await sync.locator('input[type="password"]').count(), 0);
+  assert.ok(await sync.getByRole("button", { name: "测试连接" }).isDisabled());
+  await sync.locator(".credential-link").press("Enter");
+  assert.ok(await retry.evaluate((el) => el === document.activeElement));
+  await call("settingsOpen", { tab: "text" });
+  const key = main.locator("#provider-key");
+  const advanced = main.locator(".provider-advanced");
+  await advanced.locator("summary").click();
+  await advanced.locator(".credential-link").waitFor();
+  assert.equal(await main.locator("input#provider-key").count(), 0);
+  assert.equal(
+    await main.getByRole("textbox", { name: "自定义请求头" }).count(),
+    0,
+  );
+  assert.equal(
+    await main.getByRole("button", { name: "获取模型列表" }).count(),
+    0,
+  );
+  assert.ok(await main.locator("#provider-name").isEditable());
+  await key.click();
+  assert.ok(
+    await retry.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      return (
+        el === document.activeElement &&
+        box.top >=
+          el.closest(".settings-content").getBoundingClientRect().top &&
+        box.bottom <= innerHeight
+      );
+    }),
+  );
+  console.log(
+    "Unavailable credential controls lead to Retry. Regular settings stay editable.",
+  );
   const restored = JSON.stringify({
     [account]: { scope: provider.endpoint, value: "restored-fixture" },
   });
@@ -117,6 +154,13 @@ try {
   assert.equal(state.credentialIssue, undefined);
   assert.ok(state.credentialIds.includes(account));
   assert.ok(!JSON.stringify(state).includes("restored-fixture"));
+  await main.locator("input#provider-key").waitFor();
+  assert.equal(await key.inputValue(), "");
+  await main.getByRole("textbox", { name: "自定义请求头" }).waitFor();
+  assert.equal(await main.locator(".provider-json-error").count(), 0);
+  await call("settingsOpen", { tab: "config" });
+  await sync.locator('input[type="password"]').waitFor();
+  assert.ok(await sync.getByRole("button", { name: "测试连接" }).isEnabled());
   assert.equal(requests, 0);
   await check();
   assert.equal(requests, 1);

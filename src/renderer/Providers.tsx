@@ -49,6 +49,7 @@ import { ProviderCatalog } from "./ProviderCatalog";
 import { useSettingsRail } from "./useSettingsRail";
 import { RailLabel } from "./RailLabel";
 import { FeatureProviders } from "./FeatureProviders";
+import { CredentialRecoveryLink } from "./CredentialRecoveryNotice";
 import { ProviderChangeDialog, type Replacement } from "./ProviderChangeDialog";
 import type { ModelCatalogAccess } from "./ModelPicker";
 import type { useProviderEdits } from "./useProviderEdits";
@@ -66,6 +67,7 @@ type ProviderProps = ModelCatalogAccess & {
   test: (id: string) => Promise<{ durationMs: number }>;
   credentialVersions: Record<string, number>;
   credentialIds: readonly string[];
+  credentialsUnavailable: boolean;
   busy: boolean;
 };
 
@@ -388,6 +390,7 @@ export function Providers(props: ProviderProps) {
       </section>
       <FeatureProviders
         config={config}
+        credentialsUnavailable={props.credentialsUnavailable}
         purposes={purposes}
         onChange={onChange}
         missingKey={missingKey}
@@ -406,6 +409,7 @@ export function Providers(props: ProviderProps) {
 
 function ProviderEditor({
   config,
+  credentialsUnavailable,
   onChange,
   onDraftChange,
   editsFor,
@@ -516,8 +520,15 @@ function ProviderEditor({
           onChange={(e) => change({ description: e.target.value })}
         />
       </Field>
-      {credential("text:" + provider.id, testButton)}
-      {!requiresApiKey(provider) && (
+      {credentialsUnavailable ? (
+        <div className="provider-key-field">
+          <div className="provider-field-heading">API Key</div>
+          <CredentialRecoveryLink id="provider-key" />
+        </div>
+      ) : (
+        credential("text:" + provider.id, testButton)
+      )}
+      {!credentialsUnavailable && !requiresApiKey(provider) && (
         <p className="provider-optional-key">
           {t("不需要身份验证时，可将 API Key 留空。")}
         </p>
@@ -595,14 +606,20 @@ function ProviderEditor({
                 />
               </>
             )}
-            {savedEndpoints[provider.id] === provider.endpoint && (
-              <RequestHeaders
-                expanded={advanced}
-                edit={edits.headers}
-                onChange={() => setHeaderVersion((v) => v + 1)}
-                key={provider.id + "|" + provider.endpoint}
-                provider={provider}
-              />
+            {credentialsUnavailable ? (
+              <Field label={t("自定义请求头")}>
+                <CredentialRecoveryLink />
+              </Field>
+            ) : (
+              savedEndpoints[provider.id] === provider.endpoint && (
+                <RequestHeaders
+                  expanded={advanced}
+                  edit={edits.headers}
+                  onChange={() => setHeaderVersion((v) => v + 1)}
+                  key={provider.id + "|" + provider.endpoint}
+                  provider={provider}
+                />
+              )
             )}
             {!translationOnly && provider.model && (
               <ModelOverride
@@ -632,7 +649,7 @@ function ProviderEditor({
       <footer>
         <button
           className="provider-small-button"
-          disabled={busy || modelDraft}
+          disabled={busy || modelDraft || credentialsUnavailable}
           onClick={copy}
           title={t("复制连接和模型设置")}
         >

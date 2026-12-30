@@ -10,6 +10,7 @@ import {
   type ModelPurpose,
 } from "../shared/models";
 import { ProviderSelect } from "./ProviderSelect";
+import { CredentialRecoveryLink } from "./CredentialRecoveryNotice";
 
 // The basic mode deliberately has no provider binding in the synced config.
 // Only remember the account ID locally for the next explicit mode switch.
@@ -60,12 +61,14 @@ export function FeatureProviders({
   onChange,
   missingKey,
   onSetup,
+  credentialsUnavailable,
 }: {
   config: Config;
   purposes: ModelPurpose[];
   onChange: (value: Config) => void;
   missingKey: (provider: TextProfile) => boolean;
   onSetup: (id: string, field: "model" | "key") => void;
+  credentialsUnavailable: boolean;
 }) {
   const eligible = config.providers.filter(
     (p) =>
@@ -85,7 +88,8 @@ export function FeatureProviders({
     const provider = config.providers.find((p) => p.id === id);
     if (!provider) return null;
     const model = !provider.model.trim() && !isTranslationOnly(provider);
-    if (!model && !missingKey(provider)) return null;
+    if (!model && (credentialsUnavailable || !missingKey(provider)))
+      return null;
     const action = model ? t("选择模型") : t("填写 API Key");
     const label = [action, providerName(provider), name].join(" · ");
     return (
@@ -102,9 +106,13 @@ export function FeatureProviders({
     );
   }
   const detectionSetup =
-    config.languageDetection.mode === "llm"
-      ? setup(config.languageDetection.providerId, t("语言检测"))
-      : null;
+    config.languageDetection.mode === "llm" ? (
+      credentialsUnavailable ? (
+        <CredentialRecoveryLink />
+      ) : (
+        setup(config.languageDetection.providerId, t("语言检测"))
+      )
+    ) : null;
   return (
     <>
       <section

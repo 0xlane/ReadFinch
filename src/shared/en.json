@@ -609,6 +609,7 @@
   "没有可用的配置备份，已保留原文件。自动划词已关闭，请核对排除名单后再开启。": "No usable backup was found. The original file was kept. Automatic selection was turned off so you can review your exclusions before enabling it.",
   "定位原文件": "Show original file",
   "无法读取本机凭据": "Local credentials are unavailable",
+  "凭据暂不可用，前往恢复": "Credentials unavailable. Go to recovery",
   "原文件未修改。修复后可重新加载密钥、请求头和 WebDAV 密码。离线识别和本地笔记仍可用。": "The original file is unchanged. After repairing it, reload your API keys, request headers and WebDAV password. Offline OCR and local notes still work.",
   "重新读取凭据": "Retry loading credentials",
   "读取中…": "Loading…",

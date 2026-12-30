@@ -1214,6 +1214,7 @@ export function Settings({
       {tab === "text" && (
         <Providers
           editsFor={providerEdits}
+          credentialsUnavailable={!!snapshot.credentialIssue}
           onDraftChange={setProviderDraft}
           providerTarget={navigation?.provider}
           providerRequest={navigation?.request}
@@ -1242,6 +1243,9 @@ export function Settings({
           credentialVersions={keyVersions}
           busy={busy}
           {...modelCatalog}
+          fetchModels={
+            snapshot.credentialIssue ? undefined : modelCatalog.fetchModels
+          }
           test={async (id) => {
             await save();
             await flushCredentials();
@@ -1273,6 +1277,7 @@ export function Settings({
           </div>
           <SyncSettings
             saved={snapshot.sync}
+            credentialsUnavailable={!!snapshot.credentialIssue}
             sync={sync}
             change={setSync}
             busy={busy}

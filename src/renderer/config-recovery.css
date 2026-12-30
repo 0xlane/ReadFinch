@@ -27,3 +27,14 @@
   flex-wrap: wrap;
   gap: 4px 18px;
 }
+.text-button.credential-link {
+  justify-content: start;
+  gap: 5px;
+  color: var(--warning);
+  padding: 4px 0;
+  font-size: 12px;
+}
+.credential-link:hover,
+.credential-link:focus-visible {
+  text-decoration: underline;
+}

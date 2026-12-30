@@ -6,6 +6,7 @@ import { t } from "../shared/i18n";
 import { guardToggleKey, isComposing } from "./keyboard";
 import { Field, Toggle, Badge } from "./ui";
 import { ConfigChanges } from "./ConfigChanges";
+import { CredentialRecoveryLink } from "./CredentialRecoveryNotice";
 import "./sync-settings.css";
 
 type Draft = Snapshot["sync"] & { password: string };
@@ -42,6 +43,7 @@ function FullSettings({ local, remote }: { local: Config; remote: Config }) {
 
 export function SyncSettings({
   saved,
+  credentialsUnavailable,
   sync,
   change,
   busy,
@@ -50,6 +52,7 @@ export function SyncSettings({
   saveConfig,
 }: {
   saved: Snapshot["sync"];
+  credentialsUnavailable: boolean;
   sync: Draft;
   change: (next: Draft) => void;
   busy: boolean;
@@ -166,18 +169,22 @@ export function SyncSettings({
             />
           </Field>
           <Field label={t("密码 / 应用密码")}>
-            <input
-              disabled={busy}
-              type="password"
-              autoComplete="off"
-              placeholder={
-                saved.hasPassword
-                  ? t("已保存，留空保持不变")
-                  : t("输入应用密码")
-              }
-              value={sync.password}
-              onChange={(e) => setSync({ ...sync, password: e.target.value })}
-            />
+            {credentialsUnavailable ? (
+              <CredentialRecoveryLink />
+            ) : (
+              <input
+                disabled={busy}
+                type="password"
+                autoComplete="off"
+                placeholder={
+                  saved.hasPassword
+                    ? t("已保存，留空保持不变")
+                    : t("输入应用密码")
+                }
+                value={sync.password}
+                onChange={(e) => setSync({ ...sync, password: e.target.value })}
+              />
+            )}
           </Field>
         </div>
         <Field label={t("远程配置路径")}>
@@ -191,7 +198,7 @@ export function SyncSettings({
         <div className="inline">
           <button
             className="secondary"
-            disabled={busy}
+            disabled={busy || credentialsUnavailable}
             ref={testButton}
             onKeyDown={guardToggleKey}
             onClick={() => run("test")}
@@ -203,7 +210,7 @@ export function SyncSettings({
           </button>
           <button
             className="primary"
-            disabled={busy || !sync.enabled}
+            disabled={busy || credentialsUnavailable || !sync.enabled}
             ref={syncButton}
             onKeyDown={guardToggleKey}
             onClick={() => run("sync")}
