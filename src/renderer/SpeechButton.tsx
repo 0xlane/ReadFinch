@@ -1,6 +1,7 @@
 import { LoaderCircle, Square, Volume2 } from "lucide-react";
 import { useEffect, useId } from "react";
 import { t } from "../shared/i18n";
+import { panelButton } from "./panel-shortcuts";
 import { guardToggleKey } from "./keyboard";
 import {
   clearSpeechError,
@@ -15,12 +16,14 @@ export function SpeechButton({
   label = t("朗读"),
   size = 17,
   readerKey,
+  sourceShortcut,
 }: {
   text: string;
   language?: string;
   label?: string;
   size?: number;
   readerKey?: string;
+  sourceShortcut?: boolean;
 }) {
   const speech = useSpeechStatus();
   // Identical passages can have independent readers. A companion language
@@ -41,6 +44,9 @@ export function SpeechButton({
       aria-label={action}
       aria-description={error || undefined}
       title={loading ? t("正在准备音频，点击停止") : error || action}
+      {...(sourceShortcut
+        ? panelButton("read", loading || error ? undefined : action)
+        : {})}
       aria-busy={loading}
       aria-pressed={playing}
       disabled={!playing && !text.trim()}

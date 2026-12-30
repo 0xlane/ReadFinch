@@ -11,6 +11,7 @@ import {
   readingShortcut,
   selectReadingBlock,
 } from "./keyboard";
+import { handlePanelCommand, panelButton } from "./panel-shortcuts";
 import { useCopyFeedback } from "./useCopyFeedback";
 import { useOcrImageInput } from "./useOcrImageInput";
 import { PanelTextArea } from "./PanelTextArea";
@@ -128,6 +129,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const [keptOcrText, setKeptOcrText] = useState(false);
   const [ocrEditorVersion, setOcrEditorVersion] = useState(0);
   const [pinned, setPinned] = useState(false);
+  const [readingSize, setReadingSize] = useState<number>();
   const [editor, setEditor] = useState<{ original?: string } | null>(null);
   const editing = editor !== null;
   const editButton = useRef<HTMLButtonElement>(null);
@@ -303,6 +305,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       if (value.source === "empty" && value.clipboardNotice)
         setReadError({ source: "clipboard", message: value.clipboardNotice });
       sessionId.current = value.id;
+      setReadingSize(undefined);
       clickedText.current = null;
       setInputProvider(null);
       setPrevious(null);
@@ -915,6 +918,25 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const copiedResult = copied === "result" || copied === "shortcut";
   const readingKey = useEffectEvent((event: KeyboardEvent) => {
     if (session?.id !== sessionId.current) return;
+    handlePanelCommand(
+      event,
+      mac,
+      (step) => {
+        setReadingSize((size) =>
+          step
+            ? Math.max(
+                12,
+                Math.min(22, (size ?? cfg.appearance.fontSize) + step),
+              )
+            : undefined,
+        );
+      },
+      hasEdits || (working && editing),
+      () => {
+        if ((working || ocrInput) && !ocrBusy && text.trim() && !expanded)
+          flushSync(() => setExpanded(true));
+      },
+    );
     const shortcut = readingShortcut(event, mac);
     if (
       shortcut === "select" &&
@@ -1232,6 +1254,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       className={
         "interaction-shell rf-popover" + (choosing ? " command-launcher" : "")
       }
+      style={
+        readingSize
+          ? ({ "--reading-size": readingSize + "px" } as React.CSSProperties)
+          : undefined
+      }
       data-image-drop={imageInput.dragging}
       {...panelSelectEvents}
       onPointerDownCapture={(event) => {
@@ -1284,7 +1311,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           className={"icon-button " + (pinned ? "active" : "")}
           aria-label={pinned ? t("取消置顶") : t("保持浮窗")}
           aria-pressed={pinned}
-          title={pinned ? t("取消固定") : t("固定")}
+          {...panelButton("pin", pinned ? t("取消固定") : t("固定"))}
           onClick={() => {
             setPinned(!pinned);
             void window.readfinch.call("window", {
@@ -1302,9 +1329,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         <button
           className="icon-button"
           aria-label={t("收起浮窗")}
-          title={
-            editor?.original !== undefined ? t("收起浮窗") : t("关闭 · Esc")
-          }
+          {...panelButton(
+            "close",
+            editor?.original !== undefined ? t("收起浮窗") : t("关闭 · Esc"),
+          )}
           onClick={() =>
             void window.readfinch.call("window", { command: "dismiss" })
           }
@@ -1599,6 +1627,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     )}
                   </button>
                   <Speak
+                    sourceShortcut
                     text={text}
                     language={
                       sourceLanguage === "auto"
@@ -1850,6 +1879,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                               )
                             : t("保存到本地笔记库")
                       }
+                      {...panelButton("save")}
                       disabled={savingNote}
                       onClick={async () => {
                         if (savedNote) {
@@ -2111,7 +2141,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             <button
               className="icon-button"
               aria-label={ocrInput ? t("重新识别") : t("重新生成")}
-              title={ocrInput ? t("重新识别") : t("重新生成")}
+              {...panelButton(
+                "retry",
+                ocrInput ? t("重新识别") : t("重新生成"),
+              )}
               disabled={!ocrInput && !canSubmitDraft}
               onClick={regenerate}
             >

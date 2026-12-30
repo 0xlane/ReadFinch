@@ -1,4 +1,5 @@
 import { t, actionLabel } from "../shared/i18n";
+import { panelKeyLabel, panelKeys } from "./panel-shortcuts";
 import {
   useEffect,
   useState,
@@ -1208,6 +1209,30 @@ export function Settings({
                 "点击输入框后按组合键即可自动保存。清空可停用快捷键。图片或不可选择的文字使用 OCR 框选。",
               )}
             </p>
+            <div className="shortcut-section-label">{t("浮窗内快捷键")}</div>
+            {(Object.keys(panelKeys) as (keyof typeof panelKeys)[]).map(
+              (key) => (
+                <div className="setting-row shortcut-row" key={key}>
+                  <span>
+                    {
+                      {
+                        retry: t("重新生成或重新识别"),
+                        save: t("保存或查看笔记"),
+                        read: t("朗读原文或停止"),
+                        pin: t("置顶或取消置顶"),
+                        close: t("收起浮窗"),
+                        larger: t("放大阅读字号"),
+                        smaller: t("缩小阅读字号"),
+                        reset: t("恢复默认阅读字号"),
+                      }[key]
+                    }
+                  </span>
+                  <kbd>
+                    {panelKeyLabel(key, snapshot.platform.startsWith("darwin"))}
+                  </kbd>
+                </div>
+              ),
+            )}
           </section>
         </>
       )}
