@@ -639,6 +639,46 @@ try {
   console.log(
     "Disabled or deleted commands leave pinned results readable and allow switching to a working command",
   );
+  await win.evaluate((w) => {
+    w.emit("will-resize", {}, w.getBounds());
+    w.setContentSize(320, 480);
+  });
+  if (await button("展开原文").isVisible()) await button("展开原文").click();
+  await button("编辑原文").click();
+  await source.fill("안녕하세요");
+  await from.selectOption("auto");
+  const caption = from.locator("button");
+  assert.equal(await caption.textContent(), "自动检测");
+  await source.press("Enter");
+  await reply(previous + 8, "translate");
+  assert.equal(await from.inputValue(), "auto");
+  const automatic = await caption.textContent();
+  assert.match(automatic, /自动检测.*韩语/);
+  assert.equal(await from.locator("option:checked").textContent(), automatic);
+  await button("编辑原文").click();
+  await source.fill("こんにちは");
+  assert.equal(await caption.textContent(), "自动检测");
+  await source.press("Escape");
+  assert.equal(await caption.textContent(), automatic);
+  await from.press("d");
+  assert.equal(await highlighted(), "Deutsch");
+  await panel.keyboard.press("Escape");
+  await waitForConfig(
+    panel,
+    (config) => config.defaults.sourceLanguage === "auto",
+  );
+  assert.equal(await caption.textContent(), automatic);
+  assert.equal(requests.length, previous + 8);
+  await from.selectOption("日本語");
+  await reply(previous + 9, "translate");
+  assert.equal(await caption.textContent(), "日语");
+  assert.equal(
+    await from.locator('option[value="auto"]').textContent(),
+    "自动检测",
+  );
+  console.log(
+    "The auto language label follows only the submitted source and keeps the saved mode.",
+  );
   assert.deepEqual(errors, []);
 } catch (error) {
   if (panel && !panel.isClosed()) {

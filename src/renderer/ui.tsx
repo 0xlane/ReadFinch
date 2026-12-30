@@ -1,7 +1,7 @@
 import { iconPosition, type legacyIcons } from "../shared/icons";
 import { t } from "../shared/i18n";
 import { SelectCaption } from "./panel-select";
-import { useLanguagePicker } from "./language-picker";
+import { languageCaption, useLanguagePicker } from "./language-picker";
 import {
   Languages,
   BookOpen,
@@ -13,7 +13,7 @@ import {
   ScanSearch,
 } from "lucide-react";
 import type { Action } from "../shared/config";
-import type { ReactNode } from "react";
+import { useMemo, type ReactNode } from "react";
 export const actionIcons = {
   languages: Languages,
   book: BookOpen,
@@ -191,28 +191,39 @@ export function LanguageSelect({
   value,
   onChange,
   auto = false,
+  detectedLanguage,
   label,
 }: {
   value: string;
   onChange: (v: string) => void;
   auto?: boolean;
+  detectedLanguage?: string;
   label: string;
 }) {
   const { locale, choices, selected, onKeyDown, resetPrefix } =
     useLanguagePicker(value);
+  const autoLabel = useMemo(
+    () =>
+      detectedLanguage
+        ? t("自动检测") + " · " + languageCaption(detectedLanguage)
+        : t("自动检测"),
+    [locale, detectedLanguage],
+  );
   return (
     <select
       key={locale}
       className="language-select"
       aria-label={label}
-      title={selected?.label}
+      title={value === "auto" && detectedLanguage ? autoLabel : selected?.label}
       onKeyDown={onKeyDown}
       onPointerDown={resetPrefix}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     >
-      <SelectCaption>{selected?.local}</SelectCaption>
-      {auto && <option value="auto">{t("自动检测")}</option>}
+      <SelectCaption>
+        {value === "auto" ? autoLabel : selected?.local}
+      </SelectCaption>
+      {auto && <option value="auto">{autoLabel}</option>}
       {choices.map(({ code, value, local, native, label }) => (
         <option
           key={code}

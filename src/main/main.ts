@@ -2595,7 +2595,10 @@ async function handle(
             credentials,
             cachedComplete,
           );
-          if (code !== "und") sourceLanguage = code;
+          if (code !== "und") {
+            sourceLanguage = code;
+            emit({ detectedLanguage: code });
+          }
         }
         signal.throwIfAborted();
         const { key, headers } = await credentials(provider);

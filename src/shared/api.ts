@@ -29,6 +29,7 @@ export type JobEvent = {
   message?: string;
   progress?: number;
   confidence?: number;
+  detectedLanguage?: string;
 };
 export type ShortcutError = { id: string; key: string; message: string };
 export type ConfigRecovery = {

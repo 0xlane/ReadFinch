@@ -107,6 +107,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     text: string;
     context: string;
     sourceLanguage: string;
+    detectedLanguage?: string;
     targetLanguage: string;
     providerId: string;
   } | null>(null);
@@ -364,6 +365,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       }),
       window.readfinch.on("job", (event) => {
         if (event.id !== currentJob.current) return;
+        const { detectedLanguage } = event;
+        if (detectedLanguage)
+          setSubmitted(
+            (current) => current && { ...current, detectedLanguage },
+          );
         if (event.kind === "text" && event.thinking)
           setThinking(event.thinking);
         if (event.kind === "ocr") {
@@ -813,6 +819,10 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
   }
   const working = !!activeAction && kind === "text";
+  const detectedLanguage =
+    working && sourceLanguage === "auto" && submitted?.text === text
+      ? submitted.detectedLanguage
+      : undefined;
   const inactive = working && !currentCommand?.enabled;
   const unavailableProvider = !inactive && !!selectedProviderId && !provider;
   const blocked = inactive || unavailableProvider;
@@ -1620,6 +1630,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       label={t("源语言")}
                       auto
                       value={sourceLanguage}
+                      detectedLanguage={detectedLanguage}
                       onChange={(value) => {
                         setSourceLanguage(value);
                         rememberTranslation({ sourceLanguage: value });
