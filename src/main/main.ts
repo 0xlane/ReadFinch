@@ -1539,6 +1539,8 @@ function registerShortcuts() {
   globalShortcut.setSuspended(!!shortcutRecording);
 }
 function endShortcutRecording() {
+  if (shortcutRecording && process.platform === "darwin" && !main.isDestroyed())
+    main.webContents.setIgnoreMenuShortcuts(false);
   shortcutRecording = "";
   globalShortcut.setSuspended(false);
 }
@@ -2562,6 +2564,8 @@ async function handle(
       if (value.active) {
         shortcutRecording = value.id;
         globalShortcut.setSuspended(true);
+        if (process.platform === "darwin")
+          win.webContents.setIgnoreMenuShortcuts(true);
       } else if (shortcutRecording === value.id) endShortcutRecording();
       return;
     }
@@ -3363,7 +3367,27 @@ async function boot() {
   nativeTheme.on("updated", applyTheme);
   await loadCredentials();
   settings = await syncFile.read(settings);
-  Menu.setApplicationMenu(null);
+  // AppKit routes standard editing shortcuts through the application menu.
+  // Keep reload, zoom and paste-and-match-style out of the panel key bindings.
+  Menu.setApplicationMenu(
+    process.platform === "darwin"
+      ? Menu.buildFromTemplate([
+          { role: "appMenu" },
+          {
+            role: "editMenu",
+            submenu: [
+              { role: "undo" },
+              { role: "redo" },
+              { type: "separator" },
+              { role: "cut" },
+              { role: "copy" },
+              { role: "paste" },
+              { role: "selectAll" },
+            ],
+          },
+        ])
+      : null,
+  );
   session.defaultSession.setPermissionRequestHandler(
     (_wc, _permission, callback) => callback(false),
   );

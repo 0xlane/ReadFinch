@@ -49,6 +49,16 @@ const mod = process.platform === "darwin" ? "Meta+" : "Control+";
 try {
   const main = await app.firstWindow();
   await main.locator("#root > *").first().waitFor();
+  if (process.platform === "darwin") {
+    const roles = await app.evaluate(({ Menu }) =>
+      Menu.getApplicationMenu()?.items.flatMap((item) =>
+        (item.submenu?.items ?? []).map((entry) => entry.role?.toLowerCase()),
+      ),
+    );
+    for (const role of ["undo", "redo", "cut", "copy", "paste", "selectall"])
+      assert.ok(roles?.includes(role), "Missing native editing role " + role);
+    assert.ok(!roles.includes("reload"));
+  }
   main.setDefaultTimeout(8000);
   await main.evaluate(() =>
     window.readfinch.call("settingsOpen", { tab: "shortcuts" }),
@@ -87,6 +97,13 @@ try {
   const command = (id) => panel.locator('[data-panel-command="' + id + '"]');
   const field = panel.locator(".source-editor");
   await field.fill("The library opens early on weekdays.");
+  await field.press(mod + "a");
+  assert.ok(
+    await field.evaluate(
+      (el) => el.selectionStart === 0 && el.selectionEnd === el.value.length,
+    ),
+  );
+  await field.press("ArrowRight");
   await press("l");
   await press("r");
   await press("s");
