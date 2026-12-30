@@ -887,6 +887,11 @@
         "clipboard": {
           "type": "string",
           "maxLength": 100
+        },
+        "clipboardTranslate": {
+          "default": "",
+          "type": "string",
+          "maxLength": 100
         }
       },
       "required": [
@@ -895,7 +900,8 @@
         "captureTranslate",
         "captureCopy",
         "capture",
-        "clipboard"
+        "clipboard",
+        "clipboardTranslate"
       ],
       "additionalProperties": false
     }

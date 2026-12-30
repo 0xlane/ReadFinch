@@ -282,6 +282,7 @@
     "captureTranslate": "Alt+S",
     "captureCopy": "Alt+C",
     "capture": "Alt+Shift+S",
-    "clipboard": "CommandOrControl+Shift+V"
+    "clipboard": "CommandOrControl+Shift+V",
+    "clipboardTranslate": ""
   }
 }

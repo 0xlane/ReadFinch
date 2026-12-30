@@ -217,6 +217,11 @@ export function shortcutBindings(
       label: t("读取剪贴板"),
       key: config.shortcuts.clipboard,
     },
+    {
+      id: "clipboardTranslate",
+      label: t("剪贴板翻译"),
+      key: config.shortcuts.clipboardTranslate,
+    },
     ...config.actions
       .filter((action) => includeDisabled || action.enabled)
       .map((action) => ({

@@ -489,7 +489,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   useEffect(() => {
     if (
       !session?.actionId ||
-      session.source !== "selection" ||
+      (session.source !== "selection" && session.source !== "clipboard") ||
+      !!session.capture ||
       autoRan.current === session.id
     )
       return;

@@ -22,6 +22,8 @@ for (const action of config.actions) action.shortcut = "";
 config.shortcuts.capture = "Control+Alt+Shift+F11";
 config.shortcuts.captureTranslate = "Control+Alt+Shift+F9";
 config.shortcuts.captureCopy = "Control+Alt+Shift+F10";
+config.shortcuts.clipboard = "Control+Alt+Shift+F12";
+config.shortcuts.clipboardTranslate = "Control+Alt+Shift+F2";
 const image = (await readFile("tests/fixtures/bilingual-light.png")).toString(
   "base64",
 );
@@ -214,6 +216,66 @@ try {
       async () => (await window.readfinch.call("interactionGet")).id,
     ),
     before,
+  );
+  const readClipboard = (id) =>
+    app.evaluate((_, key) => globalThis.__readfinchTest.shortcut(key), id);
+  await readClipboard("clipboard");
+  await panel.getByText("existing text", { exact: true }).waitFor();
+  assert.equal(requests.length, 4);
+  await readClipboard("clipboardTranslate");
+  await panel
+    .locator(".rf-translation")
+    .filter({ hasText: "测试译文" })
+    .waitFor();
+  assert.equal(requests.length, 5);
+  assert.match(JSON.stringify(requests.at(-1).messages), /existing text/);
+  await app.evaluate(({ clipboard }, base64) => {
+    const readImage = async () => [
+      {
+        types: ["image/png"],
+        getType: async () =>
+          new Blob([Buffer.from(base64, "base64")], { type: "image/png" }),
+      },
+    ];
+    clipboard.readText = async () => "";
+    clipboard.read = readImage;
+    if (clipboard.read !== readImage)
+      throw Error("Missing mock clipboard image");
+  }, image);
+  await sleep(950);
+  await readClipboard("clipboardTranslate");
+  await start.waitFor();
+  assert.equal(requests.length, 5);
+  response = "Clipboard image.";
+  await start.click();
+  await panel
+    .locator(".rf-translation")
+    .filter({ hasText: "测试译文" })
+    .waitFor();
+  assert.deepEqual(
+    requests.slice(5).map((item) => item.model),
+    ["vision-test", "text-test"],
+  );
+  await app.evaluate(({ clipboard }) => {
+    clipboard.readText = async () => "T".repeat(100001);
+  });
+  await sleep(950);
+  await readClipboard("clipboardTranslate");
+  await panel.waitForFunction(
+    () => {
+      const notice = document.querySelector(".rf-source > [role=status]");
+      return (
+        notice?.checkVisibility() &&
+        notice.textContent.includes("剪贴板内容过长") &&
+        document.querySelector(".rf-source-text")?.textContent.length === 100000
+      );
+    },
+    undefined,
+    { polling: 100 },
+  );
+  assert.equal(requests.length, 7);
+  console.log(
+    "Clipboard review, direct translation, online OCR confirmation and truncation passed.",
   );
   assert.deepEqual(errors, []);
   console.log(

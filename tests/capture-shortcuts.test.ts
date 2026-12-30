@@ -3,6 +3,20 @@ import test from "node:test";
 import { defaultConfig, parseConfig } from "../src/shared/config";
 import { shortcutBindings } from "../src/shared/shortcuts";
 
+test("direct clipboard translation stays opt-in and separate from reading", () => {
+  const initial = defaultConfig();
+  const legacy = structuredClone(initial);
+  Reflect.deleteProperty(legacy.shortcuts, "clipboardTranslate");
+  const config = parseConfig(legacy);
+  assert.equal(config.shortcuts.clipboardTranslate, "");
+  assert.equal(config.shortcuts.clipboard, initial.shortcuts.clipboard);
+  assert.ok(
+    !shortcutBindings(config).some((item) => item.id === "clipboardTranslate"),
+  );
+  config.shortcuts.clipboardTranslate = config.shortcuts.clipboard;
+  assert.throws(() => parseConfig(config), /快捷键冲突/);
+});
+
 for (const [key, chord] of [
   ["captureTranslate", "Alt+S"],
   ["captureCopy", "Alt+C"],

@@ -152,6 +152,8 @@
   "可以先选择文字。图片、扫描 PDF、视频或无法选择的界面，用框选取词。": "Select text first, or capture an image, scanned PDF, video or other screen area.",
   "框选文字": "Capture text",
   "读取剪贴板": "Read clipboard",
+  "剪贴板翻译": "Translate clipboard",
+  "直接翻译剪贴板中的文字。图片先识别，在线识别前会先确认。": "Translate clipboard text immediately. Images use OCR first, with confirmation before online recognition.",
   "剪贴板图片": "Image from clipboard",
   "可粘贴截图或拖入图片": "Paste a screenshot or drop an image",
   "请先清空原文和补充说明，再添加图片。": "Clear the source and additional instructions before adding an image.",

@@ -645,7 +645,13 @@ function updateTray() {
     },
     {
       label: t("读取剪贴板"),
+      accelerator: store.config.shortcuts.clipboard || undefined,
       click: () => void openClipboard().catch(contextError),
+    },
+    {
+      label: t("剪贴板翻译"),
+      accelerator: store.config.shortcuts.clipboardTranslate || undefined,
+      click: () => void openClipboard(true).catch(contextError),
     },
     { type: "separator" },
     {
@@ -1375,7 +1381,7 @@ function startInputRead() {
     send(current.win, "inputReadStarted", generation);
   return generation;
 }
-async function openClipboard() {
+async function openClipboard(translate = false) {
   if (quitting || captureBusy) return;
   const generation = startInputRead();
   const value = await clipboardInteraction().catch(() =>
@@ -1391,6 +1397,9 @@ async function openClipboard() {
     });
     return;
   }
+  // A truncated or failed read needs review, even for the explicit translate command.
+  if (translate && value.source === "clipboard" && !value.clipboardNotice)
+    value.actionId = "translate";
   openPanel(value);
 }
 function openInput() {
@@ -1546,8 +1555,8 @@ async function dispatchShortcut(id: string) {
     await capture(undefined, id);
     return;
   }
-  if (id === "clipboard") {
-    await openClipboard().catch(contextError);
+  if (id === "clipboard" || id === "clipboardTranslate") {
+    await openClipboard(id === "clipboardTranslate").catch(contextError);
     return;
   }
   const focused =

@@ -183,7 +183,7 @@ try {
       ),
     [
       ...initial.config.actions.map((a) => a.shortcut).filter(Boolean),
-      ...Object.values(initial.config.shortcuts),
+      ...Object.values(initial.config.shortcuts).filter(Boolean),
     ],
   );
   assert.ok(

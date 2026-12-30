@@ -271,6 +271,7 @@ export const ConfigSchema = z
         captureCopy: shortcut.default(""),
         capture: shortcut,
         clipboard: shortcut,
+        clipboardTranslate: shortcut.default(""),
       })
       .strict(),
   })
@@ -565,6 +566,7 @@ function baseConfig(preferred: readonly string[] = []): Config {
       ...captureDefaults,
       capture: "Alt+Shift+S",
       clipboard: "CommandOrControl+Shift+V",
+      clipboardTranslate: "",
     },
   };
 }

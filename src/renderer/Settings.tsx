@@ -1169,8 +1169,16 @@ export function Settings({
                       captureCopy: t("静默截图 OCR"),
                       capture: t("框选屏幕文字（OCR）"),
                       clipboard: t("读取剪贴板"),
+                      clipboardTranslate: t("剪贴板翻译"),
                     }[key] ?? key}
                   </strong>
+                  {key === "clipboardTranslate" && (
+                    <p className="microcopy">
+                      {t(
+                        "直接翻译剪贴板中的文字。图片先识别，在线识别前会先确认。",
+                      )}
+                    </p>
+                  )}
                   {key === "captureCopy" && (
                     <p className="microcopy">
                       {t("本机识别后直接复制文字，不打开浮窗。")}
@@ -1191,6 +1199,7 @@ export function Settings({
                       captureCopy: t("静默截图 OCR"),
                       capture: t("框选屏幕文字（OCR）"),
                       clipboard: t("读取剪贴板"),
+                      clipboardTranslate: t("剪贴板翻译"),
                     }[key] ?? key) +
                     (snapshot.interfaceLocale === "en" ? " shortcut" : "快捷键")
                   }
