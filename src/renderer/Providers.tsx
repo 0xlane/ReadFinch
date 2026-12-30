@@ -70,6 +70,15 @@ type ProviderProps = ModelCatalogAccess & {
 };
 
 const lastProviderKey = "readfinch.settings.lastProvider";
+type EditorField = "name" | "key" | "endpoint" | "model";
+
+function editorInput(root: HTMLElement, field: EditorField) {
+  return root.querySelector<HTMLInputElement>(
+    field === "model"
+      ? ".provider-model-control .model-anchor input"
+      : "#provider-" + field,
+  );
+}
 
 export function Providers(props: ProviderProps) {
   const { config, onChange } = props;
@@ -104,13 +113,7 @@ export function Providers(props: ProviderProps) {
     const element = form.current;
     if (!element || element.dataset.providerId !== target.id) return;
     focusedTarget.current = target;
-    const input = target.field
-      ? element.querySelector<HTMLInputElement>(
-          target.field === "key"
-            ? "#provider-key"
-            : ".provider-model-control .model-anchor input",
-        )
-      : null;
+    const input = target.field ? editorInput(element, target.field) : null;
     // Focus before paint. A delayed focus can redirect typing from another field.
     input?.focus({ preventScroll: true });
     const frame = requestAnimationFrame(() => {
@@ -124,17 +127,20 @@ export function Providers(props: ProviderProps) {
     config.providers.find((p) => p.id === config.defaults.textProfileId) ??
     config.providers[0];
   const list = useSettingsRail(provider.id, props.providerRequest);
-  const newField = useRef<"name" | "key" | "endpoint" | null>(null);
+  const newField = useRef<EditorField | null>(null);
+  function focusField(field: EditorField) {
+    if (!form.current) return;
+    const input = editorInput(form.current, field);
+    input?.focus({ preventScroll: true });
+    const setup = field === "key" || field === "model";
+    if (!setup) input?.select();
+    input?.scrollIntoView({ block: setup ? "center" : "nearest" });
+  }
   useLayoutEffect(() => {
     const field = newField.current;
     if (!field) return;
     newField.current = null;
-    const input = form.current?.querySelector<HTMLInputElement>(
-      "#provider-" + field,
-    );
-    input?.focus({ preventScroll: true });
-    if (field !== "key") input?.select();
-    input?.scrollIntoView({ block: "nearest" });
+    focusField(field);
   }, [provider.id]);
   useEffect(() => {
     try {
@@ -206,17 +212,17 @@ export function Providers(props: ProviderProps) {
       : configured.length
         ? configured
         : alternatives;
+  function missingKey(item: TextProfile) {
+    return missingProviderKey(
+      item,
+      props.savedEndpoints[item.id]?.replace(/\/+$/, "") ===
+        item.endpoint.replace(/\/+$/, "")
+        ? props.credentialIds
+        : [],
+    );
+  }
   const replacements = candidates
-    .map((provider) => ({
-      provider,
-      missingKey: missingProviderKey(
-        provider,
-        props.savedEndpoints[provider.id]?.replace(/\/+$/, "") ===
-          provider.endpoint.replace(/\/+$/, "")
-          ? props.credentialIds
-          : [],
-      ),
-    }))
+    .map((provider) => ({ provider, missingKey: missingKey(provider) }))
     .sort((a, b) => Number(a.missingKey) - Number(b.missingKey));
   function remove(replacementId: string) {
     const fallback = candidates.find((p) => p.id === replacementId);
@@ -384,6 +390,14 @@ export function Providers(props: ProviderProps) {
         config={config}
         purposes={purposes}
         onChange={onChange}
+        missingKey={missingKey}
+        onSetup={(id, field) => {
+          if (provider.id === id) focusField(field);
+          else {
+            newField.current = field;
+            select(id);
+          }
+        }}
       />
       {adding && <ProviderCatalog onSelect={add} onClose={closeCatalog} />}
     </ProviderNotifications>

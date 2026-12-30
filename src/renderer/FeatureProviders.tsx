@@ -1,5 +1,8 @@
+import { CircleAlert } from "lucide-react";
 import { t } from "../shared/i18n";
-import type { Config } from "../shared/config";
+import type { Config, TextProfile } from "../shared/config";
+import { providerName } from "../shared/provider-labels";
+import { isTranslationOnly } from "../shared/provider-presets";
 import {
   assignProvider,
   providerCanServe,
@@ -24,19 +27,50 @@ export function FeatureProviders({
   config,
   purposes,
   onChange,
+  missingKey,
+  onSetup,
 }: {
   config: Config;
   purposes: ModelPurpose[];
   onChange: (value: Config) => void;
+  missingKey: (provider: TextProfile) => boolean;
+  onSetup: (id: string, field: "model" | "key") => void;
 }) {
   const eligible = config.providers.filter(
-    (p) => p.enabled && p.model && providerCanServe(p, "languageDetection"),
+    (p) =>
+      p.enabled && p.model.trim() && providerCanServe(p, "languageDetection"),
   );
   const preferred =
     eligible.find((p) => p.id === config.defaults.textProfileId) ?? eligible[0];
   const llm = config.languageDetection.mode === "llm";
   const bind = (purpose: string, id: string | null) =>
     onChange(assignProvider(config, purpose, id));
+  function setup(id: string | null, name: string) {
+    // Inherited commands share the prompt on the default provider row.
+    if (!id) return null;
+    const provider = config.providers.find((p) => p.id === id);
+    if (!provider) return null;
+    const model = !provider.model.trim() && !isTranslationOnly(provider);
+    if (!model && !missingKey(provider)) return null;
+    const action = model ? t("选择模型") : t("填写 API Key");
+    const label = [action, providerName(provider), name].join(" · ");
+    return (
+      <button
+        type="button"
+        className="feature-setup"
+        aria-label={label}
+        title={label}
+        onClick={() => onSetup(id, model ? "model" : "key")}
+      >
+        <CircleAlert size={13} aria-hidden="true" />
+        {action}
+      </button>
+    );
+  }
+  const detectionSetup =
+    config.languageDetection.mode === "llm"
+      ? setup(config.languageDetection.providerId, t("语言检测"))
+      : null;
   return (
     <>
       <section
@@ -73,7 +107,10 @@ export function FeatureProviders({
             return (
               <div className="provider-config-row" key={purpose.id}>
                 <div>
-                  <h3>{name}</h3>
+                  <div className="feature-title">
+                    <h3>{name}</h3>
+                    {setup(purpose.providerId, name)}
+                  </div>
                   <p title={description}>{description}</p>
                 </div>
                 <ProviderSelect
@@ -107,10 +144,12 @@ export function FeatureProviders({
           <div>
             <h3>{t("检测提供商")}</h3>
             <p>{t("翻译时识别源语言，朗读时匹配系统语音。")}</p>
-            <small className="detection-status">
-              <i />
-              {llm ? t("LLM 检测已启用") : t("基础检测 · 本机运行")}
-            </small>
+            {detectionSetup ?? (
+              <small className="detection-status">
+                <i />
+                {llm ? t("LLM 检测已启用") : t("基础检测 · 本机运行")}
+              </small>
+            )}
           </div>
           <div className="detection-controls">
             <div
@@ -145,6 +184,7 @@ export function FeatureProviders({
             {config.languageDetection.mode === "llm" && (
               <ProviderSelect
                 label={t("语言检测的提供商")}
+                purpose="languageDetection"
                 config={config}
                 value={config.languageDetection.providerId}
                 onChange={(ref) => bind("languageDetection", ref)}

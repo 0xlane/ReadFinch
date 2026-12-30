@@ -915,6 +915,31 @@
   font-size: 13px;
   font-weight: 550;
 }
+.feature-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 9px;
+  overflow-wrap: anywhere;
+}
+.feature-setup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 21px;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 9%, transparent);
+}
+.feature-setup:hover,
+.feature-setup:focus-visible {
+  text-decoration: underline;
+}
+.detection-row .feature-setup {
+  margin-top: 6px;
+}
 .provider-config-row p {
   overflow: hidden;
   white-space: nowrap;

@@ -359,6 +359,9 @@ try {
   assert.match(await change.innerText(), /不使用在线服务/);
   await change.getByRole("button", { name: "确认更改" }).click();
   await back.click();
+  // The saved model can enable Run in a still-hidden panel before the
+  // return command finishes. Wait for the setup session to end first.
+  await back.waitFor({ state: "detached" });
   await run.waitFor();
   assert.equal(await visible(), true);
   assert.equal(await context.inputValue(), "Keep the context too");

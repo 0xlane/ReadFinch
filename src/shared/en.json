@@ -97,6 +97,8 @@
   "内置离线 OCR": "Built-in offline OCR",
   "语言检测": "Language Detection",
   "检测提供商": "Detection provider",
+  "选择模型": "Choose model",
+  "填写 API Key": "Add API key",
   "翻译时识别源语言，朗读时匹配系统语音。": "Identify the source language and match a local reading voice.",
   "LLM 检测已启用": "LLM detection enabled",
   "基础检测 · 本机运行": "Basic detection · On device",
