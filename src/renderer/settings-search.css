@@ -82,6 +82,19 @@
   font-size: 11px;
   flex-shrink: 0;
 }
+.settings-search-results kbd {
+  margin-left: auto;
+  flex-shrink: 0;
+  font: inherit;
+  font-size: 11px;
+  white-space: nowrap;
+}
+.settings-search-results kbd + small {
+  flex-shrink: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .settings-search-results [role="option"]:hover {
   background: var(--hover);
 }

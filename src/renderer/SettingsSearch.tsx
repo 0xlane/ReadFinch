@@ -142,6 +142,7 @@ export function SettingsSearch({
                   onClick={() => choose(item)}
                 >
                   <span>{name}</span>
+                  {item.chord && <kbd>{item.chord}</kbd>}
                   {section && (
                     <small>
                       {page}

@@ -194,6 +194,13 @@ try {
     shortcutCount,
     1 + (await main.locator('[id^="shortcut-"]').count()),
   );
+  await search.fill(process.platform === "darwin" ? "⌘S" : "Ctrl+S");
+  assert.match(
+    await options.first().locator("kbd").innerText(),
+    /^(⌘ |Ctrl\+)S$/,
+  );
+  await search.press("Enter");
+  await main.locator("#shortcut-panel-save.setting-found").waitFor();
   await search.fill("proxy");
   await search.press("Enter");
   await main.locator(".provider-proxy.setting-found").waitFor();

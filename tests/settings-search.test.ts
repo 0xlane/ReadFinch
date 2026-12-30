@@ -78,6 +78,24 @@ test("settings search matches page and section names, blanks and punctuation in 
     }
   }
 });
+test("Mac modifier searches keep the symbol and only show matching bindings", () => {
+  const config = defaultConfig();
+  const mac = (query: string) => searchSettings(config, query, "darwin");
+  assert.deepEqual(
+    mac("⌘S").map((m) => m.shortcutId),
+    ["shortcut-panel-save"],
+  );
+  assert.deepEqual(
+    mac("⌥⇧A").map((m) => m.shortcutId),
+    ["shortcut-lastResult"],
+  );
+  assert.equal(mac("Option + Shift + A")[0].shortcutId, "shortcut-lastResult");
+  assert.equal(mac("⌘+")[0].shortcutId, "shortcut-panel-larger");
+  assert.equal(mac("⌘-")[0].shortcutId, "shortcut-panel-smaller");
+  assert.ok(mac("⌥").length > 1);
+  assert.ok(mac("⌥").every((item) => item.chord?.includes("⌥")));
+  assert.deepEqual(mac("⌘Z"), []);
+});
 test("custom commands and providers are searchable without indexing prompts or connection details", () => {
   const config = defaultConfig();
   config.actions.push({

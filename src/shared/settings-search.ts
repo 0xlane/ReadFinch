@@ -35,7 +35,7 @@ export type SettingMatch = {
 
 // Index only labels, names and shortcuts. Never index prompts, notebook contents,
 // URLs, headers or credentials. Selectors are constants, never user input.
-function settings(config: Config) {
+function settings(config: Config, platform: string) {
   const aliases: Partial<Record<SettingsTab, string>> = {
     tts: "tts",
     ocr: "ocr",
@@ -169,15 +169,15 @@ function settings(config: Config) {
       name: shortcutNames[key],
       shortcutId: "shortcut-" + key,
       chord: config.shortcuts[key]
-        ? formatShortcut(config.shortcuts[key])
+        ? formatShortcut(config.shortcuts[key], platform)
         : undefined,
       aliases:
-        formatShortcut(config.shortcuts[key]) +
+        formatShortcut(config.shortcuts[key], platform) +
         (key === "lastResult"
           ? " 上次动作结果 恢复上次结果 reopen previous result restore last action"
           : ""),
     });
-  for (const row of panelShortcutRows(currentShortcutPlatform() === "darwin"))
+  for (const row of panelShortcutRows(platform === "darwin"))
     items.push({
       tab: "shortcuts",
       section: "浮窗内快捷键",
@@ -200,8 +200,10 @@ function settings(config: Config) {
       section: "直接执行指令",
       name: action.name,
       shortcutId: "shortcut-action-" + action.id,
-      chord: action.shortcut ? formatShortcut(action.shortcut) : undefined,
-      aliases: formatShortcut(action.shortcut),
+      chord: action.shortcut
+        ? formatShortcut(action.shortcut, platform)
+        : undefined,
+      aliases: formatShortcut(action.shortcut, platform),
     });
   }
   group("config", "配置管理", [
@@ -250,16 +252,27 @@ const chordKey = (s: string) =>
     .replace(/\+$/, "plus")
     .replaceAll("+", "");
 
-export function searchSettings(config: Config, value: string): SettingMatch[] {
+export function searchSettings(
+  config: Config,
+  value: string,
+  platform = currentShortcutPlatform(),
+): SettingMatch[] {
   const query = normalize(value);
   const chord = chordKey(value);
-  if (!query && !/[⌘⌥⌃⇧]/.test(value)) return [];
+  const symbolic = /[⌘⌥⌃⇧]/.test(value);
+  if (!query && !symbolic) return [];
+  const modifiers = /^(cmd|ctrl|alt|shift|win)+$/.test(chord);
   const terms = value.split(/\s+/).map(normalize).filter(Boolean);
-  return settings(config)
+  return settings(config, platform)
     .flatMap((item) => {
-      if (item.chord && chordKey(item.chord) === chord)
-        return [{ item, rank: 0 }];
-      if (!query) return [];
+      if (item.chord) {
+        const binding = chordKey(item.chord);
+        if (binding === chord) return [{ item, rank: -1 }];
+        if (modifiers && binding.includes(chord)) return [{ item, rank: 1 }];
+      }
+      // A symbol is part of the binding. Dropping it makes ⌘S match every
+      // English label containing the letter s.
+      if (symbolic || !query) return [];
       const titles = names(item.name);
       const paths = [
         ...names(pageNames[item.tab]),
