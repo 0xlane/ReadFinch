@@ -112,6 +112,7 @@ import {
   basicLanguage,
   detectLanguage,
   detectLanguageWithSource,
+  parseDetectedLanguage,
 } from "../core/language";
 import { jsonContract } from "../shared/action-output";
 import { canReplaceWith, validateActionResult } from "../shared/result-text";
@@ -196,6 +197,10 @@ const updates = new DesktopUpdates((state) => {
 });
 setProviderTransport(providerFetch);
 const cachedComplete = resultCache.run.bind(resultCache);
+// Cache only an actionable tag. A local fallback should get a fresh
+// detection attempt on retry, even if the provider returned HTTP 200.
+const cachedDetection: typeof complete = (...args) =>
+  cachedComplete(...args, false, parseDetectedLanguage);
 let main: BrowserWindow;
 let pill: BrowserWindow | undefined;
 let toolbarPopup: BrowserWindow | undefined;
@@ -2597,7 +2602,7 @@ async function handle(
             input.text,
             signal,
             credentials,
-            cachedComplete,
+            cachedDetection,
             () => emit({ languageDetection: "pending" }),
           );
           if (code !== "und") sourceLanguage = code;
@@ -2734,7 +2739,7 @@ async function handle(
           text,
           pending.signal,
           credentials,
-          cachedComplete,
+          cachedDetection,
         );
       } finally {
         win.off("hide", cancel);

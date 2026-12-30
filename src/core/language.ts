@@ -27,7 +27,7 @@ const detectionReply = z.union([
 
 // Some models wrap even a one-tag answer. Accept a complete value only,
 // never a tag extracted from an explanation or list of candidates.
-function modelLanguage(reply: string): string {
+export function parseDetectedLanguage(reply: string): string {
   let value = reply
     .trim()
     .replace(/^```(?:(?:json|text|plaintext)[ \t]*\r?\n)?([\s\S]*?)```$/i, "$1")
@@ -38,8 +38,10 @@ function modelLanguage(reply: string): string {
     value = typeof parsed === "string" ? parsed : parsed.code;
   }
   const tag = value.trim().replaceAll("_", "-");
-  if (/^(?:mul|zxx|und|mis)(?:-|$)/i.test(tag)) return "und";
-  return languageTag(tag);
+  const code = languageTag(tag);
+  if (/^(?:mul|zxx|und|mis)(?:-|$)/i.test(code))
+    throw Error("No single language detected");
+  return code;
 }
 
 function francLanguage(sample: string): string {
@@ -148,8 +150,7 @@ export async function detectLanguageWithSource(
           () => {},
         );
         signal.throwIfAborted();
-        const code = modelLanguage(reply);
-        if (code !== "und") return { code, source: "model" };
+        return { code: parseDetectedLanguage(reply), source: "model" };
       } catch {
         signal.throwIfAborted();
       }

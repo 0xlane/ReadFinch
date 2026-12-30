@@ -50,6 +50,7 @@ config.appearance.language = "zh-CN";
 config.selection.automatic = false;
 config.noteSuggestion.enabled = false;
 config.defaults.sourceLanguage = "auto";
+config.cache.enabled = true;
 config.defaults.targetLanguage = "简体中文";
 config.languageDetection = {
   mode: "llm",
@@ -154,6 +155,30 @@ try {
   assert.equal(await current.inputValue(), "auto");
   console.log(
     "Retry uses the returned language, clears the fallback notice and preserves automatic mode.",
+  );
+  const edited = "这句话需要重新检查一下语言。";
+  await button("编辑原文").click();
+  await editor.fill(edited);
+  await editor.press("Enter");
+  for (const [i, invalid] of ["en or zh", "und", '{"code":true}'].entries()) {
+    await until(() => detections.length === i + 4, "retry invalid detection");
+    detections[i + 3].reply(invalid);
+    await answer(i + 3);
+    await fallback.waitFor();
+    assert.equal(translations[i + 2], "zh|" + edited);
+    await button("重新生成").click();
+  }
+  await until(() => detections.length === 7, "fresh detection");
+  detections[6].reply("`en-GB`");
+  await answer(6);
+  assert.equal(translations[5], "en-GB|" + edited);
+  assert.equal(await fallback.count(), 0);
+  await button("重新生成").click();
+  await answer(7);
+  assert.equal(translations[6], translations[5]);
+  assert.equal(detections.length, 7);
+  console.log(
+    "Inconclusive replies never enter the detection cache. A valid tag is reused.",
   );
   assert.deepEqual(errors, []);
 } finally {
