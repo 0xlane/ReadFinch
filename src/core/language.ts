@@ -1,5 +1,6 @@
 import { franc, francAll } from "franc";
 import { z } from "zod";
+import { graphemePrefix } from "../shared/names";
 import type { Config, TextProfile } from "../shared/config";
 import { complete } from "./providers";
 
@@ -88,8 +89,26 @@ function surroundingText(input: string) {
   return outside.trim().replace(/\s+/gu, " ");
 }
 
+// Only filter the detector sample. Limit the excerpt before filtering so
+// removing a link never includes later text the user did not expect to send.
+function languageSample(text: string, limit: number) {
+  const prefix = graphemePrefix(text.trim(), limit);
+  if (!/:\/\/|www\.|@/i.test(prefix)) return prefix;
+  // A full-width punctuation mark can start the next sentence without a space.
+  const prose = prefix
+    .replace(
+      /(?:https?:\/\/|(?<![\w.])www\.|mailto:)[^\s，。；：！？、）】》」』<>“”]+/giu,
+      " ",
+    )
+    .replace(/(?<![\w.+-])[\w.+-]+@[\w-]+(?:\.[\w-]+)+/gu, " ");
+  return prose === prefix
+    ? prefix
+    : prose.replace(/^[\s，。；：！？、）】》」』]+/u, "").trimEnd();
+}
+
 export function basicLanguage(text: string): string {
-  const cleaned = text.trim().slice(0, 2000);
+  const cleaned = languageSample(text, 2000);
+  if (!/\p{L}/u.test(cleaned)) return "und";
   const sample = surroundingText(cleaned);
   // Short questions about a word give trigrams very little context.
   if (
@@ -118,9 +137,10 @@ export async function detectLanguageWithSource(
 ): Promise<{ code: string; source: "local" | "model" | "fallback" }> {
   signal.throwIfAborted();
   const detection = config.languageDetection;
-  const sample = text.trim().slice(0, 500);
+  const sample = languageSample(text, 500);
   // Short selections rarely give a detector enough context; keep them local.
-  const useModel = sample.length >= 10 && detection.mode === "llm";
+  const useModel =
+    detection.mode === "llm" && sample.length >= 10 && /\p{L}/u.test(sample);
   if (useModel) {
     const provider = config.providers.find(
       (p) => p.enabled && p.id === detection.providerId,

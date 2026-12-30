@@ -224,3 +224,73 @@ test("cancelling language detection never reports a late result or a fallback", 
   await assert.rejects(detect, { name: "AbortError" });
   assert.equal(calls, 2);
 });
+
+test("addresses and non-linguistic selections never start a detector request", async () => {
+  const config = defaultConfig();
+  config.languageDetection = {
+    mode: "llm",
+    providerId: config.defaults.textProfileId,
+  };
+  let starts = 0;
+  for (const sample of [
+    "2026-12-30 18:00:00",
+    "☀️ 🌙 🐦 📚 2026",
+    "１２３４５６７８９００",
+    "https://example.org/readme?topic=日本語",
+    "reader+trial@example.org",
+    "www.example.org/articles",
+    "<https://example.org/번역>",
+    "https://example.com/a\nhttps://example.net/b",
+  ]) {
+    assert.equal(basicLanguage(sample), "und", sample);
+    assert.deepEqual(
+      await detectLanguageWithSource(
+        config,
+        sample,
+        new AbortController().signal,
+        async () => ({}),
+        async () => "en",
+        () => starts++,
+      ),
+      { code: "und", source: "local" },
+      sample,
+    );
+  }
+  assert.equal(starts, 0);
+});
+
+test("language samples preserve prose after an address and complete characters at the limit", async () => {
+  const config = defaultConfig();
+  config.languageDetection = {
+    mode: "llm",
+    providerId: config.defaults.textProfileId,
+  };
+  const samples: string[] = [];
+  const run = (input: string) =>
+    detectLanguage(
+      config,
+      input,
+      new AbortController().signal,
+      async () => ({}),
+      async (_, messages) => {
+        samples.push((messages[1] as { content: string }).content);
+        return "zh";
+      },
+    );
+  const short = "https://example.org。这个词是什么意思？";
+  assert.equal(await run(short), "zh");
+  assert.equal(samples.length, 0);
+  assert.equal(
+    basicLanguage("https://example.org；请检查第二个句子的语法。"),
+    "zh",
+  );
+  assert.equal(basicLanguage("https://example.com/어휘、行きましょう。"), "ja");
+  await run(
+    "请先阅读https://example.org/lesson，然后联系reader+trial@example.org一起复习。",
+  );
+  assert.equal(samples[0].replace(/\s/gu, ""), "请先阅读，然后联系一起复习。");
+  for (const end of ["𠮷", "e\u0301", "👩‍💻"]) {
+    await run("a".repeat(499) + end + " tail");
+    assert.equal(samples.at(-1), "a".repeat(499));
+  }
+});

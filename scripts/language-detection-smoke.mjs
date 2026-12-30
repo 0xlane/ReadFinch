@@ -180,6 +180,27 @@ try {
   console.log(
     "Inconclusive replies never enter the detection cache. A valid tag is reused.",
   );
+  const submit = async (text) => {
+    await button("编辑原文").click();
+    await editor.fill(text);
+    await editor.press("Enter");
+  };
+  const link = "https://example.org/readme?word=こんにちは";
+  await submit(link);
+  await answer(8);
+  assert.equal(detections.length, 7);
+  assert.equal(translations[7], "auto|" + link);
+  assert.equal(await fallback.count(), 0);
+  const linked = link + "。请帮忙检查这句话的语法和用词。";
+  await submit(linked);
+  await until(() => detections.length === 8, "linked sentence");
+  assert.equal(detections[7].sample, "请帮忙检查这句话的语法和用词。");
+  detections[7].reply("zh");
+  await answer(9);
+  assert.equal(translations[8], "zh|" + linked);
+  console.log(
+    "A bare URL skips model detection. A linked sentence keeps the address for translation only.",
+  );
   assert.deepEqual(errors, []);
 } finally {
   await app?.close();
