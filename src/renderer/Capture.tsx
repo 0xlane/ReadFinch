@@ -1,6 +1,5 @@
 import { t } from "../shared/i18n";
 import { useEffect, useState, useRef } from "react";
-import { ocrProfiles } from "../shared/config";
 import { ScanLine } from "lucide-react";
 import type { Capture as ImageCapture } from "../shared/api";
 export function CaptureOverlay() {
@@ -19,24 +18,23 @@ export function CaptureOverlay() {
     setEnd(null);
   }
   useEffect(() => {
-    void Promise.all([
-      window.readfinch.call("captureData"),
-      window.readfinch.call("snapshot"),
-    ]).then(([frame, { config }]) => {
+    void window.readfinch.call("captureData").then((frame) => {
+      if (!frame) return;
       setImage(frame);
-      const profile = ocrProfiles(config).find(
-        (item) => item.id === config.defaults.ocrProfileId,
-      );
-      if (frame?.mode === "captureTranslate") {
+      if (frame.mode === "captureCopy") {
+        setHint(t("框选后在本机识别并复制文字"));
+        return;
+      }
+      if (frame.mode === "captureTranslate") {
         setHint(
-          profile?.kind === "openai"
+          frame.online
             ? t("框选后确认在线识别并翻译")
             : t("框选后自动识别并翻译"),
         );
         return;
       }
       setHint(
-        profile?.kind === "openai"
+        frame.online
           ? t("框选文字，松开后预览并选择识别")
           : t("框选文字，松开后自动识别"),
       );

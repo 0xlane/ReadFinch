@@ -67,6 +67,7 @@ const shortcut = z
 
 const captureDefaults = {
   captureTranslate: "Alt+S",
+  captureCopy: "Alt+C",
 };
 
 export const TargetLanguageSchema = z
@@ -267,6 +268,7 @@ export const ConfigSchema = z
         input: shortcut,
         selection: shortcut,
         captureTranslate: shortcut.default(""),
+        captureCopy: shortcut.default(""),
         capture: shortcut,
         clipboard: shortcut,
       })

@@ -3,7 +3,10 @@ import test from "node:test";
 import { defaultConfig, parseConfig } from "../src/shared/config";
 import { shortcutBindings } from "../src/shared/shortcuts";
 
-for (const [key, chord] of [["captureTranslate", "Alt+S"]] as const) {
+for (const [key, chord] of [
+  ["captureTranslate", "Alt+S"],
+  ["captureCopy", "Alt+C"],
+] as const) {
   test(
     key + " uses a separate binding and respects previous preferences",
     () => {

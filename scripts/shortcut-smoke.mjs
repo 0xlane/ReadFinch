@@ -152,6 +152,7 @@ try {
         input: "Control+Alt+Shift+F4",
         selection: "Control+Alt+Shift+F8",
         captureTranslate: "Control+Alt+Shift+F9",
+        captureCopy: "Control+Alt+Shift+F10",
         capture: "Control+Alt+Shift+F11",
         clipboard: "Control+Alt+Shift+F12",
       };

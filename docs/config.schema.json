@@ -875,6 +875,11 @@
           "type": "string",
           "maxLength": 100
         },
+        "captureCopy": {
+          "default": "",
+          "type": "string",
+          "maxLength": 100
+        },
         "capture": {
           "type": "string",
           "maxLength": 100
@@ -888,6 +893,7 @@
         "input",
         "selection",
         "captureTranslate",
+        "captureCopy",
         "capture",
         "clipboard"
       ],

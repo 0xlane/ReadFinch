@@ -21,6 +21,7 @@ for (const id of Object.keys(config.shortcuts)) config.shortcuts[id] = "";
 for (const action of config.actions) action.shortcut = "";
 config.shortcuts.capture = "Control+Alt+Shift+F11";
 config.shortcuts.captureTranslate = "Control+Alt+Shift+F9";
+config.shortcuts.captureCopy = "Control+Alt+Shift+F10";
 const image = (await readFile("tests/fixtures/bilingual-light.png")).toString(
   "base64",
 );
@@ -110,6 +111,10 @@ async function capture(mode, hint, cancel = false) {
       )
       .catch(closing);
   await closed;
+  // Destruction of the renderer can precede the native window's closed event.
+  for (let i = 0; i < 100 && !(await win.evaluate((w) => w.isDestroyed())); i++)
+    await sleep(20);
+  assert.ok(await win.evaluate((w) => w.isDestroyed()));
 }
 try {
   const main = await app.firstWindow();
@@ -177,9 +182,42 @@ try {
   await panel.locator("[data-panel-command=retry]").waitFor();
   assert.equal(requests.length, 4);
   assert.equal(requests.at(-1).model, "vision-test");
+  await app.evaluate(({ clipboard }) => {
+    globalThis.fixtureCopies = [];
+    const write = async (value) => {
+      globalThis.fixtureCopies.push(value);
+    };
+    const read = async () => "existing text";
+    clipboard.writeText = write;
+    clipboard.readText = read;
+    if (clipboard.writeText !== write || clipboard.readText !== read)
+      throw Error("Missing mock clipboard");
+  });
+  const copies = () => app.evaluate(() => globalThis.fixtureCopies);
+  const before = await panel.evaluate(
+    async () => (await window.readfinch.call("interactionGet")).id,
+  );
+  await capture("captureCopy", "在本机识别并复制文字", true);
+  assert.deepEqual(await copies(), []);
+  await capture("captureCopy", "在本机识别并复制文字");
+  for (let n = 0; n < 120 && !(await copies()).length; n++) await sleep(100);
+  const copied = await copies();
+  assert.equal(copied.length, 1);
+  assert.match(copied[0], /你好/);
+  assert.equal(
+    requests.length,
+    4,
+    "Silent OCR must stay offline with a remote provider selected",
+  );
+  assert.equal(
+    await panel.evaluate(
+      async () => (await window.readfinch.call("interactionGet")).id,
+    ),
+    before,
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "Capture keys passed. Cancel, review, offline OCR, translation, manual retry, remote confirmation and empty response.",
+    "Capture keys passed. Cancel, review, offline OCR, translation, retry, online confirmation, empty response and silent local copy.",
   );
 } finally {
   await app.close();

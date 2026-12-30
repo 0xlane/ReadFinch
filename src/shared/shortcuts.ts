@@ -203,6 +203,11 @@ export function shortcutBindings(
       key: config.shortcuts.captureTranslate,
     },
     {
+      id: "captureCopy",
+      label: t("静默截图 OCR"),
+      key: config.shortcuts.captureCopy,
+    },
+    {
       id: "capture",
       label: t("框选屏幕文字（OCR）"),
       key: config.shortcuts.capture,

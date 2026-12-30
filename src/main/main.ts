@@ -21,6 +21,7 @@ import {
   shell,
   session,
   Menu,
+  Notification,
   Tray,
   systemPreferences,
 } from "electron";
@@ -118,7 +119,9 @@ import { jsonContract } from "../shared/action-output";
 import { canReplaceWith, validateActionResult } from "../shared/result-text";
 import { promptVariables } from "../shared/config";
 import { assetsReady, offlineRecognize } from "../core/ocr";
+import { SilentOcr } from "../core/silent-ocr";
 import {
+  OFFLINE_OCR_ID,
   SourceLanguageSchema,
   TargetLanguageSchema,
   mergeConfig,
@@ -215,6 +218,7 @@ let toolbarSpeech: ToolbarSpeech = { status: "idle" };
 let panel: BrowserWindow | undefined;
 let overlay: BrowserWindow | undefined;
 let tray: Tray | undefined;
+const silentOcr = new SilentOcr();
 let activeCapture: (Capture & { mode: CaptureMode }) | null = null;
 let captureDisplay: Electron.Display | undefined;
 let captureBusy = false;
@@ -630,6 +634,14 @@ function updateTray() {
       label: t("框选屏幕文字（OCR）"),
       accelerator: store.config.shortcuts.capture || undefined,
       click: () => void capture().catch((e) => contextError(e, "capture")),
+    },
+    {
+      label: t("静默截图 OCR"),
+      accelerator: store.config.shortcuts.captureCopy || undefined,
+      click: () =>
+        void capture(undefined, "captureCopy").catch((e) =>
+          contextError(e, "capture"),
+        ),
     },
     {
       label: t("读取剪贴板"),
@@ -1530,7 +1542,7 @@ async function dispatchShortcut(id: string) {
     openInput();
     return;
   }
-  if (id === "capture" || id === "captureTranslate") {
+  if (id === "capture" || id === "captureTranslate" || id === "captureCopy") {
     await capture(undefined, id);
     return;
   }
@@ -1611,9 +1623,50 @@ function openImage(
 }
 function completeCapture(image: Capture, mode: CaptureMode) {
   activeCapture = null;
-  restoreAfterCapture(false);
-  overlay?.close();
-  openImage(image, "capture", mode === "captureTranslate");
+  // Closing a fullscreen surface can return focus to the previous app.
+  // Finish that transition before showing the next panel.
+  if (mode !== "captureCopy") restoreAfterCapture(false);
+  const finish = () => {
+    if (quitting) return;
+    if (mode === "captureCopy") {
+      restoreAfterCapture();
+      void copyCapture(image);
+    } else openImage(image, "capture", mode === "captureTranslate");
+  };
+  if (!overlay) return finish();
+  overlay.once("closed", finish);
+  overlay.close();
+}
+async function copyCapture(image: Capture) {
+  const outcome = await silentOcr
+    .copy(
+      async (signal) => {
+        const local = ocrProfiles(store.config).find(
+          (item) => item.id === OFFLINE_OCR_ID,
+        )!;
+        const result = await recognizeLocally(
+          image.dataUrl,
+          signal,
+          local.timeoutMs,
+        );
+        return result.text;
+      },
+      {
+        readText: () => clipboard.readText(),
+        has: (format) => clipboard.has(format),
+        writeText: (text) => clipboard.writeText(clipboardText.parse(text)),
+      },
+    )
+    .catch(() => "failed");
+  if (quitting || outcome === "cancelled" || outcome === "copied") return;
+  const body =
+    outcome === "changed"
+      ? t("剪贴板内容已改变，已保留新内容。")
+      : outcome === "empty"
+        ? t("没有识别到文字，剪贴板未更改。")
+        : t("未能复制识别结果，请尝试普通截图 OCR。");
+  if (Notification.isSupported())
+    new Notification({ title: t("静默截图 OCR"), body, silent: true }).show();
 }
 function restoreAfterCapture(cancelled = true) {
   for (const win of captureHidden) {
@@ -1637,6 +1690,7 @@ async function capture(
 ) {
   if (captureBusy || quitting) return;
   if (!requirePermission("screen")) return;
+  silentOcr.cancel();
   shortcutGeneration++;
   captureBusy = true;
   captureHidden = [main, ...panels.keys()].filter(
@@ -1645,7 +1699,11 @@ async function capture(
   captureReturn =
     captureHidden.find((win) => win === requester) ??
     captureHidden.find((win) => win.isFocused()) ??
-    (panel && captureHidden.includes(panel) ? panel : captureHidden[0]);
+    (mode === "captureCopy"
+      ? undefined
+      : panel && captureHidden.includes(panel)
+        ? panel
+        : captureHidden[0]);
   native.invalidate();
   hideToolbar();
   // Until a crop is accepted the user can still return to the same session.
@@ -1883,6 +1941,27 @@ async function beginJob(
       if (owners.get(id) === owner) owners.delete(id);
     });
 }
+async function recognizeLocally(
+  dataUrl: string,
+  signal: AbortSignal,
+  timeoutMs: number,
+  progress: (value: number) => void = () => {},
+) {
+  const image = nativeImage.createFromDataURL(dataUrl);
+  const size = image.getSize();
+  if (image.isEmpty() || size.width * size.height > 60_000_000)
+    throw Error(t("图片尺寸无效"));
+  const scaled =
+    size.width < 1800
+      ? image.resize({ width: Math.min(size.width * 2, 2400), quality: "best" })
+      : image;
+  return offlineRecognize(
+    scaled.toPNG(),
+    await assetDir(),
+    AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
+    progress,
+  );
+}
 async function recognize(
   win: BrowserWindow,
   id: string,
@@ -1904,21 +1983,10 @@ async function recognize(
     const dataUrl = typeof source === "string" ? source : await source();
     signal.throwIfAborted();
     if (profile.kind === "offline") {
-      const image = nativeImage.createFromDataURL(dataUrl);
-      const size = image.getSize();
-      if (image.isEmpty() || size.width * size.height > 60_000_000)
-        throw Error(t("图片尺寸无效"));
-      const scaled =
-        size.width < 1800
-          ? image.resize({
-              width: Math.min(size.width * 2, 2400),
-              quality: "best",
-            })
-          : image;
-      const output = await offlineRecognize(
-        scaled.toPNG(),
-        await assetDir(),
-        AbortSignal.any([signal, AbortSignal.timeout(profile.timeoutMs)]),
+      const output = await recognizeLocally(
+        dataUrl,
+        signal,
+        profile.timeoutMs,
         (progress) => emit({ status: "progress", progress }),
       );
       emit({
@@ -2933,7 +3001,14 @@ async function handle(
       );
     }
     case "captureData":
-      return activeCapture;
+      return (
+        activeCapture && {
+          ...activeCapture,
+          online:
+            activeCapture.mode !== "captureCopy" &&
+            store.config.defaults.ocrProfileId !== OFFLINE_OCR_ID,
+        }
+      );
     case "captureReady":
       if (win !== overlay || !activeCapture) return;
       // The renderer has decoded the frozen frame; avoid flashing an empty surface.
@@ -3474,6 +3549,7 @@ if (!app.requestSingleInstanceLock()) {
 app.on("activate", () => main && openMain());
 app.on("before-quit", () => {
   quitting = true;
+  silentOcr.cancel();
   stopToolbarHover();
   if (permissionsTimer) clearInterval(permissionsTimer);
   clearInterval(panelFocusTimer);

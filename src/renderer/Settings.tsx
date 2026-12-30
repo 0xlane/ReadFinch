@@ -1166,10 +1166,16 @@ export function Settings({
                       input: t("输入翻译"),
                       selection: t("选区指令菜单"),
                       captureTranslate: t("截图翻译"),
+                      captureCopy: t("静默截图 OCR"),
                       capture: t("框选屏幕文字（OCR）"),
                       clipboard: t("读取剪贴板"),
                     }[key] ?? key}
                   </strong>
+                  {key === "captureCopy" && (
+                    <p className="microcopy">
+                      {t("本机识别后直接复制文字，不打开浮窗。")}
+                    </p>
+                  )}
                   {key === "captureTranslate" && (
                     <p className="microcopy">
                       {t("识别后将文字交给翻译指令，在线识别前会先确认。")}
@@ -1182,6 +1188,7 @@ export function Settings({
                       input: t("输入翻译"),
                       selection: t("选区指令菜单"),
                       captureTranslate: t("截图翻译"),
+                      captureCopy: t("静默截图 OCR"),
                       capture: t("框选屏幕文字（OCR）"),
                       clipboard: t("读取剪贴板"),
                     }[key] ?? key) +
