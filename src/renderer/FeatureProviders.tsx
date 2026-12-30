@@ -1,4 +1,5 @@
 import { CircleAlert } from "lucide-react";
+import { useEffect, useState } from "react";
 import { t } from "../shared/i18n";
 import type { Config, TextProfile } from "../shared/config";
 import { providerName } from "../shared/provider-labels";
@@ -9,6 +10,36 @@ import {
   type ModelPurpose,
 } from "../shared/models";
 import { ProviderSelect } from "./ProviderSelect";
+
+// The basic mode deliberately has no provider binding in the synced config.
+// Only remember the account ID locally for the next explicit mode switch.
+const lastDetectorKey = "readfinch.settings.lastDetector";
+function useLastDetector(config: Config) {
+  const [previous, setPrevious] = useState(() => {
+    try {
+      return localStorage.getItem(lastDetectorKey);
+    } catch {
+      return null;
+    }
+  });
+  const id =
+    config.languageDetection.mode === "llm"
+      ? config.languageDetection.providerId
+      : config.providers.some((p) => p.id === previous)
+        ? previous
+        : null;
+  useEffect(() => {
+    if (id === previous) return;
+    setPrevious(id);
+    try {
+      if (id) localStorage.setItem(lastDetectorKey, id);
+      else localStorage.removeItem(lastDetectorKey);
+    } catch {
+      // The current page can still remember the selection.
+    }
+  }, [id, previous]);
+  return id;
+}
 
 const descriptions: Record<string, string> = {
   translate: "翻译选区或校对后的截图文字。",
@@ -40,8 +71,11 @@ export function FeatureProviders({
     (p) =>
       p.enabled && p.model.trim() && providerCanServe(p, "languageDetection"),
   );
+  const previous = useLastDetector(config);
   const preferred =
-    eligible.find((p) => p.id === config.defaults.textProfileId) ?? eligible[0];
+    eligible.find((p) => p.id === previous) ??
+    eligible.find((p) => p.id === config.defaults.textProfileId) ??
+    eligible[0];
   const llm = config.languageDetection.mode === "llm";
   const bind = (purpose: string, id: string | null) =>
     onChange(assignProvider(config, purpose, id));
@@ -143,7 +177,7 @@ export function FeatureProviders({
         <div className="provider-config-row detection-row">
           <div>
             <h3>{t("检测提供商")}</h3>
-            <p>{t("翻译时识别源语言，朗读时匹配系统语音。")}</p>
+            <p>{t("识别原文语言，帮助选择翻译方向和朗读音色。")}</p>
             {detectionSetup ?? (
               <small className="detection-status">
                 <i />
@@ -195,9 +229,16 @@ export function FeatureProviders({
         <p className="detection-hint">
           {llm
             ? t(
-                "自动检测时向所选模型发送最多 500 个字符。检测失败时使用本地基础检测。",
+                "自动检测时向所选模型发送最多 500 个字符。短文本或模型检测失败时，改用本机检测。",
               )
-            : t("基础检测离线运行。选择 LLM 可使用指定模型检测语言。")}
+            : preferred
+              ? t(
+                  "基础检测在本机运行。切换到 LLM 后，自动检测时会向「{0}」发送最多 500 个字符。",
+                  providerName(preferred),
+                )
+              : t(
+                  "基础检测在本机运行。配置可用的文字模型后，可启用 LLM 检测。",
+                )}
         </p>
       </section>
     </>

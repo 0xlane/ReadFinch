@@ -100,6 +100,42 @@ try {
   console.log(
     "Feature and detection prompts focus their own account and recognize saved authentication headers only",
   );
+  const basic = detection.getByRole("radio", { name: "基础", exact: true });
+  const llm = detection.getByRole("radio", { name: "LLM", exact: true });
+  const choice = detection.locator("select");
+  await basic.check();
+  await waitForConfig(main, (c) => c.languageDetection.mode === "basic");
+  assert.equal(await choice.count(), 0);
+  assert.match(
+    await detection.locator(".detection-hint").innerText(),
+    /Second/,
+  );
+  await llm.check();
+  assert.equal(await choice.inputValue(), "second");
+  await basic.check();
+  await waitForConfig(main, (c) => c.languageDetection.mode === "basic");
+  await call("settingsOpen", { tab: "general" });
+  await detection.waitFor({ state: "detached" });
+  await main.reload();
+  await main.locator(".settings-content").waitFor();
+  await call("settingsOpen", { tab: "text" });
+  await basic.waitFor();
+  assert.ok(await basic.isChecked());
+  assert.match(
+    await detection.locator(".detection-hint").innerText(),
+    /Second/,
+  );
+  await llm.check();
+  assert.equal(await choice.inputValue(), "second");
+  await waitForConfig(
+    main,
+    (c) =>
+      c.languageDetection.mode === "llm" &&
+      c.languageDetection.providerId === "second",
+  );
+  console.log(
+    "Local mode previews the previous detector. Returning to LLM mode restores that account even after Settings reloads",
+  );
   await sentence.click();
   const model = active.getByRole("combobox", {
     name: "自定义模型 ID",
