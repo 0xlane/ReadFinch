@@ -218,7 +218,8 @@ try {
     win.emit("will-resize", {}, win.getBounds());
     win.setContentSize(320, win.getContentSize()[1]);
   });
-  await panel.waitForFunction(() => innerWidth <= 321);
+  // Windows rounds the two window edges independently at fractional scaling.
+  await panel.waitForFunction(() => Math.abs(innerWidth - 320) <= 2);
   await panel
     .locator(".rf-header")
     .screenshot({ path: path.join(dir, "narrow-header.png") });
@@ -240,7 +241,7 @@ try {
   await dismiss(panel);
   // Overwrite the hidden window, then restore without reading the next selection.
   await api(main, "panelOpen", { source: "empty" });
-  await field(panel, "原文").fill("unsubmitted text");
+  await field(panel, "原文").waitFor();
   const calls = requests.length;
   await recall();
   await done(panel, "Answer-English");
@@ -471,6 +472,36 @@ try {
   assert.doesNotMatch(JSON.stringify(ocr), /data:image|sensitive-token/);
   assert.equal(requests.length, afterPin);
   await dismiss(panel);
+  // Recall is a lookup, not a submission or a decision to discard a draft.
+  const input = () =>
+    app.evaluate(() =>
+      globalThis.__readfinchTest.shortcut("input", "settings"),
+    );
+  await input();
+  const draft = field(panel, "原文");
+  await draft.fill("unsubmitted text");
+  await draft.evaluate((el) => el.setSelectionRange(2, 7));
+  await recall();
+  await until(() => panels().length === 2, "Recall must keep the input window");
+  const recalled = panels().find((p) => p !== panel);
+  await recalled.getByRole("heading", { name: "上次识别结果" }).waitFor();
+  assert.equal(
+    await recalled.locator(".rf-source-text").textContent(),
+    recognized,
+  );
+  assert.ok(!(await api(recalled, "interactionGet")).capture);
+  await dismiss(recalled);
+  await main.waitForTimeout(950);
+  await input();
+  await until(() => panels().length === 1, "Temporary result window released");
+  assert.equal(await draft.inputValue(), "unsubmitted text");
+  assert.deepEqual(
+    await draft.evaluate((el) => [el.selectionStart, el.selectionEnd]),
+    [2, 7],
+  );
+  assert.equal(requests.length, afterPin);
+  await dismiss(panel);
+  console.log("Recall leaves an unsubmitted draft and its selection intact");
   await api(main, "clearCache");
   await recall();
   await panel.getByText("本次启动后还没有可恢复的结果。").waitFor();

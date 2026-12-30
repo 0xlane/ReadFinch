@@ -229,6 +229,8 @@ let toolbarPopupFocus = false;
 let toolbarPopupView: ToolbarView | null = null;
 let toolbarSpeech: ToolbarSpeech = { status: "idle" };
 let panel: BrowserWindow | undefined;
+// Keep an interrupted input in its renderer, including the caret and undo stack.
+let suspendedInput: BrowserWindow | undefined;
 let overlay: BrowserWindow | undefined;
 let tray: Tray | undefined;
 const silentOcr = new SilentOcr();
@@ -1429,6 +1431,12 @@ async function openClipboard(translate = false) {
 }
 function openInput() {
   if (quitting || captureBusy) return;
+  if (suspendedInput && currentInputPanel()?.state.inputState !== "draft") {
+    const previous = panel;
+    panel = suspendedInput;
+    suspendedInput = undefined;
+    if (previous && !panels.get(previous)?.pinned) dismissPanel(previous);
+  }
   const current = currentInputPanel();
   if (current?.state.inputState === "draft") {
     shortcutGeneration++;
@@ -1482,6 +1490,18 @@ function openPanel(
 ) {
   shortcutGeneration++;
   endSetup();
+  // Looking up a completed result or comparing an older pinned card must
+  // not replace the reader's unfinished input. Alt+A brings it back.
+  const current = currentInputPanel();
+  if (
+    (value.restored || value.comparison) &&
+    current?.state.inputState === "draft"
+  ) {
+    if (current.win.isVisible()) dismissPanel(current.win, "blur");
+    suspendedInput?.destroy();
+    suspendedInput = current.win;
+    panel = undefined;
+  }
   // A pinned result owns its session, jobs and suggestions until explicitly closed.
   if (panel && panels.get(panel)?.pinned) panel = undefined;
   cancelWindowJobs(panel);
@@ -1523,6 +1543,7 @@ function openPanel(
     });
     win.on("closed", () => {
       if (panel === win) endSetup();
+      if (suspendedInput === win) suspendedInput = undefined;
       panels.delete(win);
       if (focusedPanel === win) focusedPanel = undefined;
       if (panel === win) panel = undefined;
