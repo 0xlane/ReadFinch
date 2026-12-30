@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useId, useRef, useState } from "react";
 import { CircleHelp, ExternalLink, Eye, EyeOff } from "lucide-react";
 import { t } from "../shared/i18n";
+import type { JsonEdit } from "./useProviderEdits";
 import {
   parseProviderOptions,
   type ProviderOptions,
@@ -63,7 +64,6 @@ export function ProviderJsonField({
   value,
   message,
   onChange,
-  onInvalidChange,
   onRestore,
   onBlur,
   ready = true,
@@ -76,7 +76,6 @@ export function ProviderJsonField({
   value: string;
   message: string;
   onChange: (value: string) => void;
-  onInvalidChange: (invalid: boolean) => void;
   onRestore: () => void;
   onBlur?: () => void;
   ready?: boolean;
@@ -90,12 +89,6 @@ export function ProviderJsonField({
 }) {
   const id = useId();
   const focusReveal = useRef(false);
-  const invalid = ready && !!message;
-  useEffect(() => {
-    if (!invalid) return;
-    onInvalidChange(true);
-    return () => onInvalidChange(false);
-  }, [invalid, onInvalidChange]);
   const loading = (
     <div className="provider-json-loading" aria-busy="true">
       {t("加载中…")}
@@ -174,17 +167,16 @@ export function ProviderOptionsField({
   options,
   preset,
   onChange,
-  onInvalidChange,
+  edit,
 }: {
   options?: ProviderOptions;
   preset: string;
   onChange: (options?: ProviderOptions) => void;
-  onInvalidChange: (invalid: boolean) => void;
+  edit: JsonEdit;
 }) {
   const stored = JSON.stringify(options, null, 2) ?? "";
   const committed = useRef(stored);
-  const [draft, setDraft] = useState(stored);
-  const [message, setMessage] = useState("");
+  const [validText, setValidText] = useState(stored);
   const example =
     preset === "gemini"
       ? { thinkingConfig: { includeThoughts: true } }
@@ -194,8 +186,7 @@ export function ProviderOptionsField({
   useEffect(() => {
     if (stored !== committed.current) {
       committed.current = stored;
-      setDraft(stored);
-      setMessage("");
+      setValidText(stored);
     }
   }, [stored]);
   return (
@@ -204,25 +195,24 @@ export function ProviderOptionsField({
       help={t("填写此提供商支持的额外模型参数。留空使用默认选项。")}
       docs
       example={JSON.stringify(example, null, 2)}
-      value={draft}
-      message={message}
-      onInvalidChange={onInvalidChange}
+      value={edit.draft?.value ?? validText}
+      message={edit.draft?.message ?? ""}
       onRestore={() => {
-        setDraft(stored);
-        setMessage("");
+        setValidText(stored);
+        edit.change();
       }}
       onChange={(value) => {
-        setDraft(value);
         try {
           const parsed = parseProviderOptions(value);
           const next = JSON.stringify(parsed, null, 2) ?? "";
-          setMessage("");
+          setValidText(value);
+          edit.change();
           if (next !== committed.current) {
             committed.current = next;
             onChange(parsed);
           }
         } catch (error) {
-          setMessage((error as Error).message);
+          edit.change({ value, message: (error as Error).message });
         }
       }}
     />

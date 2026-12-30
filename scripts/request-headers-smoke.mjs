@@ -14,8 +14,10 @@ config.selection.automatic = false;
 for (const key in config.shortcuts) config.shortcuts[key] = "";
 for (const action of config.actions) action.shortcut = "";
 const { id, endpoint } = Object.assign(config.providers[0], {
+  name: "First",
   endpoint: "http://127.0.0.1:1/v1",
 });
+config.providers.push({ ...config.providers[0], id: "second", name: "Second" });
 await writeFile(path.join(dir, "config.json"), JSON.stringify(config));
 
 const env = { ...process.env };
@@ -122,6 +124,32 @@ try {
   assert.equal(await options.innerText(), optionsDraft);
   await show.click();
   assert.match(await field.innerText(), /header-fixture-incomplete/);
+  await button("Second").click();
+  await summary.click();
+  await field.waitFor();
+  assert.equal(await show.count(), 0);
+  assert.equal(await unsaved.count(), 0);
+  assert.notEqual(await options.innerText(), optionsDraft);
+  await options.fill('{"frequency":');
+  await unsaved.waitFor();
+  await button("First").click();
+  await unsaved.waitFor();
+  await summary.click();
+  await masked();
+  assert.equal(await options.innerText(), optionsDraft);
+  await call("settingsOpen", { tab: "general" });
+  await advanced.waitFor({ state: "detached" });
+  await open();
+  await unsaved.waitFor();
+  await summary.click();
+  await masked();
+  assert.equal(await options.innerText(), optionsDraft);
+  await show.click();
+  assert.match(await field.innerText(), /header-fixture-incomplete/);
+  assert.deepEqual(JSON.parse(await saved()), JSON.parse(text));
+  console.log(
+    "Switching providers or tabs retains separate drafts. Headers stay hidden and saved values stay intact",
+  );
   await button("恢复上次有效值 · 自定义请求头").click();
   await masked();
   assert.equal(await options.innerText(), optionsDraft);
@@ -160,6 +188,18 @@ try {
   await field.blur();
   assert.equal(await saved(), "");
   assert.equal(await hide.count(), 0);
+  await button("Second").click();
+  await unsaved.waitFor();
+  await summary.click();
+  assert.equal(await options.innerText(), '{"frequency":');
+  await field.fill('{"X-Project":"unfinished"');
+  await error.waitFor();
+  await main.locator("#provider-endpoint").fill(endpoint + "/other");
+  await unsaved.waitFor({ state: "detached" });
+  await field.waitFor();
+  assert.equal(await show.count(), 0);
+  assert.equal(await error.count(), 0);
+  assert.notEqual(await options.innerText(), '{"frequency":');
   assert.deepEqual(errors, []);
   console.log(
     "Tray close, minimize and reopening advanced settings hide saved values. Explicit clearing still works",

@@ -3,21 +3,22 @@ import { useEffect, useRef, useState } from "react";
 import type { TextProfile } from "../shared/config";
 import { parseHeaders } from "../shared/headers";
 import { ProviderJsonField } from "./ProviderAdvancedField";
+import type { JsonEdit } from "./useProviderEdits";
 
 export function RequestHeaders({
   provider,
   expanded,
-  onInvalidChange,
+  edit,
   onChange,
 }: {
   provider: TextProfile;
   expanded: boolean;
-  onInvalidChange: (invalid: boolean) => void;
+  edit: JsonEdit;
   onChange?: () => void;
 }) {
-  const [value, setValue] = useState("");
+  const [value, setValue] = useState(edit.draft?.value ?? "");
   const [message, setMessage] = useState("");
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState(!!edit.draft);
   const [shown, setShown] = useState(false);
   const [reload, setReload] = useState(0);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -33,7 +34,8 @@ export function RequestHeaders({
     void window.readfinch
       .call("providerHeaders", { ...args, value: text })
       .catch((e) => {
-        if (editing === revision.current) setMessage(e.message);
+        if (editing === revision.current)
+          edit.change({ value: text, message: e.message });
       });
   }
   useEffect(() => {
@@ -44,17 +46,18 @@ export function RequestHeaders({
     };
     const off = window.readfinch.on("hidden", conceal);
     window.addEventListener("blur", conceal);
-    window.readfinch
-      .call("providerHeaders", args)
-      .then((v) => {
-        if (alive) {
-          setValue(v);
-          setReady(true);
-        }
-      })
-      .catch((e) => {
-        if (alive) setMessage(e.message);
-      });
+    if (!edit.draft)
+      window.readfinch
+        .call("providerHeaders", args)
+        .then((v) => {
+          if (alive) {
+            setValue(v);
+            setReady(true);
+          }
+        })
+        .catch((e) => {
+          if (alive) setMessage(e.message);
+        });
     return () => {
       alive = false;
       off();
@@ -85,13 +88,13 @@ export function RequestHeaders({
       }
       example={'{\n  "X-Project": "readfinch"\n}'}
       value={value}
-      message={t(message)}
-      onInvalidChange={onInvalidChange}
+      message={t(edit.draft?.message ?? message)}
       onRestore={() => {
         revision.current++;
         setShown(false);
         setValue("");
         setMessage("");
+        edit.change();
         setReady(false);
         setReload((version) => version + 1);
       }}
@@ -105,11 +108,11 @@ export function RequestHeaders({
         pending.current = undefined;
         try {
           parseHeaders(text);
-          setMessage("");
+          edit.change();
           pending.current = text;
           timer.current = setTimeout(flush, 450);
         } catch (error) {
-          setMessage((error as Error).message);
+          edit.change({ value: text, message: (error as Error).message });
         }
       }}
     />

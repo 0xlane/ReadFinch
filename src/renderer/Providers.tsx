@@ -51,8 +51,10 @@ import { RailLabel } from "./RailLabel";
 import { FeatureProviders } from "./FeatureProviders";
 import { ProviderChangeDialog, type Replacement } from "./ProviderChangeDialog";
 import type { ModelCatalogAccess } from "./ModelPicker";
+import type { useProviderEdits } from "./useProviderEdits";
 
 type ProviderProps = ModelCatalogAccess & {
+  editsFor: ReturnType<typeof useProviderEdits>;
   onDraftChange: (pending: boolean) => void;
   providerTarget?: SettingsLocation["provider"];
   providerRequest?: number;
@@ -392,6 +394,7 @@ function ProviderEditor({
   config,
   onChange,
   onDraftChange,
+  editsFor,
   provider,
   credential,
   test,
@@ -411,8 +414,12 @@ function ProviderEditor({
   replacements: Replacement[];
 }) {
   const [advanced, setAdvanced] = useState(false);
-  const [invalidOptions, setInvalidOptions] = useState(false);
-  const [invalidHeaders, setInvalidHeaders] = useState(false);
+  const edits = editsFor(provider);
+  const invalidOptions =
+    !!edits.options.draft &&
+    !isTranslationOnly(provider) &&
+    modelKind(provider) !== "speech";
+  const invalidHeaders = !!edits.headers.draft;
   const hasDraft = invalidOptions || invalidHeaders;
   const [showHelp, setShowHelp] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -567,7 +574,7 @@ function ProviderEditor({
                   />
                 </div>
                 <ProviderOptionsField
-                  onInvalidChange={setInvalidOptions}
+                  edit={edits.options}
                   options={provider.providerOptions}
                   preset={provider.preset}
                   onChange={(providerOptions) => change({ providerOptions })}
@@ -577,7 +584,7 @@ function ProviderEditor({
             {savedEndpoints[provider.id] === provider.endpoint && (
               <RequestHeaders
                 expanded={advanced}
-                onInvalidChange={setInvalidHeaders}
+                edit={edits.headers}
                 onChange={() => setHeaderVersion((v) => v + 1)}
                 key={provider.id + "|" + provider.endpoint}
                 provider={provider}

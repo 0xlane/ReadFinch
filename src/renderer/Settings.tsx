@@ -20,6 +20,7 @@ import { ConfigImportPreview } from "./ConfigImportPreview";
 import { SyncSettings } from "./SyncSettings";
 import { ConfigBackups } from "./ConfigBackups";
 import { Providers } from "./Providers";
+import { useProviderEdits } from "./useProviderEdits";
 import { ProviderKeyField } from "./ProviderKeyField";
 import { SpeechSettings } from "./SpeechSettings";
 import { OcrSettings } from "./OcrSettings";
@@ -221,6 +222,7 @@ export function Settings({
       );
   }, [navigation]);
   const [draft, setDraft] = useState(snapshot.config);
+  const providerEdits = useProviderEdits(draft.providers);
   // Keep the editable list across tabs without putting invalid names in the
   // shared configuration. An imported list takes precedence over a stale edit.
   const [exclusionEdit, setExclusionEdit] = useState<ExclusionEdit>();
@@ -1211,6 +1213,7 @@ export function Settings({
       )}
       {tab === "text" && (
         <Providers
+          editsFor={providerEdits}
           onDraftChange={setProviderDraft}
           providerTarget={navigation?.provider}
           providerRequest={navigation?.request}
