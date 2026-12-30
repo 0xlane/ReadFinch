@@ -1,67 +1,59 @@
 import { useEffect, useState } from "react";
 import type { TextProfile } from "../shared/config";
+import { catalogKey } from "../shared/models";
 
+type Edit<T> = {
+  draft?: T;
+  change: (draft?: T, original?: TextProfile) => void;
+};
 type PendingJson = { value: string; message: string };
-type Field = "options" | "headers";
-type Entry = {
-  field: Field;
-  id: string;
-  endpoint: string;
-  optionsBase?: string;
-  draft: PendingJson;
-};
-export type JsonEdit = {
-  draft?: PendingJson;
-  change: (draft?: PendingJson) => void;
-};
+export type JsonEdit = Edit<PendingJson>;
+export type ModelEdit = Edit<string>;
 
-function matches(entry: Entry, provider: TextProfile) {
-  return (
-    entry.id === provider.id &&
-    entry.endpoint === provider.endpoint &&
-    (entry.field === "headers" ||
-      entry.optionsBase === JSON.stringify(provider.providerOptions))
-  );
-}
+const headerScope = (p: TextProfile) => JSON.stringify([p.id, p.endpoint]);
+const optionsScope = (p: TextProfile) =>
+  JSON.stringify([p.id, p.endpoint, p.providerOptions]);
+const modelScope = (p: TextProfile) =>
+  JSON.stringify([catalogKey(p), p.model, p.customModel]);
 
-// Keep unfinished JSON in this Settings window only. Discard drafts when
-// their account disappears, moves to another endpoint or gets new options.
-export function useProviderEdits(providers: TextProfile[]) {
-  const [edits, setEdits] = useState<Entry[]>([]);
+// Drafts live only in the Settings window. An endpoint change, removal or
+// external change to the underlying field invalidates only the affected edit.
+function useEdits<T>(
+  providers: TextProfile[],
+  scope: (p: TextProfile) => string,
+) {
+  const [edits, setEdits] = useState(() => new Map<string, T>());
   useEffect(() => {
     setEdits((current) => {
-      const next = current.filter((e) => providers.some((p) => matches(e, p)));
-      return next.length === current.length ? current : next;
+      if (!current.size) return current;
+      const keys = new Set(providers.map(scope));
+      const next = new Map([...current].filter(([key]) => keys.has(key)));
+      return next.size === current.size ? current : next;
     });
-  }, [providers]);
+  }, [providers, scope]);
 
-  return (provider: TextProfile) => {
-    function binding(field: Field): JsonEdit {
-      const selected = (entry: Entry) =>
-        entry.field === field && matches(entry, provider);
-      return {
-        draft: edits.find(selected)?.draft,
-        change(draft) {
-          setEdits((current) => {
-            const rest = current.filter((e) => !selected(e));
-            if (!draft) return rest.length === current.length ? current : rest;
-            return [
-              ...rest,
-              {
-                id: provider.id,
-                endpoint: provider.endpoint,
-                field,
-                draft,
-                optionsBase:
-                  field === "options"
-                    ? JSON.stringify(provider.providerOptions)
-                    : undefined,
-              },
-            ];
-          });
-        },
-      };
-    }
-    return { options: binding("options"), headers: binding("headers") };
-  };
+  return (provider: TextProfile): Edit<T> => ({
+    draft: edits.size ? edits.get(scope(provider)) : undefined,
+    change(value, original = provider) {
+      const key = scope(original);
+      setEdits((current) => {
+        if (current.get(key) === value) return current;
+        const next = new Map(current);
+        if (value === undefined) next.delete(key);
+        else next.set(key, value);
+        return next;
+      });
+    },
+  });
+}
+
+export function useProviderEdits(providers: TextProfile[]) {
+  const options = useEdits<PendingJson>(providers, optionsScope);
+  const headers = useEdits<PendingJson>(providers, headerScope);
+  const model = useEdits<string>(providers, modelScope);
+  return (p: TextProfile) => ({
+    options: options(p),
+    headers: headers(p),
+    model: model(p),
+  });
 }

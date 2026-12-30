@@ -424,7 +424,7 @@ function ProviderEditor({
   const [showHelp, setShowHelp] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [proposed, setProposed] = useState<TextProfile>();
-  const [modelDraft, setModelDraft] = useState(false);
+  const modelDraft = edits.model.draft !== undefined;
   useLayoutEffect(() => {
     if (!modelDraft && !hasDraft) return;
     onDraftChange(true);
@@ -526,7 +526,7 @@ function ProviderEditor({
       </Field>
       <ProviderModels
         onModelChange={changeModel}
-        onModelDraft={setModelDraft}
+        modelEdit={edits.model}
         config={config}
         provider={provider}
         purposes={purposes}

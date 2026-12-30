@@ -123,6 +123,27 @@ try {
     ),
   );
   await main.screenshot({ path: path.join(dir, "draft.png") });
+  await button("Backup").click();
+  await review.waitFor({ state: "detached" });
+  assert.equal(await model.inputValue(), primary.model);
+  assert.ok(await button("测试连接").isEnabled());
+  await button("Primary").click();
+  await review.waitFor();
+  assert.equal(await model.inputValue(), "tts-1");
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", { tab: "general" }),
+  );
+  await model.waitFor({ state: "detached" });
+  await main.evaluate(() =>
+    window.readfinch.call("settingsOpen", { tab: "text" }),
+  );
+  await review.waitFor();
+  assert.equal(await model.inputValue(), "tts-1");
+  assert.ok(await button("测试连接").isDisabled());
+  await unchanged();
+  console.log(
+    "Switching providers and tabs restores the proposed ID without applying it or moving any feature",
+  );
   await model.press("Escape");
   await review.waitFor({ state: "detached" });
   assert.equal(await model.inputValue(), primary.model);

@@ -1,13 +1,6 @@
 import { t } from "../shared/i18n";
 import { isComposing } from "./keyboard";
-import {
-  useEffect,
-  useLayoutEffect,
-  useId,
-  useRef,
-  useState,
-  Fragment,
-} from "react";
+import { useEffect, useId, useRef, useState, Fragment } from "react";
 import { Check, ChevronDown, RefreshCw } from "lucide-react";
 import type { Config, TextProfile } from "../shared/config";
 import { canDiscoverModels } from "../shared/provider-presets";
@@ -29,6 +22,7 @@ import {
   withCatalogMatch,
 } from "../shared/model-capabilities";
 import type { ModelDirectory } from "../shared/model-directory";
+import type { ModelEdit } from "./useProviderEdits";
 
 export type ModelCatalogAccess = {
   directory?: ModelDirectory;
@@ -43,7 +37,7 @@ export function ModelPicker({
   config,
   provider,
   onChange,
-  onDraft,
+  edit,
   label,
   placeholder,
   catalogs,
@@ -54,7 +48,7 @@ export function ModelPicker({
   config: Config;
   provider: TextProfile;
   onChange: (provider: TextProfile) => void;
-  onDraft: (pending: boolean) => void;
+  edit: ModelEdit;
   label: string;
   placeholder: string;
 }) {
@@ -75,7 +69,7 @@ export function ModelPicker({
   currentKey.current = key;
   const custom = provider.customModel;
   const editStart = useRef<ReturnType<typeof modelFields>>(undefined);
-  const [draft, setDraft] = useState<string>();
+  const { draft } = edit;
   const preview =
     draft !== undefined && custom
       ? chooseProviderModel(provider, draft, true, directory)
@@ -86,11 +80,6 @@ export function ModelPicker({
     refreshed !== provider &&
     lostModelAssignments(config, refreshed).length > 0;
   const pending = !!preview;
-  useLayoutEffect(() => {
-    if (!pending) return;
-    onDraft(true);
-    return () => onDraft(false);
-  }, [pending, onDraft]);
   useEffect(() => {
     if (!pending || open) return;
     const timer = setTimeout(() => {
@@ -171,7 +160,7 @@ export function ModelPicker({
     field.focus({ preventScroll: true });
   }
   function choose(model: string, manualChoice = false) {
-    setDraft(undefined);
+    edit.change();
     editStart.current = undefined;
     onChange(chooseProviderModel(provider, model, manualChoice, directory));
     close();
@@ -188,22 +177,21 @@ export function ModelPicker({
     };
     const next = chooseProviderModel(original, value, true, directory);
     if (lostModelAssignments(config, next).length) {
-      setDraft(value);
+      edit.change(value, original);
       if (provider.model !== original.model) onChange(original);
     } else {
-      setDraft(undefined);
+      edit.change();
       onChange(next);
     }
   }
   function cancelDraft() {
-    setDraft(undefined);
+    edit.change();
     editStart.current = undefined;
     close();
     input.current?.focus({ preventScroll: true });
   }
   useEffect(() => {
     currentKey.current = key;
-    setDraft(undefined);
     editStart.current = undefined;
     close();
     setError("");
@@ -444,7 +432,7 @@ export function ModelPicker({
             checked={custom}
             onChange={(e) => {
               close();
-              setDraft(undefined);
+              edit.change();
               editStart.current = undefined;
               setError("");
               setEmpty(false);

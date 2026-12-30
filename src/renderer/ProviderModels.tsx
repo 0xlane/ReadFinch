@@ -15,6 +15,7 @@ import {
   updateProviderModel,
 } from "../shared/models";
 import { ModelPicker, type ModelCatalogAccess } from "./ModelPicker";
+import type { ModelEdit } from "./useProviderEdits";
 import { ProviderSwitch } from "./provider-ui";
 import { Field } from "./ui";
 import { isTranslationOnly } from "../shared/provider-presets";
@@ -27,7 +28,7 @@ export function ProviderModels({
   purposes,
   onChange,
   onModelChange,
-  onModelDraft,
+  modelEdit,
   ...catalog
 }: ModelCatalogAccess & {
   config: Config;
@@ -35,7 +36,7 @@ export function ProviderModels({
   purposes: ModelPurpose[];
   onChange: (config: Config) => void;
   onModelChange: (provider: TextProfile) => void;
-  onModelDraft: (pending: boolean) => void;
+  modelEdit: ModelEdit;
 }) {
   const [expanded, setExpanded] = useState(false);
   const model = provider.model;
@@ -56,7 +57,7 @@ export function ProviderModels({
             placeholder={t("选择或输入模型 ID")}
             provider={provider}
             onChange={onModelChange}
-            onDraft={onModelDraft}
+            edit={modelEdit}
             {...catalog}
           />
           {speech && (
