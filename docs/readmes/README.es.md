@@ -110,6 +110,8 @@ La búsqueda automática de actualizaciones está activada por defecto y se conf
 | Abrir diccionario | `Alt + Shift + D` | `Option + Shift + D` |
 | Mejorar escritura | `Alt + Shift + W` | `Option + Shift + W` |
 | Elegir instrucción | `Ctrl + Shift + Space` | `Command + Shift + Space` |
+| Traducir una zona de la pantalla | `Alt + S` | `Option + S` |
+| Copiar texto de la pantalla con OCR sin conexión | `Alt + C` | `Option + C` |
 | Capturar texto con OCR | `Alt + Shift + S` | `Option + Shift + S` |
 | Leer texto del portapapeles | `Ctrl + Shift + V` | `Command + Shift + V` |
 | Traducir texto escrito | `Alt + A` | `Option + A` |

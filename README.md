@@ -110,6 +110,8 @@ Automatic update checks are enabled by default and can be configured in **About*
 | Open dictionary | `Alt + Shift + D` | `Option + Shift + D` |
 | Improve writing | `Alt + Shift + W` | `Option + Shift + W` |
 | Choose a command | `Ctrl + Shift + Space` | `Command + Shift + Space` |
+| Translate a screen region | `Alt + S` | `Option + S` |
+| Copy screen text with offline OCR | `Alt + C` | `Option + C` |
 | Capture text with OCR | `Alt + Shift + S` | `Option + Shift + S` |
 | Read clipboard text | `Ctrl + Shift + V` | `Command + Shift + V` |
 | Input translation | `Alt + A` | `Option + A` |

@@ -110,6 +110,8 @@
 | 開啟字典 | `Alt + Shift + D` | `Option + Shift + D` |
 | 改善寫作 | `Alt + Shift + W` | `Option + Shift + W` |
 | 選擇指令 | `Ctrl + Shift + Space` | `Command + Shift + Space` |
+| 截圖翻譯 | `Alt + S` | `Option + S` |
+| 靜默截圖 OCR（離線辨識並複製） | `Alt + C` | `Option + C` |
 | 框選螢幕文字 | `Alt + Shift + S` | `Option + Shift + S` |
 | 讀取剪貼簿 | `Ctrl + Shift + V` | `Command + Shift + V` |
 | 輸入翻譯 | `Alt + A` | `Option + A` |

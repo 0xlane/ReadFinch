@@ -71,6 +71,8 @@
       "Open dictionary",
       "Improve writing",
       "Choose a command",
+      "Translate a screen region",
+      "Copy screen text with offline OCR",
       "Capture text with OCR",
       "Read clipboard text",
       "Input translation"
@@ -200,6 +202,8 @@
       "打开词典",
       "写作改进",
       "选择指令",
+      "截图翻译",
+      "静默截图 OCR（离线识别并复制）",
       "框选屏幕文字",
       "读取剪贴板",
       "输入翻译"
@@ -329,6 +333,8 @@
       "開啟字典",
       "改善寫作",
       "選擇指令",
+      "截圖翻譯",
+      "靜默截圖 OCR（離線辨識並複製）",
       "框選螢幕文字",
       "讀取剪貼簿",
       "輸入翻譯"
@@ -458,6 +464,8 @@
       "辞書を開く",
       "文章を改善",
       "指示を選ぶ",
+      "画面の選択範囲を翻訳",
+      "オフライン OCR で画面の文字をコピー",
       "画面の文字を OCR で取得",
       "クリップボードの文字を読む",
       "入力翻訳"
@@ -587,6 +595,8 @@
       "사전 열기",
       "글쓰기 개선",
       "명령 선택",
+      "화면의 선택 영역 번역",
+      "오프라인 OCR로 화면 텍스트 복사",
       "OCR로 화면 글 가져오기",
       "클립보드 글 읽기",
       "입력 번역"
@@ -716,6 +726,8 @@
       "Ouvrir le dictionnaire",
       "Améliorer la rédaction",
       "Choisir une commande",
+      "Traduire une zone de l’écran",
+      "Copier le texte à l’écran par OCR hors ligne",
       "Capturer du texte par OCR",
       "Lire le presse-papiers",
       "Traduire du texte saisi"
@@ -845,6 +857,8 @@
       "Wörterbuch öffnen",
       "Text verbessern",
       "Befehl auswählen",
+      "Bildschirmausschnitt übersetzen",
+      "Bildschirmtext per Offline-OCR kopieren",
       "Bildschirmtext per OCR erfassen",
       "Text aus der Zwischenablage lesen",
       "Eingegebenen Text übersetzen"
@@ -974,6 +988,8 @@
       "Abrir diccionario",
       "Mejorar escritura",
       "Elegir instrucción",
+      "Traducir una zona de la pantalla",
+      "Copiar texto de la pantalla con OCR sin conexión",
       "Capturar texto con OCR",
       "Leer texto del portapapeles",
       "Traducir texto escrito"

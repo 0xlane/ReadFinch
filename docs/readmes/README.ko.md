@@ -110,6 +110,8 @@ ReadFinch는 데스크톱에서 읽기와 쓰기를 돕는 오픈 소스 앱입�
 | 사전 열기 | `Alt + Shift + D` | `Option + Shift + D` |
 | 글쓰기 개선 | `Alt + Shift + W` | `Option + Shift + W` |
 | 명령 선택 | `Ctrl + Shift + Space` | `Command + Shift + Space` |
+| 화면의 선택 영역 번역 | `Alt + S` | `Option + S` |
+| 오프라인 OCR로 화면 텍스트 복사 | `Alt + C` | `Option + C` |
 | OCR로 화면 글 가져오기 | `Alt + Shift + S` | `Option + Shift + S` |
 | 클립보드 글 읽기 | `Ctrl + Shift + V` | `Command + Shift + V` |
 | 입력 번역 | `Alt + A` | `Option + A` |

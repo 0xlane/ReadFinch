@@ -110,6 +110,8 @@ ReadFinch は、デスクトップでの読書と文章作成を支援するオ�
 | 辞書を開く | `Alt + Shift + D` | `Option + Shift + D` |
 | 文章を改善 | `Alt + Shift + W` | `Option + Shift + W` |
 | 指示を選ぶ | `Ctrl + Shift + Space` | `Command + Shift + Space` |
+| 画面の選択範囲を翻訳 | `Alt + S` | `Option + S` |
+| オフライン OCR で画面の文字をコピー | `Alt + C` | `Option + C` |
 | 画面の文字を OCR で取得 | `Alt + Shift + S` | `Option + Shift + S` |
 | クリップボードの文字を読む | `Ctrl + Shift + V` | `Command + Shift + V` |
 | 入力翻訳 | `Alt + A` | `Option + A` |

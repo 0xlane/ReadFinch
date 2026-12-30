@@ -110,6 +110,8 @@ Die automatische Update-Suche ist standardmäßig aktiviert und lässt sich unte
 | Wörterbuch öffnen | `Alt + Shift + D` | `Option + Shift + D` |
 | Text verbessern | `Alt + Shift + W` | `Option + Shift + W` |
 | Befehl auswählen | `Ctrl + Shift + Space` | `Command + Shift + Space` |
+| Bildschirmausschnitt übersetzen | `Alt + S` | `Option + S` |
+| Bildschirmtext per Offline-OCR kopieren | `Alt + C` | `Option + C` |
 | Bildschirmtext per OCR erfassen | `Alt + Shift + S` | `Option + Shift + S` |
 | Text aus der Zwischenablage lesen | `Ctrl + Shift + V` | `Command + Shift + V` |
 | Eingegebenen Text übersetzen | `Alt + A` | `Option + A` |

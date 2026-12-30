@@ -110,6 +110,8 @@
 | 打开词典 | `Alt + Shift + D` | `Option + Shift + D` |
 | 写作改进 | `Alt + Shift + W` | `Option + Shift + W` |
 | 选择指令 | `Ctrl + Shift + Space` | `Command + Shift + Space` |
+| 截图翻译 | `Alt + S` | `Option + S` |
+| 静默截图 OCR（离线识别并复制） | `Alt + C` | `Option + C` |
 | 框选屏幕文字 | `Alt + Shift + S` | `Option + Shift + S` |
 | 读取剪贴板 | `Ctrl + Shift + V` | `Command + Shift + V` |
 | 输入翻译 | `Alt + A` | `Option + A` |

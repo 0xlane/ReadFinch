@@ -110,6 +110,8 @@ La recherche automatique de mises à jour est activée par défaut et se règle 
 | Ouvrir le dictionnaire | `Alt + Shift + D` | `Option + Shift + D` |
 | Améliorer la rédaction | `Alt + Shift + W` | `Option + Shift + W` |
 | Choisir une commande | `Ctrl + Shift + Space` | `Command + Shift + Space` |
+| Traduire une zone de l’écran | `Alt + S` | `Option + S` |
+| Copier le texte à l’écran par OCR hors ligne | `Alt + C` | `Option + C` |
 | Capturer du texte par OCR | `Alt + Shift + S` | `Option + Shift + S` |
 | Lire le presse-papiers | `Ctrl + Shift + V` | `Command + Shift + V` |
 | Traduire du texte saisi | `Alt + A` | `Option + A` |
