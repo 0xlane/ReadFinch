@@ -332,7 +332,7 @@ try {
   );
   await panel.getByRole("button", { name: "保持浮窗" }).click();
   await setModel("fixture-text");
-  await panel.getByRole("button", { name: "重新生成", exact: true }).click();
+  await panel.getByRole("button", { name: "运行「翻译」", exact: true }).click();
   await panel.getByRole("button", { name: "复制结果", exact: true }).waitFor();
   await panel.getByRole("button", { name: "重新生成", exact: true }).waitFor();
   await panel.getByRole("button", { name: "保存到本地笔记库" }).click();
