@@ -60,6 +60,7 @@ for (const code of order) {
         "Alt + Shift + S",
         "Ctrl + Shift + V",
         "Alt + A",
+        "Alt + Shift + A",
       ][i];
       const mac = [
         "Option + D",
@@ -71,6 +72,7 @@ for (const code of order) {
         "Option + Shift + S",
         "Command + Shift + V",
         "Option + A",
+        "Option + Shift + A",
       ][i];
       return "| " + name + " | `" + win + "` | `" + mac + "` |";
     })

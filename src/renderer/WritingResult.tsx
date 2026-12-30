@@ -51,12 +51,14 @@ export function WritingResult({
   return (
     <div className="writing rf-writing">
       <WritingPassage source={source} ranges={ranges} hideFixes={hideFixes} />
-      {(!!data.setting || summary) && (
+      {(!!data.setting || (!hideFixes && summary)) && (
         <p className="writing-context">
           {!!data.setting && (
             <span className="writing-setting">{string(data.setting)}</span>
           )}
-          {summary && <span className="writing-summary">{summary}</span>}
+          {!hideFixes && summary && (
+            <span className="writing-summary">{summary}</span>
+          )}
         </p>
       )}
       {canPractice && (

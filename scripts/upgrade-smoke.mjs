@@ -75,6 +75,8 @@ try {
   const oldId = oldText.id;
   const legacy = {
     ...rest,
+    selection: { ...rest.selection },
+    shortcuts: { ...rest.shortcuts },
     schemaVersion: 2,
     textProfiles: [{ ...oldText, endpoint, model: "legacy-text-model" }],
     ocrProfiles: [
@@ -111,6 +113,9 @@ try {
     ],
     defaults: { ...rest.defaults, ocrProfileId: oldId },
   };
+  delete legacy.selection.toolbarPosition;
+  delete legacy.defaults.secondaryLanguage;
+  delete legacy.shortcuts.lastResult;
   await writeFile(path.join(dataDir, "config.json"), JSON.stringify(legacy));
   await writeFile(
     path.join(dataDir, "credentials.enc.json"),
@@ -121,7 +126,13 @@ try {
   );
   await launch();
   let state = await call("snapshot");
-  assert.equal(state.config.schemaVersion, 17);
+  assert.equal(state.config.schemaVersion, 18);
+  assert.equal(state.config.selection.toolbarPosition, "auto");
+  assert.equal(state.config.shortcuts.lastResult, "Alt+Shift+A");
+  assert.equal(
+    state.config.defaults.secondaryLanguage,
+    state.config.defaults.targetLanguage === "English" ? "简体中文" : "English",
+  );
   assert.equal(state.config.providers.length, 2);
   const textProvider = state.config.providers.find(
     (p) => p.model === "legacy-text-model",
@@ -182,13 +193,16 @@ try {
   checks.push(
     "Migrated text and vision credentials authenticate distinct real HTTP fixture requests, with actual PNG image input",
   );
+  state.config.selection.toolbarPosition = "above";
+  state.config.defaults.secondaryLanguage = null;
+  state.config.shortcuts.lastResult = "";
   await call("saveConfig", { config: state.config, revision: state.revision });
   assert.deepEqual(
     JSON.parse(await readFile(path.join(dataDir, "config.json.bak"), "utf8")),
     legacy,
   );
   const saved = await readFile(path.join(dataDir, "config.json"), "utf8");
-  assert.equal(JSON.parse(saved).schemaVersion, 17);
+  assert.equal(JSON.parse(saved).schemaVersion, 18);
   assert.doesNotMatch(
     saved,
     /legacy-text-fixture|legacy-vision-fixture|ciphertext/,
@@ -213,6 +227,9 @@ try {
   await launch();
   state = await call("snapshot");
   assert.equal(state.config.providers.length, 2);
+  assert.equal(state.config.selection.toolbarPosition, "above");
+  assert.equal(state.config.defaults.secondaryLanguage, null);
+  assert.equal(state.config.shortcuts.lastResult, "");
   assert.equal(state.config.defaults.ocrProfileId, visionProvider.id);
   assert.deepEqual(
     state.credentialIds.sort(),
@@ -220,7 +237,7 @@ try {
   );
   assert.equal(requests.length, 2);
   checks.push(
-    "First save backs up the original v2 config; schema v15 and local keys survive restart; portable config excludes credentials",
+    "First save backs up v2, preserves the toolbar preference and local keys across restart, and keeps credentials out of the portable config",
   );
   await app.close();
   app = undefined;

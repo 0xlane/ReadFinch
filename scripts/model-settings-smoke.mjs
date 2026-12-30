@@ -182,7 +182,7 @@ try {
   await nav("API 提供商");
   await button("添加提供商").click();
   await page.getByRole("dialog").waitFor();
-  assert.equal(await page.locator(".provider-catalog button").count(), 34);
+  assert.equal(await page.locator(".provider-catalog button").count(), 35);
   await shots("catalog");
   await button("关闭添加提供商").click();
   await field("API 基础地址").fill(base + "/v1");

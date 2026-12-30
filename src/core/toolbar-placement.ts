@@ -1,4 +1,5 @@
 import { besideCursor, type Point, type Bounds } from "./placement";
+import type { Config } from "../shared/config";
 import type { ToolbarMenu, ToolbarRect } from "../shared/toolbar";
 
 export function toolbarAnchor(
@@ -25,12 +26,14 @@ export function toolbarPlacement(
   pinned: number,
   total: number,
   mode: ToolbarMenu,
+  position: Config["selection"]["toolbarPosition"] = "auto",
 ) {
   const inset = 8;
   const start = besideCursor(
     anchor,
     { width: pinned * 32 + 39 + inset * 2, height: 32 + inset * 2 },
     area,
+    position,
   );
   const bar: ToolbarRect = {
     x: start.x + inset,
@@ -87,11 +90,12 @@ export function toolbarWindowLayout(
   total: number,
   mode: ToolbarMenu,
   shaped: boolean,
+  position: Config["selection"]["toolbarPosition"] = "auto",
 ) {
-  const current = toolbarPlacement(anchor, area, pinned, total, mode);
+  const current = toolbarPlacement(anchor, area, pinned, total, mode, position);
   if (!shaped) return { ...current, shape: undefined };
   const envelopes = (["more", "disable"] as const).map(
-    (m) => toolbarPlacement(anchor, area, pinned, total, m).bounds,
+    (m) => toolbarPlacement(anchor, area, pinned, total, m, position).bounds,
   );
   const x = Math.min(...envelopes.map((r) => r.x));
   const y = Math.min(...envelopes.map((r) => r.y));

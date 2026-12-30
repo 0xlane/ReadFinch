@@ -102,7 +102,7 @@ test("v4/v5 multi-model providers split deterministically and preserve actions, 
     const moves: import("../src/shared/config").CredentialMove[] = [];
     const c = parseConfig(old, moves);
     assert.deepEqual(c, parseConfig(old));
-    assert.equal(c.schemaVersion, 17);
+    assert.equal(c.schemaVersion, 18);
     assert.equal(actionModel(c, c.actions[1]).model, "lookup");
     assert.equal(
       c.providers.find((p) => p.id === c.defaults.ocrProfileId)?.model,
@@ -126,7 +126,10 @@ test("v4/v5 multi-model providers split deterministically and preserve actions, 
 test("new provider defaults match Read Frog while custom endpoints remain user-defined", () => {
   const expected = {
     openai: "gpt-6-luna",
-    deepseek: "deepseek-v4-flash",
+    deepseek: "deepseek-flash",
+    ifapi: "claude-haiku-5-5",
+    moonshotai: "kimi-k3",
+    jalapenocloud: "GLM-5.3",
     qwen: "qwen3.8-flash",
     siliconflow: "Qwen/Qwen3-Next-80B-A3B-Instruct",
     gemini: "gemini-3.5-flash-lite",

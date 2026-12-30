@@ -334,6 +334,89 @@ async function fixture(handler: (req: any, res: any, body: any) => void) {
     },
   };
 }
+test("Google preserves paragraph breaks, list indentation and Unicode when a gateway merges lines or a GET needs splitting", async () => {
+  const queries: string[] = [];
+  const f = await fixture((req, res) => {
+    const q = new URL(req.url, "http://test").searchParams.get("q")!;
+    queries.push(q);
+    assert.ok(req.url.length < 6200);
+    assert.equal(q.includes("\uFFFD"), false);
+    res.end(JSON.stringify([[[q.toUpperCase().replaceAll("\n", " "), q]]]));
+  });
+  try {
+    const profile = {
+      ...createProvider("google-translate", "test"),
+      endpoint: f.url,
+    };
+    const run = (text: string) =>
+      complete(
+        {
+          ...profile,
+          translation: { text, sourceLanguage: "en", targetLanguage: "zh-CN" },
+        },
+        messages,
+        undefined,
+        new AbortController().signal,
+        () => {},
+      );
+    const text = "    - first point  \r\n\r\n\t• next point\n---\nlast line\n";
+    assert.equal(await run(text), text.toUpperCase());
+    assert.deepEqual(queries, [
+      "first point\nnext point\nlast line",
+      "first point",
+      "next point",
+      "last line",
+    ]);
+    queries.length = 0;
+    const long =
+      "海".repeat(599) + "🌿" + "海".repeat(800) + " hello world ".repeat(260);
+    assert.equal(await run(long), long.toUpperCase());
+    assert.ok(queries.length > 1 && queries.length < 9);
+  } finally {
+    await f.close();
+  }
+});
+
+test("DeepLX requires a nonblank key only for a templated URL and treats replacement characters literally", async () => {
+  const calls: string[] = [];
+  const f = await fixture((req, res) => {
+    calls.push(req.url);
+    res.end(JSON.stringify({ data: answer }));
+  });
+  try {
+    const run = (path: string, key?: string) =>
+      complete(
+        {
+          ...createProvider("deeplx", "test"),
+          endpoint: f.url + path,
+          translation: {
+            text: "Hello",
+            sourceLanguage: "auto",
+            targetLanguage: "zh-CN",
+          },
+        },
+        messages,
+        key,
+        new AbortController().signal,
+        () => {},
+      );
+    await assert.rejects(run("/{{apiKey}}/translate", "   "), /API Key/);
+    assert.equal(await run("/translate"), answer);
+    const key = "a$&/?:b";
+    assert.equal(
+      await run("/{{apiKey}}/translate?key={{apiKey}}", " " + key + " "),
+      answer,
+    );
+    const encoded = encodeURIComponent(key);
+    assert.deepEqual(calls, [
+      "/translate",
+      "/" + encoded + "/translate?key=" + encoded,
+    ]);
+  } finally {
+    await f.close();
+  }
+});
+
 const native: ProviderPreset[] = [
   "anthropic",
   "gemini",

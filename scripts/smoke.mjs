@@ -459,8 +459,21 @@ try {
   await panel.screenshot({ path: output + "/dictionary-dark.png" });
   await injectSelection("Small steps makes a meaningful difference.");
   await pill.screenshot({ path: output + "/trigger-dark.png" });
-  await pill.getByRole("button", { name: "更多指令", exact: true }).hover();
-  const menu = pill.locator(".toolbar-menu");
+  // The flyout is a separate native window. Its hover timer uses screen DIPs.
+  const more = pill.getByRole("button", { name: "更多指令", exact: true });
+  const box = await more.boundingBox();
+  const frame = await (
+    await runtime.browserWindow(pill)
+  ).evaluate((w) => w.getBounds());
+  await runtime.evaluate(
+    (_, point) => globalThis.__readfinchTest.pointer(point),
+    {
+      x: frame.x + box.x + box.width / 2,
+      y: frame.y + box.y + box.height / 2,
+    },
+  );
+  await more.hover();
+  const menu = (await windowMode("toolbar-menu")).locator(".toolbar-menu");
   await menu.getByRole("button", { name: "写作改进", exact: true }).click();
   await panel.locator(".writing-annotation").first().waitFor();
   const analysis = panel.locator("details.writing-analysis");
@@ -478,6 +491,10 @@ try {
     0,
   );
   await panel.getByRole("button", { name: "显示答案", exact: true }).click();
+  await panel
+    .locator(".writing-summary")
+    .filter({ hasText: "用 can" })
+    .waitFor();
   assert.equal(await analysis.evaluate((d) => d.open), false);
   await analysis.locator("summary").click();
   checks.push(

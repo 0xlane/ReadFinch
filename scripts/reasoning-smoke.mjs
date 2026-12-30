@@ -208,7 +208,12 @@ try {
   await done();
   const after = await bounds();
   assert.equal(after.x, before.x);
-  assert.equal(after.y, before.y);
+  // The window grows upward when the pointer was near the bottom of the display.
+  assert.ok(
+    after.y === before.y ||
+      Math.abs(after.y + after.height - before.y - before.height) <= 1,
+    "The edge facing the pointer must stay fixed as the answer grows",
+  );
   oldClipboard = await app.evaluate(({ clipboard }) => clipboard.readText());
   await button("复制结果").click();
   assert.equal(
@@ -230,10 +235,12 @@ try {
     "Waiting and reasoning match the reference: animated Thinking, collapsed by default, bounded auto-scroll that respects manual scrolling, then Thinking complete on the first answer token. Light/dark and reduced motion verified.",
   );
   checks.push(
-    "Expanding and streaming reasoning keeps the popup origin fixed; copy and local notes contain only the answer.",
+    "Expanding and streaming reasoning keeps the pointer-facing edge fixed. Copy and local notes contain only the answer.",
   );
 
   await api("setTheme", { theme: "light" });
+  // Reuse this panel below. A pinned window now keeps its own conversation.
+  await button("取消置顶").click();
   const count = requests.length;
   await open(source);
   await done();

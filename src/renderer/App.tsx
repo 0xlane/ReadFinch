@@ -1,9 +1,10 @@
 import { t, setLocale } from "../shared/i18n";
+import { withProviderNames } from "../shared/provider-labels";
 import { useSpeechEvents } from "./speech";
 import { SelectionToolbar } from "./SelectionToolbar";
 import { toolbarInactiveReason } from "../shared/toolbar";
 
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import {
   SlidersHorizontal,
   Server,
@@ -21,6 +22,8 @@ import {
 } from "lucide-react";
 import type { SettingsLocation, Snapshot } from "../shared/api";
 import { Settings } from "./Settings";
+import { SettingsSearch } from "./SettingsSearch";
+import { pageNames, type SettingMatch } from "../shared/settings-search";
 import { CaptureOverlay } from "./Capture";
 import { CaptureNotice } from "./ReadingNotice";
 import { InteractionPanel } from "./InteractionPanel";
@@ -32,13 +35,13 @@ import { CredentialRecoveryNotice } from "./CredentialRecoveryNotice";
 import { dismissPanelSelect, panelSelectEvents } from "./panel-select";
 
 const navigation = [
-  ["general", "通用", SlidersHorizontal],
-  ["text", "API 提供商", Server],
-  ["tts", "文本转语音", AudioLines],
-  ["ocr", "截图识别", ScanLine],
-  ["actions", "自定义 AI 指令", WandSparkles],
-  ["shortcuts", "快捷键", Keyboard],
-  ["config", "配置管理", FolderSync],
+  ["general", SlidersHorizontal],
+  ["text", Server],
+  ["tts", AudioLines],
+  ["ocr", ScanLine],
+  ["actions", WandSparkles],
+  ["shortcuts", Keyboard],
+  ["config", FolderSync],
 ] as const;
 
 function SettingsApp({
@@ -48,11 +51,17 @@ function SettingsApp({
   snapshot: Snapshot;
   onSnapshot: (value: Snapshot) => void;
 }) {
-  const [location, setLocation] = useState<SettingsLocation>({
+  const [location, setLocation] = useState<
+    SettingsLocation & { match?: SettingMatch }
+  >({
     tab: "general",
     request: 0,
   });
   const tab = location.tab;
+  const searchConfig = useMemo(
+    () => withProviderNames(snapshot.config, snapshot.interfaceLocale),
+    [snapshot.config, snapshot.interfaceLocale],
+  );
   const [setupId, setSetupId] = useState<string>();
   const [returning, setReturning] = useState(false);
   const flushSetup = useRef<() => Promise<boolean>>(null);
@@ -72,9 +81,41 @@ function SettingsApp({
   const nativeMacControls = snapshot.platform.startsWith("darwin");
   const content = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (location.target || location.provider) return;
-    content.current?.scrollTo({ top: 0 });
-  }, [tab, location.target, location.provider]);
+    const match = location.match;
+    if (!match?.selector && !match?.shortcutId) {
+      if (location.target || location.provider) return;
+      content.current?.scrollTo({ top: 0 });
+      return;
+    }
+    let highlighted: HTMLElement | null = null;
+    let timer: number;
+    const frame = requestAnimationFrame(() => {
+      const page = content.current;
+      if (!page) return;
+      highlighted = match.shortcutId
+        ? document.getElementById(match.shortcutId)
+        : page.querySelector<HTMLElement>(match.selector!);
+      // Some fields are unavailable for a translation-only provider.
+      highlighted ??= page.querySelector(
+        match.advanced ? ".provider-advanced" : ".page-heading",
+      );
+      if (!highlighted) return;
+      highlighted.scrollIntoView({
+        block:
+          highlighted.offsetHeight > page.clientHeight ? "start" : "center",
+      });
+      highlighted.classList.add("setting-found");
+      timer = window.setTimeout(
+        () => highlighted?.classList.remove("setting-found"),
+        2200,
+      );
+    });
+    return () => {
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      highlighted?.classList.remove("setting-found");
+    };
+  }, [location]);
   useEffect(() => {
     let current = true;
     function navigate(value: SettingsLocation) {
@@ -114,6 +155,18 @@ function SettingsApp({
           {t("伴读雀")} <span className="muted">{t("设置")}</span>
         </span>
         <div className="grow" />
+        <SettingsSearch
+          config={searchConfig}
+          mac={nativeMacControls}
+          navigate={(match) =>
+            setLocation((current) => ({
+              tab: match.tab,
+              request: current.request + 1,
+              actionId: match.actionId,
+              match,
+            }))
+          }
+        />
         {setupId && (
           <button
             className="text-button setup-return"
@@ -152,17 +205,17 @@ function SettingsApp({
         <div className="sidebar-scroll">
           <div className="sidebar-label">{t("偏好设置")}</div>
           <nav aria-label={t("设置分类")}>
-            {navigation.map(([id, label, Icon]) => (
+            {navigation.map(([id, Icon]) => (
               <button
                 key={id}
-                aria-label={t(label)}
-                title={t(label)}
+                aria-label={t(pageNames[id])}
+                title={t(pageNames[id])}
                 aria-current={tab === id ? "page" : undefined}
                 className={tab === id ? "selected" : ""}
                 onClick={() => setLocation({ tab: id, request: 0 })}
               >
                 <Icon size={17} />
-                <span>{t(label)}</span>
+                <span>{t(pageNames[id])}</span>
               </button>
             ))}
           </nav>

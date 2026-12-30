@@ -1,4 +1,4 @@
-import { SlidersHorizontal, AudioLines } from "lucide-react";
+import { SlidersHorizontal, AudioLines, Braces } from "lucide-react";
 import type { ProviderPreset } from "../shared/provider-presets";
 
 export function ProviderIcon({ preset }: { preset: ProviderPreset }) {
@@ -9,6 +9,8 @@ export function ProviderIcon({ preset }: { preset: ProviderPreset }) {
     >
       {preset === "mimo" ? (
         <AudioLines size={19} className="mimo-mark" />
+      ) : preset === "ifapi" ? (
+        <Braces size={18} style={{ color: "var(--accent)" }} />
       ) : preset === "custom" || preset === "open-responses" ? (
         <SlidersHorizontal
           size={16}

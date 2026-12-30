@@ -1,5 +1,16 @@
 import { t, actionLabel } from "../shared/i18n";
 import { panelShortcutRows } from "../shared/panel-shortcuts";
+import type { SettingMatch } from "../shared/settings-search";
+import {
+  formatShortcut,
+  shortcutBindings,
+  shortcutConflict,
+  shortcutNames,
+} from "../shared/shortcuts";
+import {
+  effectiveSecondaryLanguage,
+  withPrimaryLanguage,
+} from "../shared/languages";
 import {
   useEffect,
   useState,
@@ -27,11 +38,6 @@ import { SpeechSettings } from "./SpeechSettings";
 import { OcrSettings } from "./OcrSettings";
 import { useOcrTest } from "./useOcrTest";
 import { ShortcutRecorder } from "./ShortcutRecorder";
-import {
-  formatShortcut,
-  shortcutBindings,
-  shortcutConflict,
-} from "../shared/shortcuts";
 import {
   Sun,
   Moon,
@@ -213,7 +219,7 @@ export function Settings({
   onSnapshot: (s: Snapshot) => void;
   flushSetup: Ref<() => Promise<boolean>>;
   initialTab?: Tab;
-  navigation?: SettingsLocation;
+  navigation?: SettingsLocation & { match?: SettingMatch };
 }) {
   const tab = initialTab;
   useEffect(() => {
@@ -232,6 +238,7 @@ export function Settings({
     if (exclusionEdit && !sameDraft(exclusionEdit.names, apps))
       setExclusionEdit(undefined);
   }, [apps, exclusionEdit]);
+  const secondaryLanguage = effectiveSecondaryLanguage(draft.defaults);
   const [directory, setDirectory] = useState(bundledDirectory);
   useEffect(() => {
     if (tab !== "text") return;
@@ -743,6 +750,7 @@ export function Settings({
           onIconDraft={setIconDraft}
           focusId={navigation?.actionId}
           focusRequest={navigation?.request}
+          focusNotes={navigation?.match?.selector === "#cmd-notes"}
           onChange={setDraft}
           createRequest={
             navigation?.target === "new-action" ? navigation.request : 0
@@ -814,6 +822,7 @@ export function Settings({
             </div>
             <div className="reading-size-row">
               <Field
+                id="reading-size"
                 label={t("阅读字号 · ") + draft.appearance.fontSize + " px"}
               >
                 <input
@@ -840,7 +849,7 @@ export function Settings({
                 Aa {t("伴读雀")} 123
               </span>
             </div>
-            <Field label={t("界面语言")}>
+            <Field id="interface-language" label={t("界面语言")}>
               <select
                 aria-label={t("界面语言")}
                 value={draft.appearance.language}
@@ -868,28 +877,56 @@ export function Settings({
                 [
                   "sourceLanguage",
                   "源语言",
-                  "选择原文的语言，或自动检测所选文字。",
+                  t("选择原文的语言，或自动检测所选文字。"),
                 ],
                 [
                   "targetLanguage",
                   "目标语言",
-                  "译文、词典释义和写作建议使用此语言。",
+                  t("译文、词典释义和写作建议使用此语言。"),
+                ],
+                [
+                  "secondaryLanguage",
+                  "第二语言",
+                  secondaryLanguage
+                    ? t(
+                        "{0} → {1}，其他语言 → {0}。仅影响翻译。",
+                        draft.defaults.targetLanguage,
+                        secondaryLanguage,
+                      )
+                    : t("原文与目标语言相同时也不自动切换。"),
                 ],
               ] as const
             ).map(([key, label, hint]) => (
-              <label className="setting-row" key={key}>
+              <label className="setting-row" key={key} id={key}>
                 <span>
                   <strong>{t(label)}</strong>
-                  <small>{t(hint)}</small>
+                  <small>{hint}</small>
                 </span>
                 <LanguageSelect
                   label={t(label)}
                   auto={key === "sourceLanguage"}
-                  value={draft.defaults[key]}
+                  secondaryFor={
+                    key === "secondaryLanguage"
+                      ? draft.defaults.targetLanguage
+                      : undefined
+                  }
+                  value={
+                    key === "secondaryLanguage"
+                      ? (secondaryLanguage ?? "")
+                      : draft.defaults[key]
+                  }
                   onChange={(value) =>
                     setDraft((current) => ({
                       ...current,
-                      defaults: { ...current.defaults, [key]: value },
+                      defaults:
+                        key === "targetLanguage"
+                          ? withPrimaryLanguage(current.defaults, value)
+                          : key === "secondaryLanguage"
+                            ? {
+                                ...current.defaults,
+                                secondaryLanguage: value || null,
+                              }
+                            : { ...current.defaults, sourceLanguage: value },
                     }))
                   }
                 />
@@ -973,6 +1010,28 @@ export function Settings({
                 }
               />
             </div>
+            <label className="setting-row" id="toolbar-position">
+              <span>
+                <strong>{t("工具栏位置")}</strong>
+                <small>{t("空间不足时，工具栏会自动移到另一侧。")}</small>
+              </span>
+              <select
+                aria-label={t("工具栏位置")}
+                value={draft.selection.toolbarPosition}
+                onChange={(event) => {
+                  const toolbarPosition = event.target
+                    .value as Config["selection"]["toolbarPosition"];
+                  setDraft((current) => ({
+                    ...current,
+                    selection: { ...current.selection, toolbarPosition },
+                  }));
+                }}
+              >
+                <option value="auto">{t("跟随鼠标")}</option>
+                <option value="above">{t("选区上方")}</option>
+                <option value="below">{t("选区下方")}</option>
+              </select>
+            </label>
             {snapshot.toolbarPausedUntil > Date.now() && (
               <div className="setting-row">
                 <div>
@@ -1025,6 +1084,7 @@ export function Settings({
               </div>
             ))}
             <Field
+              id="excluded-apps"
               label={t("不启用划词的应用")}
               hint={
                 snapshot.platform.startsWith("win32")
@@ -1058,7 +1118,11 @@ export function Settings({
               )}
             </p>
           </section>
-          <section className="settings-card" aria-label={t("猜你想存")}>
+          <section
+            id="suggestions"
+            className="settings-card"
+            aria-label={t("猜你想存")}
+          >
             <div className="setting-row">
               <div>
                 <h3>{t("猜你想存")}</h3>
@@ -1158,60 +1222,61 @@ export function Settings({
               )}
             </p>
             <div className="shortcut-section-label">{t("取词与入口")}</div>
-            {Object.entries(draft.shortcuts).map(([key, value]) => (
-              <div className="setting-row shortcut-row" key={key}>
-                <div>
-                  <strong>
-                    {{
-                      input: t("输入翻译"),
-                      selection: t("选区指令菜单"),
-                      captureTranslate: t("截图翻译"),
-                      captureCopy: t("静默截图 OCR"),
-                      capture: t("框选屏幕文字（OCR）"),
-                      clipboard: t("读取剪贴板"),
-                      clipboardTranslate: t("剪贴板翻译"),
-                    }[key] ?? key}
-                  </strong>
-                  {key === "clipboardTranslate" && (
-                    <p className="microcopy">
-                      {t(
-                        "直接翻译剪贴板中的文字。图片先识别，在线识别前会先确认。",
-                      )}
-                    </p>
-                  )}
-                  {key === "captureCopy" && (
-                    <p className="microcopy">
-                      {t("本机识别后直接复制文字，不打开浮窗。")}
-                    </p>
-                  )}
-                  {key === "captureTranslate" && (
-                    <p className="microcopy">
-                      {t("识别后将文字交给翻译指令，在线识别前会先确认。")}
-                    </p>
-                  )}
+            {(Object.keys(shortcutNames) as (keyof Config["shortcuts"])[]).map(
+              (key) => (
+                <div
+                  className="setting-row shortcut-row"
+                  key={key}
+                  id={"shortcut-" + key}
+                >
+                  <div>
+                    <strong>{t(shortcutNames[key])}</strong>
+                    {key === "clipboardTranslate" && (
+                      <p className="microcopy">
+                        {t(
+                          "直接翻译剪贴板中的文字。图片先识别，在线识别前会先确认。",
+                        )}
+                      </p>
+                    )}
+                    {key === "captureCopy" && (
+                      <p className="microcopy">
+                        {t("本机识别后直接复制文字，不打开浮窗。")}
+                      </p>
+                    )}
+                    {key === "captureTranslate" && (
+                      <p className="microcopy">
+                        {t("识别后将文字交给翻译指令，在线识别前会先确认。")}
+                      </p>
+                    )}
+                    {key === "lastResult" && (
+                      <p className="microcopy">
+                        {t(
+                          "仅保留本次启动后的最后一次成功结果，打开时不会重新请求。",
+                        )}
+                      </p>
+                    )}
+                  </div>
+                  <ShortcutRecorder
+                    label={
+                      t(shortcutNames[key]) +
+                      (snapshot.interfaceLocale === "en"
+                        ? " shortcut"
+                        : "快捷键")
+                    }
+                    value={draft.shortcuts[key]}
+                    error={shortcutError(key)}
+                    onChange={(shortcut) => assignShortcut(key, shortcut)}
+                  />
                 </div>
-                <ShortcutRecorder
-                  label={
-                    ({
-                      input: t("输入翻译"),
-                      selection: t("选区指令菜单"),
-                      captureTranslate: t("截图翻译"),
-                      captureCopy: t("静默截图 OCR"),
-                      capture: t("框选屏幕文字（OCR）"),
-                      clipboard: t("读取剪贴板"),
-                      clipboardTranslate: t("剪贴板翻译"),
-                    }[key] ?? key) +
-                    (snapshot.interfaceLocale === "en" ? " shortcut" : "快捷键")
-                  }
-                  value={value}
-                  error={shortcutError(key)}
-                  onChange={(shortcut) => assignShortcut(key, shortcut)}
-                />
-              </div>
-            ))}
+              ),
+            )}
             <div className="shortcut-section-label">{t("直接执行指令")}</div>
             {draft.actions.map((action) => (
-              <div className="setting-row shortcut-row" key={action.id}>
+              <div
+                className="setting-row shortcut-row"
+                key={action.id}
+                id={"shortcut-action-" + action.id}
+              >
                 <div>
                   <strong>{actionLabel(action)}</strong>
                   {!action.enabled && <p>{t("指令已停用，快捷键不生效")}</p>}
@@ -1254,6 +1319,7 @@ export function Settings({
           providerTarget={navigation?.provider}
           providerRequest={navigation?.request}
           credentialIds={snapshot.credentialIds}
+          searchTarget={navigation?.match}
           config={draft}
           directory={directory}
           onChange={setDraft}
@@ -1328,7 +1394,7 @@ export function Settings({
             <h3>{t("导入与导出")}</h3>
             <p>{t("版本化 JSON 包含指令、提示词、模型配置、外观和快捷键。")}</p>
             <div className="transfer-grid">
-              <div>
+              <div id="export-config">
                 <Download size={25} />
                 <h3>{t("导出配置")}</h3>
                 <p>{t("可阅读、可备份。凭据和本机路径不会导出。")}</p>
@@ -1347,7 +1413,7 @@ export function Settings({
                   <ArrowRight size={15} />
                 </button>
               </div>
-              <div>
+              <div id="import-config">
                 <Upload size={25} />
                 <h3>{t("导入配置")}</h3>
                 <p>{t("先检查内容和快捷键，再决定合并或替换。")}</p>
@@ -1405,7 +1471,7 @@ export function Settings({
               </button>
             </ConfigImportPreview>
           )}
-          <section className="settings-card">
+          <section className="settings-card" id="local-data">
             <div className="setting-row">
               <div>
                 <h3>{t("本机存储与恢复")}</h3>

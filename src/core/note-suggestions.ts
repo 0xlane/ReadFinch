@@ -1,9 +1,11 @@
 import { z } from "zod";
+import { textPrefix } from "../shared/text";
 import type { Action, Config } from "../shared/config";
 import { actionLabel } from "../shared/i18n";
 import { suggestionAction } from "../shared/models";
 import {
   MAX_SUGGESTIONS,
+  normalizeTerm,
   notebookKey,
   noteOutput,
   type NoteInput,
@@ -27,6 +29,7 @@ export function suggestionBinding(config: Config) {
   if (!action || !provider) return;
   const key = digest([
     config.defaults.targetLanguage,
+    config.defaults.secondaryLanguage,
     config.defaults.sourceLanguage,
     config.appearance.language,
     action.id,
@@ -59,7 +62,7 @@ type Source = {
   targetLanguage: string;
   sourceLanguage: string;
 };
-const selectionForModel = (text: string) => text.trim().slice(0, 1500);
+const selectionForModel = (text: string) => textPrefix(text.trim(), 1500);
 const formatGuide: Record<Action["format"], string> = {
   dictionary:
     "result is an object with a required definition and optional phonetic, partOfSpeech, example, translation, difficulty and memoryTips strings. Use the original passage for an example when it fits.",
@@ -78,7 +81,7 @@ export function suggestionMessages(
     ...input,
     sourceApp,
     text: selectionForModel(input.text),
-    context: input.context.trim().slice(0, 2500),
+    context: textPrefix(input.context.trim(), 2500),
   };
   const [system, prompt] = actionMessages(
     { ...action, outputSchema: undefined },
@@ -113,8 +116,8 @@ export function suggestionMessages(
         targetLanguage: variables.targetLanguage,
         command: action.name,
         guidance: [
-          system.content.slice(0, 12000),
-          prompt.content.slice(0, 12000),
+          textPrefix(system.content, 12000),
+          textPrefix(prompt.content, 12000),
         ],
       }),
     },
@@ -167,7 +170,7 @@ export function parseSuggestions(
   for (const { term, summary, result } of notes) {
     if (!passage.includes(term) || !summary)
       throw Error("Invalid suggested term or summary");
-    const entry = term.normalize("NFC").toLowerCase();
+    const entry = normalizeTerm(term);
     if (seen.has(entry)) continue;
     seen.add(entry);
     let content: string;

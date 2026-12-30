@@ -41,11 +41,12 @@ Select text in a browser, PDF reader or editor. ReadFinch brings a small toolbar
 | What you want to do | How ReadFinch helps |
 | --- | --- |
 | **Read and understand** | Stream translations, look up pronunciations and examples, and break long sentences into understandable parts. |
+| **Ask a follow-up** | Ask about a translation, dictionary entry or command result. Attach an image with a vision model or compare two providers side by side. |
 | **Write with more confidence** | See changes in context, read the reasoning behind a revision, and take the improved wording back to your editor. |
 | **Read text you cannot select** | Capture a screen region or import an image to extract text, then translate it, look up words or run a custom command. |
 | **Listen as you read** | Read selections, translations and examples aloud with system offline voices or online text to speech. Choose voices by language and preview them; playback controls depend on the voice service. |
 | **Build your own AI commands** | Choose a provider, prompt, icon, shortcut and typed output fields. Arrange results with HTML + Liquid and map fields to a local notebook. |
-| **Keep what matters** | Save a result or accept a vocabulary suggestion. Search local notebooks and revisit the original passage alongside the answer you saved. |
+| **Keep what matters** | Edit a note before saving it or accept a vocabulary suggestion. If the word is already in this notebook, open the original note without creating a duplicate. |
 
 <details>
 <summary><strong>Explore commands and notebooks</strong></summary>
@@ -79,6 +80,8 @@ Choose from eight preset languages for translations and explanations:
 **English · 简体中文 · 繁體中文 · 日本語 · 한국어 · Français · Deutsch · Español**
 
 The **interface supports English and Simplified Chinese** and follows the system language by default. Interface language and output language are configured separately. Translation quality and language coverage depend on the selected provider and model.
+
+If the source matches your target language, Translate switches to the secondary language set in General. Choose “Do not switch” to turn this off.
 
 <a id="get-started"></a>
 
@@ -115,6 +118,7 @@ Automatic update checks are enabled by default and can be configured in **About*
 | Capture text with OCR | `Alt + Shift + S` | `Option + Shift + S` |
 | Read clipboard text | `Ctrl + Shift + V` | `Command + Shift + V` |
 | Input translation | `Alt + A` | `Option + A` |
+| Reopen last result | `Alt + Shift + A` | `Option + Shift + A` |
 
 Rebind shortcuts on the dedicated settings page. Settings save automatically; appearance follows the system or your light/dark preference. Launch at login is off by default and can be changed from the tray menu.
 
@@ -133,6 +137,10 @@ Automatic selection depends on the foreground app exposing its text. Use OCR or 
 **On your device.** Notebook contents stay on your device. Built-in OCR processes images locally, and system offline voices do not need an online speech provider.
 
 **Requests use your chosen provider.** Translation and AI commands send the text needed for the request; online speech sends the text to read aloud. Online OCR sends the captured region or imported image to the selected vision provider. Provider accounts, availability and usage charges are managed by the respective service.
+
+**Follow-up questions.** Each question sends the original text, result, up to six recent exchanges and any images attached to that question to the selected provider, even after switching providers. Closing the result clears the conversation from ReadFinch.
+
+**Last result.** Reopen the latest successful action without another request. ReadFinch keeps one result in memory until you clear the cache or quit. OCR recall includes the text only.
 
 **Portable settings.** Import/export files or manually sync configuration over WebDAV. Provider settings, commands, shortcuts and notebook field mappings move together. API keys and custom request headers remain device-specific; configure them separately on another machine. Notebook contents are not included in configuration sync.
 

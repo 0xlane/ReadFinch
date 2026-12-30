@@ -8,9 +8,9 @@ Read Frog, copyright its respective contributors, GPL-3.0. Inspected version 1.5
 
 Source: https://github.com/mengxi-ream/read-frog
 
-The provider defaults and ordered text-model lists in `src/shared/provider-catalog.json` are extracted from Read Frog commit `96083134b111e56762f578b143bcd48e85058ba3` (GPL-3.0), with local provider ID aliases. `scripts/sync-provider-catalog.mjs` records and reproduces this data snapshot. Desktop speech models and capability metadata are maintained separately.
+The provider defaults and ordered text-model IDs in `src/shared/provider-catalog.json` reflect `@read-frog/providers@0.6.2` as pinned by [Read Frog v1.70.0](https://github.com/mengxi-ream/read-frog/tree/b2e3a310cc06896fe92a059b0054a49c84cee28b). `scripts/sync-provider-catalog.mjs` verifies the archive against that lockfile and reads only the data literals. No library code is bundled. Desktop speech models, provider ID aliases and capability metadata are maintained separately.
 
-The morphing thinking-icon paths in `src/renderer/Thinking.tsx` are adapted from `src/components/icons/thinking-icon.tsx` in that Read Frog commit, copyright the Read Frog contributors, GPL-3.0. ReadFinch implements the animation with the Web Animations API and follows the reference thinking panel's labels, collapsed default, and scroll behavior.
+The morphing thinking-icon paths in `src/renderer/Thinking.tsx` are adapted from `src/components/icons/thinking-icon.tsx` in Read Frog commit `96083134b111e56762f578b143bcd48e85058ba3`, copyright the Read Frog contributors, GPL-3.0. ReadFinch implements the animation with the Web Animations API and follows the reference thinking panel's labels, collapsed default, and scroll behavior.
 
 Read Frog's interface screenshots, GPL selection components and custom-action prompts were studied to reproduce its selection toolbar and action-card behavior. ReadFinch implements these desktop components independently and uses the same publicly available icon sets listed below. No Read Frog brand logo, extension packaging or content scripts are included. The separately licensed proprietary `@read-frog/layout-engine` is not used or bundled. The local `.reference/` research directory is excluded from packaging and version control. The GPL license text is retained in LICENSE.
 

@@ -1,9 +1,11 @@
 // Reads data literals from a pinned public Read Frog commit; never executes its code.
 import { execFileSync } from "node:child_process";
-import { writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join, dirname } from "node:path";
 import ts from "typescript";
 const reference = process.argv[2] ?? ".reference/read-frog";
-const revision = process.argv[3] ?? "96083134b111e56762f578b143bcd48e85058ba3";
+const revision = process.argv[3] ?? "b2e3a310cc06896fe92a059b0054a49c84cee28b"; // v1.70.0
 const commit = execFileSync(
   "git",
   ["-C", reference, "rev-parse", revision + "^{commit}"],
@@ -30,12 +32,44 @@ function literal(node) {
     );
   throw Error("Expected a data literal, got " + ts.SyntaxKind[node.kind]);
 }
-function readConstant(file, name) {
-  const source = execFileSync(
-    "git",
-    ["-C", reference, "show", commit + ":" + file],
-    { encoding: "utf8" },
+function readSource(file) {
+  return execFileSync("git", ["-C", reference, "show", commit + ":" + file], {
+    encoding: "utf8",
+    maxBuffer: 8 * 1024 * 1024,
+  });
+}
+// Newer releases publish the data in a separate package. Only inspect the
+// two static files from the exact archive recorded by the upstream lockfile.
+const dependency = "@read-frog/providers";
+const version = JSON.parse(readSource("package.json")).dependencies[dependency];
+let archive, provenance;
+if (version) {
+  if (!/^\d+\.\d+\.\d+$/.test(version))
+    throw Error("Expected a pinned providers version");
+  const lock = readSource("pnpm-lock.yaml");
+  const resolution = lock.split("  '" + dependency + "@" + version + "':\n")[1];
+  const integrity = resolution?.match(
+    /^ +resolution: \{integrity: (sha512-[^}]+)\}/,
+  )?.[1];
+  const file = join(
+    dirname(reference),
+    "read-frog-providers-" + version + ".tgz",
   );
+  archive = await readFile(file);
+  if (
+    "sha512-" + createHash("sha512").update(archive).digest("base64") !==
+    integrity
+  )
+    throw Error("The providers archive does not match the pinned lockfile");
+  provenance = { dependency, version, integrity };
+}
+function readConstant(file, name) {
+  const source = archive
+    ? execFileSync("tar", ["-xOf", "-", file], {
+        input: archive,
+        encoding: "utf8",
+      })
+    : readSource(file);
   const ast = ts.createSourceFile(file, source, ts.ScriptTarget.Latest, true);
   for (const s of ast.statements)
     if (ts.isVariableStatement(s))
@@ -43,8 +77,12 @@ function readConstant(file, name) {
         if (d.name.getText(ast) === name) return literal(d.initializer);
   throw Error("Missing upstream constant: " + name);
 }
-const modelPath = "src/utils/constants/models.ts",
-  defaultPath = "src/utils/constants/providers.ts";
+const modelPath = archive
+    ? "package/dist/models.js"
+    : "src/utils/constants/models.ts",
+  defaultPath = archive
+    ? "package/dist/defaults.js"
+    : "src/utils/constants/providers.ts";
 const models = readConstant(modelPath, "LLM_PROVIDER_MODELS");
 const defaults = readConstant(defaultPath, "DEFAULT_LLM_PROVIDER_MODELS");
 const localIds = {
@@ -82,6 +120,7 @@ await writeFile(
     {
       source: "https://github.com/mengxi-ream/read-frog",
       commit,
+      provenance,
       files: [modelPath, defaultPath],
       providers,
     },

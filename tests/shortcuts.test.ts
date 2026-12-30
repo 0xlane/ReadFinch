@@ -95,7 +95,7 @@ test("v1 upgrade preserves the old direct translation key, other preferences, an
   old.textProfiles[0].model = "personal-model";
   old.appearance.theme = "dark";
   const next = parseConfig(old);
-  assert.equal(next.schemaVersion, 17);
+  assert.equal(next.schemaVersion, 18);
   assert.equal(
     next.actions.find((a) => a.id === "translate")!.shortcut,
     "Ctrl+Alt+F9",
@@ -287,6 +287,11 @@ test("shortcut migration never takes a custom action's key, including dormant ac
 test("Bob-style defaults use adjacent input/translation keys and a dedicated OCR combination", () => {
   const config = defaultConfig();
   assert.equal(config.shortcuts.input, "Alt+A");
+  assert.equal(config.shortcuts.lastResult, "Alt+Shift+A");
+  assert.equal(
+    shortcutBindings(config).find((b) => b.id === "lastResult")?.key,
+    "Alt+Shift+A",
+  );
   assert.equal(
     config.actions.find((a) => a.id === "translate")!.shortcut,
     "Alt+D",
@@ -300,6 +305,36 @@ test("Bob-style defaults use adjacent input/translation keys and a dedicated OCR
   assert.equal(shortcutConflict(config), "");
 });
 
+test("v17 adds last-result recall once and respects conflicts, disabled actions and user clearing", () => {
+  const old: any = defaultConfig(["zh-CN"]);
+  old.schemaVersion = 17;
+  delete old.shortcuts.lastResult;
+  delete old.defaults.secondaryLanguage;
+  const previous = structuredClone(old);
+  const migrated = parseConfig(old);
+  assert.deepEqual(old, previous);
+  assert.equal(migrated.defaults.secondaryLanguage, "English");
+  assert.equal(migrated.shortcuts.lastResult, "Alt+Shift+A");
+  assert.equal(migrated.schemaVersion, 18);
+  migrated.shortcuts.lastResult = "";
+  migrated.defaults.secondaryLanguage = null;
+  assert.deepEqual(parseConfig(JSON.stringify(migrated)), migrated);
+  assert.equal(
+    shortcutBindings(migrated).some((b) => b.id === "lastResult"),
+    false,
+  );
+  old.defaults.targetLanguage = "English";
+  old.shortcuts.selection = "Shift+Option+A";
+  assert.equal(parseConfig(old).shortcuts.lastResult, "");
+  assert.equal(parseConfig(old).defaults.secondaryLanguage, "简体中文");
+  old.shortcuts.selection = "";
+  old.actions[1].enabled = false;
+  old.actions[1].shortcut = "shift+alt+a";
+  assert.equal(parseConfig(old).shortcuts.lastResult, "");
+  migrated.shortcuts.lastResult = "Option+D";
+  assert.throws(() => parseConfig(migrated), /快捷键冲突|shortcut/i);
+});
+
 test("v16 migrates old default shortcuts once, including normalized aliases", () => {
   const old: any = defaultConfig();
   old.schemaVersion = 16;
@@ -307,7 +342,7 @@ test("v16 migrates old default shortcuts once, including normalized aliases", ()
   old.actions.find((a: any) => a.id === "translate").shortcut = "Option+T";
   const original = structuredClone(old);
   const next = parseConfig(old);
-  assert.equal(next.schemaVersion, 17);
+  assert.equal(next.schemaVersion, 18);
   assert.equal(next.shortcuts.capture, "Alt+Shift+S");
   assert.equal(
     next.actions.find((a) => a.id === "translate")!.shortcut,

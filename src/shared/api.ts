@@ -1,5 +1,6 @@
 import type { SpeechConfig, VoiceChoice } from "./tts";
 import type { ThinkingSnapshot } from "./completion";
+import type { FollowUpRequest } from "./follow-up";
 import type { UpdateState, ProjectLink } from "./updates";
 import type {
   LocalNote,
@@ -8,7 +9,7 @@ import type {
   NoteQuery,
   SuggestionCardData,
 } from "./notes";
-import type { Config } from "./config";
+import type { Action, Config } from "./config";
 import type { DirectoryData } from "./model-directory";
 import type { ToolbarCommand, ToolbarView } from "./toolbar";
 export const MAX_INPUT_LENGTH = 100_000;
@@ -22,7 +23,7 @@ export type Selection = {
 };
 export type JobEvent = {
   id: string;
-  kind: "text" | "ocr";
+  kind: "text" | "ocr" | "follow-up";
   status: "streaming" | "done" | "error" | "cancelled" | "progress";
   text?: string;
   thinking?: ThinkingSnapshot;
@@ -31,6 +32,7 @@ export type JobEvent = {
   confidence?: number;
   detectedLanguage?: string;
   languageDetection?: "pending" | "local" | "model" | "fallback";
+  translation?: TranslationDirection;
 };
 export type ShortcutError = { id: string; key: string; message: string };
 export type ConfigRecovery = {
@@ -96,6 +98,33 @@ export type SettingsLocation = {
     | { exclusion: string }
     | { speechLanguage: string };
 };
+export type Comparison = {
+  actionId: string;
+  providerId: string;
+  text: string;
+  context: string;
+  sourceLanguage: string;
+  targetLanguage: string;
+};
+export type TranslationDirection = {
+  targetLanguage: string;
+  autoSwitched: boolean;
+};
+// Only the primary result can be reopened. OCR contributes the recognized text
+// without a card. Never carry a selection token, image, chat or reasoning here.
+export type CompletedResult = {
+  text: string;
+  card?: TranslationDirection & {
+    action: Action;
+    model: string;
+    providerId: string;
+    sourceLanguage: string;
+    detectedLanguage?: string;
+    fixedTarget: boolean;
+    context: string;
+    result: string;
+  };
+};
 export type Interaction = {
   id: string;
   source:
@@ -105,6 +134,7 @@ export type Interaction = {
     | "capture"
     | "image"
     | "action-test"
+    | "last-result"
     | "empty";
   text: string;
   selection?: Selection;
@@ -112,7 +142,12 @@ export type Interaction = {
   excludedApp?: { name: string; rule: string };
   clipboardNotice?: string;
   capture?: Capture;
+  restored?: { sourceApp: string; card?: CompletedResult["card"] };
   actionId?: string;
+  comparison?: Pick<
+    Comparison,
+    "providerId" | "context" | "sourceLanguage" | "targetLanguage"
+  > & { sourceApp: string };
   error?: string;
   pinned?: boolean;
 };
@@ -167,6 +202,8 @@ export type CallMap = {
   updatePreference: { arg: { automatic: boolean }; result: UpdateState };
   openProjectLink: { arg: { link: ProjectLink }; result: void };
   saveNote: { arg: { note: NoteInput; create?: boolean }; result: string };
+  existingNote: { arg: { note: NoteInput }; result: string | null };
+  compareAction: { arg: Comparison & { sessionId: string }; result: void };
   restoreSuggestions: { arg: { id: string }; result: void };
   saveSuggestions: {
     arg: { id: string; indexes: number[]; create?: boolean };
@@ -230,6 +267,11 @@ export type CallMap = {
     arg: { id: string; expectedScope: string };
     result: string;
   };
+  followUp: { arg: FollowUpRequest; result: void };
+  pickFollowUpImage: {
+    arg: void;
+    result: { type: string; bytes: ArrayBuffer } | null;
+  };
   runAction: {
     arg: {
       id: string;
@@ -239,6 +281,7 @@ export type CallMap = {
       sourceLanguage: string;
       targetLanguage: string;
       providerId?: string;
+      fixedTarget?: boolean;
       refresh?: boolean;
     };
     result: void;

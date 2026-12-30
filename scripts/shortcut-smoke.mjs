@@ -150,6 +150,7 @@ try {
     await editConfig((config) => {
       config.shortcuts = {
         input: "Control+Alt+Shift+F4",
+        lastResult: "Control+Alt+Shift+F3",
         selection: "Control+Alt+Shift+F8",
         captureTranslate: "Control+Alt+Shift+F9",
         captureCopy: "Control+Alt+Shift+F10",

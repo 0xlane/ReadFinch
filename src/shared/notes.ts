@@ -15,6 +15,8 @@ import { t } from "./i18n";
 import type { Interaction } from "./api";
 
 export function noteSourceApp(session: Interaction | null) {
+  if (session?.restored) return session.restored.sourceApp;
+  if (session?.comparison) return session.comparison.sourceApp;
   if (session?.selection) return session.selection.app;
   if (session?.source === "image") return t("导入的图片");
   if (session?.source === "capture") return t("屏幕截图");
@@ -185,11 +187,14 @@ export function mapNoteToBook(
   };
 }
 export const MAX_SUGGESTIONS = 2;
+export const normalizeTerm = (term: string) =>
+  term.normalize("NFKC").trim().replace(/\s+/gu, " ").toLowerCase();
+
 export type SuggestionCardData = {
   id: string;
   notebook: string;
   needsConnection?: boolean;
-  items: { term: string; summary: string }[];
+  items: { term: string; summary: string; existingId?: string }[];
 };
 export type LocalNote = NoteInput & {
   id: string;

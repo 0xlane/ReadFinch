@@ -32,7 +32,7 @@ export function ProviderSelect({
     (p) =>
       p.enabled &&
       providerCanServe(p, vision ? "ocr" : purpose) &&
-      (p.model || isTranslationOnly(p) || p.id === value),
+      (p.model.trim() || isTranslationOnly(p) || p.id === value),
   );
   const selected = choices.find((p) => p.id === value);
   const optionLabel = (p: (typeof choices)[number]) =>

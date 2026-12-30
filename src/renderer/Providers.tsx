@@ -3,6 +3,7 @@ import { providerDescription, providerName } from "../shared/provider-labels";
 import { modelFields } from "../shared/provider-model";
 import { missingProviderKey } from "../shared/headers";
 import type { SettingsLocation } from "../shared/api";
+import type { SettingMatch } from "../shared/settings-search";
 import { RequestHeaders } from "./RequestHeaders";
 import { ProviderProxySettings } from "./ProviderProxySettings";
 import {
@@ -59,6 +60,7 @@ type ProviderProps = ModelCatalogAccess & {
   onDraftChange: (pending: boolean) => void;
   providerTarget?: SettingsLocation["provider"];
   providerRequest?: number;
+  searchTarget?: SettingMatch;
   config: Config;
   onChange: (config: Config) => void;
   savedEndpoints: Record<string, string>;
@@ -95,6 +97,9 @@ export function Providers(props: ProviderProps) {
     }
   });
   const [adding, setAdding] = useState(false);
+  useLayoutEffect(() => {
+    if (props.searchTarget?.providerId) select(props.searchTarget.providerId);
+  }, [props.searchTarget]);
   const [notice, setNotice] = useState("");
   const addButton = useRef<HTMLButtonElement>(null);
   const form = useRef<HTMLDivElement>(null);
@@ -439,6 +444,13 @@ function ProviderEditor({
     modelKind(provider) !== "speech";
   const invalidHeaders = !!edits.headers.draft;
   const hasDraft = invalidOptions || invalidHeaders;
+  const advancedDetails = useRef<HTMLDetailsElement>(null);
+  useLayoutEffect(() => {
+    if (catalog.searchTarget?.advanced && advancedDetails.current) {
+      advancedDetails.current.open = true;
+      setAdvanced(true);
+    }
+  }, [catalog.searchTarget]);
   const [showHelp, setShowHelp] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [proposed, setProposed] = useState<TextProfile>();
@@ -535,6 +547,7 @@ function ProviderEditor({
       )}
       <ProviderSpecificSettings provider={provider} change={change} />
       <Field
+        id="provider-url"
         label={
           provider.preset === "open-responses" || provider.preset === "deeplx"
             ? t("接口 URL")
@@ -559,6 +572,7 @@ function ProviderEditor({
         {...catalog}
       />
       <details
+        ref={advancedDetails}
         className="provider-advanced"
         onToggle={(e) => setAdvanced(e.currentTarget.open)}
       >
@@ -632,7 +646,7 @@ function ProviderEditor({
               value={provider.proxy}
               onChange={(proxy) => change({ proxy })}
             />
-            <Field label={t("请求超时（秒）")}>
+            <Field id="provider-timeout" label={t("请求超时（秒）")}>
               <input
                 type="number"
                 min={1}

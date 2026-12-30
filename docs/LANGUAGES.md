@@ -3,12 +3,14 @@
 In **General → Translation languages**, choose the source and target for your selections.
 
 - **Source language** starts on **Auto-detect**. Choose a language when the same word can mean different things in different languages, or when you already know what you are reading. A fixed source bypasses language detection for translation. Detection of a selection never changes your preferences.
-- **Target language** is the language for translations, dictionary definitions, grammar notes, writing feedback and suggested vocabulary notes. Writing revisions keep the original language. On first use, ReadFinch saves the first supported language in your operating system’s preference list, or English if none match. It stays selected until you change it, including from the translation window.
+- **Target language** is the main language for translations, dictionary definitions, grammar notes and writing feedback. Suggested vocabulary notes use the language of the current translation. Writing revisions keep the original language. On first use, ReadFinch saves the first supported language in your operating system’s preference list, or English if none match. It stays selected until you change it, including from the translation window.
+- **Secondary language** applies only to Translate. If the detected or selected source language matches your target, ReadFinch translates into the secondary language. For example, with Simplified Chinese as the target and English as the secondary language, Chinese is translated to English and other languages to Simplified Chinese. Regional variants of the same language count as a match. If detection is inconclusive, the primary target is used.
+- **Auto-switched** marks the actual output language on the result. Switching automatically leaves your settings intact. A manual target selection takes priority for that text. Choosing the secondary language as your primary swaps the pair. Select **Do not switch** to use a single target. The default secondary language is English, or Simplified Chinese if your primary language is English.
 - **Interface language**, under **Appearance**, defaults to **Follow system**. On Windows it follows the current user's Windows display language. If the interface is unavailable in that language, ReadFinch uses the first supported language in the preference list, then English. Menus, built-in prompt wording and field labels support English and Simplified Chinese.
 
 The eight preset translation languages are English, Simplified Chinese, Traditional Chinese, Japanese, Korean, French, German and Spanish. **Auto-detect** is available only for the source. Its detection method is configured under **API providers → Language detection**.
 
-![Translation settings with source set to Auto-detect and target set to Simplified Chinese.](screenshots/current/translation-languages.png)
+![Translation settings with automatic source detection, Simplified Chinese as the target and English as the secondary language.](screenshots/current/translation-languages.png)
 
 ## Custom commands and saved results
 

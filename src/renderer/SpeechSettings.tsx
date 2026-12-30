@@ -214,11 +214,13 @@ function VoicePicker({
   );
 }
 function Dial({
+  id,
   label,
   hint,
   value,
   onChange,
 }: {
+  id: string;
   label: string;
   hint: string;
   value: number;
@@ -235,7 +237,7 @@ function Dial({
     } else setNumber(String(value));
   }
   return (
-    <div className="tts-row">
+    <div className="tts-row" id={id}>
       <div>
         <h3>{label}</h3>
         <p>{hint}</p>
@@ -520,25 +522,28 @@ export function SpeechSettings({
           </button>
         </header>
         <Dial
+          id="tts-rate"
           label={t("语速")}
           hint={t("调慢或加快朗读，0 为正常语速。")}
           value={value.rate}
           onChange={(rate) => update({ rate })}
         />
         <Dial
+          id="tts-pitch"
           label={t("音高")}
           hint={t("调低或调高声音，0 为原始音高。")}
           value={value.pitch}
           onChange={(pitch) => update({ pitch })}
         />
         <Dial
+          id="tts-volume"
           label={t("音量")}
           hint={t("从静音到最大音量，0 为基准音量。")}
           value={value.volume}
           onChange={(volume) => update({ volume })}
         />
       </section>
-      <section>
+      <section id="online-voices">
         <h2>{t("在线语音")}</h2>
         <div className="tts-row">
           <div>

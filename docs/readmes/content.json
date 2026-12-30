@@ -23,6 +23,10 @@
         "Stream translations, look up pronunciations and examples, and break long sentences into understandable parts."
       ],
       [
+        "Ask a follow-up",
+        "Ask about a translation, dictionary entry or command result. Attach an image with a vision model or compare two providers side by side."
+      ],
+      [
         "Write with more confidence",
         "See changes in context, read the reasoning behind a revision, and take the improved wording back to your editor."
       ],
@@ -40,7 +44,7 @@
       ],
       [
         "Keep what matters",
-        "Save a result or accept a vocabulary suggestion. Search local notebooks and revisit the original passage alongside the answer you saved."
+        "Edit a note before saving it or accept a vocabulary suggestion. If the word is already in this notebook, open the original note without creating a duplicate."
       ]
     ],
     "galleryTitle": "Explore commands and notebooks",
@@ -52,7 +56,7 @@
     "providers": "Connect your own API account with presets for OpenAI, Anthropic, Gemini, DeepSeek, Azure, Amazon Bedrock, OpenRouter and more, or use a compatible Chat Completions or Responses endpoint. Dedicated translation services are also supported. Each AI provider entry uses one model; duplicate an entry to use another. Assign providers separately for translation, dictionary, writing, OCR, language detection and online speech. Model suggestions, connection tests, temperature, custom headers and per-provider proxies are available where supported.",
     "languagesTitle": "Languages",
     "languages": "Choose from eight preset languages for translations and explanations:",
-    "languageNote": "The **interface supports English and Simplified Chinese** and follows the system language by default. Interface language and output language are configured separately. Translation quality and language coverage depend on the selected provider and model.",
+    "languageNote": "The **interface supports English and Simplified Chinese** and follows the system language by default. Interface language and output language are configured separately. Translation quality and language coverage depend on the selected provider and model.\n\nIf the source matches your target language, Translate switches to the secondary language set in General. Choose “Do not switch” to turn this off.",
     "startTitle": "Get started",
     "buildIntro": "Build locally with **Node.js 24**, npm and Git. On Windows, install the .NET Framework 4.8 C# compiler and point `JAVA_HOME` at an x64 OpenJDK such as Temurin 21. On macOS, install Xcode Command Line Tools.",
     "buildNote": "`assets:ocr` downloads the recognition data **during development**. The data is bundled in the app, so installed copies do not need a language-pack download. Run `npm run dist` on the target operating system to create packages in `release/`.",
@@ -75,7 +79,8 @@
       "Copy screen text with offline OCR",
       "Capture text with OCR",
       "Read clipboard text",
-      "Input translation"
+      "Input translation",
+      "Reopen last result"
     ],
     "shortcutsNote": "Rebind shortcuts on the dedicated settings page. Settings save automatically; appearance follows the system or your light/dark preference. Launch at login is off by default and can be changed from the tray menu.",
     "platformTitle": "Platform support",
@@ -94,6 +99,8 @@
     "data": [
       "**On your device.** Notebook contents stay on your device. Built-in OCR processes images locally, and system offline voices do not need an online speech provider.",
       "**Requests use your chosen provider.** Translation and AI commands send the text needed for the request; online speech sends the text to read aloud. Online OCR sends the captured region or imported image to the selected vision provider. Provider accounts, availability and usage charges are managed by the respective service.",
+    "**Follow-up questions.** Each question sends the original text, result, up to six recent exchanges and any images attached to that question to the selected provider, even after switching providers. Closing the result clears the conversation from ReadFinch.",
+    "**Last result.** Reopen the latest successful action without another request. ReadFinch keeps one result in memory until you clear the cache or quit. OCR recall includes the text only.",
       "**Portable settings.** Import/export files or manually sync configuration over WebDAV. Provider settings, commands, shortcuts and notebook field mappings move together. API keys and custom request headers remain device-specific; configure them separately on another machine. Notebook contents are not included in configuration sync."
     ],
     "docsTitle": "Documentation",
@@ -154,6 +161,10 @@
         "流式查看译文，查询读音、释义和例句，把长难句拆成容易理解的结构。"
       ],
       [
+        "继续追问",
+        "在翻译、词典或自定义指令的结果下追问。可用视觉模型看图提问，也可并排对比两家提供商的回答。"
+      ],
+      [
         "改善表达",
         "在原句中查看修改位置，对照修改理由与修订稿，再把改好的文字带回编辑器。"
       ],
@@ -171,7 +182,7 @@
       ],
       [
         "留下值得记住的内容",
-        "收藏结果，或勾选「猜你想存」推荐的词条。通过本地搜索回看保存时的原文与答案。"
+        "保存前可编辑笔记，也可勾选「猜你想存」推荐的词条。同一笔记库已收录的词可直接打开原笔记，避免重复收藏。"
       ]
     ],
     "galleryTitle": "看看指令与笔记库",
@@ -183,7 +194,7 @@
     "providers": "使用自己的 API 账户，接入 OpenAI、Anthropic、Gemini、DeepSeek、Azure、Amazon Bedrock、OpenRouter 等预设提供商，或添加兼容 Chat Completions、Responses 的自定义接口，也支持专用翻译服务。每个 AI 提供商条目使用一个模型，复制条目即可配置其他模型。翻译、词典、写作、OCR、语言检测和在线朗读可分别选择提供商；模型联想、连接测试、温度、自定义请求头与独立代理按服务能力提供。",
     "languagesTitle": "语言支持",
     "languages": "翻译和解释可选择以下 8 种预置目标语言：",
-    "languageNote": "**应用界面支持简体中文和英文**，默认跟随系统。界面语言与输出语言独立设置；翻译质量和语言覆盖范围取决于所选提供商及模型。",
+    "languageNote": "**应用界面支持简体中文和英文**，默认跟随系统。界面语言与输出语言独立设置；翻译质量和语言覆盖范围取决于所选提供商及模型。\n\n当原文与目标语言相同时，翻译会使用「通用」中设置的第二语言。选择「不自动切换」即可关闭。",
     "startTitle": "开始使用",
     "buildIntro": "本地构建需要 **Node.js 24**、npm 和 Git。Windows 需要 .NET Framework 4.8 的 C# 编译器，并将 `JAVA_HOME` 指向 x64 OpenJDK（如 Temurin 21）。macOS 需要 Xcode 命令行工具。",
     "buildNote": "`assets:ocr` 仅在**开发构建阶段**准备识别数据。数据随应用打包，安装后无需下载语言包。在目标操作系统上运行 `npm run dist`，安装包会生成到 `release/`。",
@@ -206,7 +217,8 @@
       "静默截图 OCR（离线识别并复制）",
       "框选屏幕文字",
       "读取剪贴板",
-      "输入翻译"
+      "输入翻译",
+      "打开上次结果"
     ],
     "shortcutsNote": "快捷键可在独立设置页面重新绑定。设置自动保存，外观可跟随系统或手动切换深浅色。开机自启默认关闭，可在托盘菜单中切换。",
     "platformTitle": "平台支持",
@@ -225,6 +237,8 @@
     "data": [
       "**本机数据处理。** 笔记正文保存在当前设备；内置 OCR 在本地处理图片，系统离线语音无需在线朗读服务。",
       "**请求发送给你选择的提供商。** 翻译和 AI 指令发送请求所需的文字，在线朗读发送待朗读内容；在线 OCR 将框选区域或导入的图片发送给所选视觉提供商。服务账户、可用性和调用费用由对应提供商管理。",
+    "**追问内容。** 每次提问都会把原文、结果、最近最多 6 轮文字问答和本次附图发送给当前选择的提供商。切换提供商后也会带上这些文字。关闭结果浮窗后，伴读雀会清空该对话。",
+    "**上次结果。** 可直接打开最近一次成功的结果，无需重新请求。伴读雀只在内存中保留一条结果，清空缓存或退出时清除。OCR 只恢复文字。",
       "**配置可以迁移。** 支持文件导入、导出和手动 WebDAV 同步，迁移提供商设置、指令、快捷键与笔记字段映射。API Key 和自定义请求头按设备保存，新设备需要单独配置；笔记正文不包含在配置同步中。"
     ],
     "docsTitle": "文档",
@@ -285,6 +299,10 @@
         "即時查看逐步產生的譯文，查詢發音、釋義和例句，將長句拆解成容易理解的結構。"
       ],
       [
+        "繼續追問",
+        "在翻譯、詞典或自訂指令的結果下追問。可用視覺模型看圖提問，也可並排比較兩家供應商的回答。"
+      ],
+      [
         "改善表達",
         "在原句中查看修改位置，對照修改理由與修訂稿，再將改好的文字帶回編輯器。"
       ],
@@ -302,7 +320,7 @@
       ],
       [
         "留下值得記住的內容",
-        "收藏結果，或勾選建議儲存的詞彙。透過本機搜尋，回看儲存當時的原文與答案。"
+        "儲存前可編輯筆記，也可勾選建議儲存的詞彙。同一筆記庫已收錄的詞可直接開啟原筆記，避免重複儲存。"
       ]
     ],
     "galleryTitle": "看看指令與筆記庫",
@@ -314,7 +332,7 @@
     "providers": "使用自己的 API 帳戶，連接 OpenAI、Anthropic、Gemini、DeepSeek、Azure、Amazon Bedrock、OpenRouter 等預設供應商，或新增相容 Chat Completions、Responses 的自訂介面，也支援專用翻譯服務。每個 AI 供應商項目使用一個模型，複製項目即可設定其他模型。翻譯、詞典、寫作、OCR、語言偵測及線上朗讀可分別選擇供應商；模型建議、連線測試、溫度、自訂請求標頭及獨立代理依服務能力提供。",
     "languagesTitle": "語言支援",
     "languages": "翻譯與解釋可選擇以下 8 種預設目標語言：",
-    "languageNote": "**應用程式介面支援簡體中文與英文**，預設跟隨系統。介面語言與輸出語言分開設定；翻譯品質及支援的語言範圍取決於所選供應商與模型。",
+    "languageNote": "**應用程式介面支援簡體中文與英文**，預設跟隨系統。介面語言與輸出語言分開設定；翻譯品質及支援的語言範圍取決於所選供應商與模型。\n\n原文與目標語言相同時，翻譯會使用「一般」中設定的第二語言。選擇「不自動切換」即可關閉。",
     "startTitle": "開始使用",
     "buildIntro": "本機建置需要 **Node.js 24**、npm 和 Git。Windows 需要 .NET Framework 4.8 的 C# 編譯器，並將 `JAVA_HOME` 指向 x64 OpenJDK（例如 Temurin 21）。macOS 需要 Xcode 命令列工具。",
     "buildNote": "`assets:ocr` 僅在**開發建置階段**準備辨識資料。資料隨應用程式打包，安裝後無須下載語言套件。在目標作業系統上執行 `npm run dist`，安裝套件會產生於 `release/`。",
@@ -337,7 +355,8 @@
       "靜默截圖 OCR（離線辨識並複製）",
       "框選螢幕文字",
       "讀取剪貼簿",
-      "輸入翻譯"
+      "輸入翻譯",
+      "開啟上次結果"
     ],
     "shortcutsNote": "快捷鍵可在獨立設定頁面重新指定。設定自動儲存，外觀可跟隨系統或手動切換明暗模式。開機自動啟動預設關閉，可在系統匣選單中切換。",
     "platformTitle": "平台支援",
@@ -356,6 +375,8 @@
     "data": [
       "**本機資料處理。** 筆記內容儲存在目前裝置；內建 OCR 在本機處理圖片，系統離線語音不需要線上朗讀服務。",
       "**請求傳送至你選擇的供應商。** 翻譯與 AI 指令傳送請求所需的文字，線上朗讀傳送待朗讀內容；線上 OCR 將框選區域或匯入的圖片傳送給所選視覺供應商。服務帳戶、可用性及使用費用由各供應商管理。",
+    "**追問內容。** 每次提問都會將原文、結果、最近最多 6 輪文字問答和本次附圖傳送給目前選擇的供應商。切換供應商後也會帶上這些文字。關閉結果視窗後，應用程式會清除該對話。",
+    "**上次結果。** 可直接開啟最近一次成功的結果，無需重新傳送請求。應用程式只在記憶體中保留一筆結果，清除快取或結束程式時移除。OCR 僅還原文字。",
       "**設定可以移轉。** 支援檔案匯入、匯出及手動 WebDAV 同步，移轉供應商設定、指令、快捷鍵與筆記欄位對應。API Key 和自訂請求標頭依裝置儲存，新裝置須另行設定；筆記內容不包含在設定同步中。"
     ],
     "docsTitle": "文件",
@@ -416,6 +437,10 @@
         "翻訳をストリーミング表示し、発音・意味・例文を調べ、長い文の構造をわかりやすく分解します。"
       ],
       [
+        "続けて質問する",
+        "翻訳や辞書、カスタム指示の結果について質問できます。画像対応モデルに画像を添えて質問したり、2 つのプロバイダーの回答を並べて比較したりできます。"
+      ],
+      [
         "表現を整える",
         "原文のどこが変わるかを確認し、修正理由と改善後の文章を読み比べて、エディターに戻せます。"
       ],
@@ -433,7 +458,7 @@
       ],
       [
         "大切な内容を残す",
-        "結果を保存するか、おすすめの単語を選びます。ローカルノートを検索して、保存時の原文と回答を一緒に振り返れます。"
+        "保存前にノートを編集したり、おすすめの単語を選んだりできます。同じノートブックに登録済みの単語は、重複して保存せずに元のノートを開けます。"
       ]
     ],
     "galleryTitle": "AI 指示とノートを見てみる",
@@ -445,7 +470,7 @@
     "providers": "自分の API アカウントで OpenAI、Anthropic、Gemini、DeepSeek、Azure、Amazon Bedrock、OpenRouter などに接続できます。Chat Completions・Responses 互換 API や翻訳専用サービスにも対応しています。各 AI プロバイダー項目にはモデルを 1 つ設定し、別のモデルを使う場合は項目を複製します。翻訳、辞書、文章改善、OCR、言語検出、オンライン読み上げにそれぞれプロバイダーを割り当てられます。サービスに応じて、モデル候補、接続テスト、温度、カスタムヘッダー、個別プロキシを設定できます。",
     "languagesTitle": "対応言語",
     "languages": "翻訳と解説の出力先として、次の 8 言語を選択できます。",
-    "languageNote": "**アプリの画面表示は英語と簡体字中国語に対応**し、初期設定ではシステム言語に従います。表示言語と出力言語は個別に設定できます。翻訳品質と言語への対応は、選んだプロバイダーとモデルによって異なります。",
+    "languageNote": "**アプリの画面表示は英語と簡体字中国語に対応**し、初期設定ではシステム言語に従います。表示言語と出力言語は個別に設定できます。翻訳品質と言語への対応は、選んだプロバイダーとモデルによって異なります。\n\n原文が翻訳先と同じ言語の場合、一般設定で指定した第 2 言語に翻訳します。自動切り替えは無効にできます。",
     "startTitle": "使い始める",
     "buildIntro": "ローカルでのビルドには **Node.js 24**、npm、Git が必要です。Windows では .NET Framework 4.8 の C# コンパイラーを用意し、`JAVA_HOME` に x64 版 OpenJDK（Temurin 21 など）のパスを設定してください。macOS では Xcode Command Line Tools が必要です。",
     "buildNote": "`assets:ocr` は**開発時のビルド準備**として認識データをダウンロードします。データはアプリに同梱されるため、インストール後の言語パック取得は不要です。対象 OS 上で `npm run dist` を実行すると、`release/` にパッケージを生成します。",
@@ -468,7 +493,8 @@
       "オフライン OCR で画面の文字をコピー",
       "画面の文字を OCR で取得",
       "クリップボードの文字を読む",
-      "入力翻訳"
+      "入力翻訳",
+      "前回の結果を開く"
     ],
     "shortcutsNote": "ショートカットは専用設定ページで変更できます。設定は自動保存され、外観はシステム連動またはライト・ダークから選べます。ログイン時の自動起動は初期状態ではオフで、トレイメニューから変更できます。",
     "platformTitle": "プラットフォーム対応",
@@ -487,6 +513,8 @@
     "data": [
       "**端末内のデータ処理。** ノートの内容は端末に保存されます。内蔵 OCR は画像をローカルで処理し、システムのオフライン音声にオンラインサービスは不要です。",
       "**選択したプロバイダーへの送信。** 翻訳や AI 指示では処理に必要な文章を、オンライン読み上げでは読み上げる文章を送信します。オンライン OCR は選択した画面領域または読み込んだ画像を画像対応プロバイダーに送信します。アカウント、サービスの提供状況、利用料金は各プロバイダーが管理します。",
+    "**追加の質問。** 質問するたびに、原文、結果、直近の最大 6 往復のテキストと今回添付した画像を選択中のプロバイダーに送信します。プロバイダーを変更しても、これまでのテキストは引き継がれます。結果ウィンドウを閉じると、ReadFinch 内の会話は消去されます。",
+    "**前回の結果。** 再リクエストせずに、直近の成功した結果を開けます。メモリに保持されるのは 1 件だけで、キャッシュを消去するかアプリを終了すると削除されます。OCR は認識したテキストだけを復元します。",
       "**設定は持ち運べます。** ファイルのインポート・エクスポートと手動 WebDAV 同期に対応。プロバイダー設定、指示、ショートカット、ノートのフィールド対応を移行できます。API キーとカスタムヘッダーは端末ごとに設定し直します。ノート本文は設定同期に含まれません。"
     ],
     "docsTitle": "ドキュメント",
@@ -547,6 +575,10 @@
         "번역을 스트리밍으로 읽고, 발음·뜻·예문을 찾아보고, 긴 문장의 구조를 이해하기 쉽게 나눕니다."
       ],
       [
+        "이어서 질문하기",
+        "번역, 사전 또는 사용자 지정 명령의 결과에 대해 질문하세요. 비전 모델에 이미지를 첨부하거나 두 제공업체의 답변을 나란히 비교할 수 있습니다."
+      ],
+      [
         "표현 다듬기",
         "원문에서 수정 위치를 확인하고, 수정 이유와 개선된 문장을 비교한 다음 편집기로 가져갈 수 있습니다."
       ],
@@ -564,7 +596,7 @@
       ],
       [
         "기억할 내용 남기기",
-        "결과를 저장하거나 추천 단어를 선택하세요. 로컬 노트를 검색해 저장 당시의 원문과 답변을 함께 다시 볼 수 있습니다."
+        "저장 전에 노트를 편집하거나 추천 단어를 선택하세요. 같은 노트에 이미 저장된 단어는 중복 저장 없이 기존 항목을 열 수 있습니다."
       ]
     ],
     "galleryTitle": "AI 명령과 노트 살펴보기",
@@ -576,7 +608,7 @@
     "providers": "자신의 API 계정으로 OpenAI, Anthropic, Gemini, DeepSeek, Azure, Amazon Bedrock, OpenRouter 등의 프리셋에 연결하거나 Chat Completions·Responses 호환 API를 추가할 수 있습니다. 번역 전용 서비스도 지원합니다. AI 제공업체 항목마다 모델 하나를 설정하며, 다른 모델은 항목을 복제해 사용합니다. 번역, 사전, 글쓰기 개선, OCR, 언어 감지, 온라인 음성에 각각 제공업체를 지정할 수 있습니다. 서비스에 따라 모델 추천, 연결 테스트, 온도, 사용자 지정 헤더, 개별 프록시를 설정할 수 있습니다.",
     "languagesTitle": "언어 지원",
     "languages": "번역과 설명에 사용할 언어를 다음 8개 프리셋에서 선택할 수 있습니다.",
-    "languageNote": "**앱 인터페이스는 영어와 중국어 간체를 지원**하며 기본적으로 시스템 언어를 따릅니다. 인터페이스 언어와 출력 언어는 별도로 설정합니다. 번역 품질과 지원 언어는 선택한 제공업체 및 모델에 따라 달라집니다.",
+    "languageNote": "**앱 인터페이스는 영어와 중국어 간체를 지원**하며 기본적으로 시스템 언어를 따릅니다. 인터페이스 언어와 출력 언어는 별도로 설정합니다. 번역 품질과 지원 언어는 선택한 제공업체 및 모델에 따라 달라집니다.\n\n원문이 번역할 언어와 같으면 일반 설정의 두 번째 언어로 번역합니다. 자동 전환을 끌 수도 있습니다.",
     "startTitle": "시작하기",
     "buildIntro": "로컬 빌드에는 **Node.js 24**, npm, Git이 필요합니다. Windows에서는 .NET Framework 4.8 C# 컴파일러를 설치하고 `JAVA_HOME`을 x64 OpenJDK(예: Temurin 21) 경로로 설정하세요. macOS에서는 Xcode Command Line Tools가 필요합니다.",
     "buildNote": "`assets:ocr`는 **개발 빌드 준비 과정에서** 인식 데이터를 다운로드합니다. 데이터가 앱에 포함되므로 설치 후 언어 팩을 내려받을 필요가 없습니다. 대상 운영체제에서 `npm run dist`를 실행하면 `release/`에 패키지가 생성됩니다.",
@@ -599,7 +631,8 @@
       "오프라인 OCR로 화면 텍스트 복사",
       "OCR로 화면 글 가져오기",
       "클립보드 글 읽기",
-      "입력 번역"
+      "입력 번역",
+      "이전 결과 열기"
     ],
     "shortcutsNote": "단축키는 전용 설정 페이지에서 바꿀 수 있습니다. 설정은 자동 저장되며, 테마는 시스템 설정을 따르거나 밝게·어둡게 지정할 수 있습니다. 로그인 시 자동 시작은 기본적으로 꺼져 있으며 트레이 메뉴에서 변경합니다.",
     "platformTitle": "플랫폼 지원",
@@ -618,6 +651,8 @@
     "data": [
       "**기기 내 데이터 처리.** 노트 내용은 현재 기기에 저장됩니다. 내장 OCR은 이미지를 로컬에서 처리하고, 시스템 오프라인 음성은 온라인 음성 제공업체가 필요하지 않습니다.",
       "**선택한 제공업체로 요청을 보냅니다.** 번역과 AI 명령은 요청에 필요한 글을, 온라인 음성은 읽을 글을 전송합니다. 온라인 OCR은 캡처한 영역이나 가져온 이미지를 선택한 비전 제공업체로 보냅니다. 서비스 계정, 가용성, 사용 요금은 각 제공업체가 관리합니다.",
+    "**후속 질문.** 질문할 때마다 원문, 결과, 최근 최대 6회의 텍스트 문답과 이번 질문에 첨부한 이미지를 선택한 제공업체에 전송합니다. 제공업체를 바꿔도 이전 문답이 함께 전송됩니다. 결과 창을 닫으면 ReadFinch에서 해당 대화가 지워집니다.",
+    "**이전 결과.** 다시 요청하지 않고 마지막으로 성공한 결과를 열 수 있습니다. 메모리에 한 건만 보관하며 캐시를 지우거나 앱을 종료하면 삭제됩니다. OCR은 인식한 텍스트만 복원합니다.",
       "**설정은 다른 기기로.** 파일 가져오기·내보내기와 수동 WebDAV 동기화를 지원합니다. 제공업체 설정, 명령, 단축키, 노트 필드 매핑을 함께 옮길 수 있습니다. API 키와 사용자 지정 요청 헤더는 기기별로 저장되므로 새 기기에서 다시 설정해야 합니다. 노트 본문은 설정 동기화에 포함되지 않습니다."
     ],
     "docsTitle": "문서",
@@ -678,6 +713,10 @@
         "Suivez la traduction à mesure qu’elle s’affiche, consultez la prononciation et les exemples, et décomposez les phrases longues."
       ],
       [
+        "Poser une question complémentaire",
+        "Posez vos questions sur une traduction, une entrée du dictionnaire ou le résultat d’une commande. Joignez une image avec un modèle de vision ou comparez les réponses de deux fournisseurs côte à côte."
+      ],
+      [
         "Mieux écrire",
         "Repérez les modifications dans le texte d’origine, comprenez leur raison et reprenez la version améliorée dans votre éditeur."
       ],
@@ -695,7 +734,7 @@
       ],
       [
         "Garder l’essentiel",
-        "Enregistrez un résultat ou acceptez une suggestion de vocabulaire. Recherchez dans vos carnets locaux et retrouvez le passage d’origine avec la réponse enregistrée."
+        "Modifiez une note avant de l’enregistrer ou acceptez une suggestion de vocabulaire. Si le mot figure déjà dans ce carnet, ouvrez la note existante sans créer de doublon."
       ]
     ],
     "galleryTitle": "Découvrir les commandes et les carnets",
@@ -707,7 +746,7 @@
     "providers": "Connectez votre propre compte API grâce aux préréglages OpenAI, Anthropic, Gemini, DeepSeek, Azure, Amazon Bedrock, OpenRouter et d’autres, ou ajoutez une API compatible Chat Completions ou Responses. Les services de traduction spécialisés sont également pris en charge. Chaque entrée de fournisseur IA utilise un modèle ; dupliquez-la pour en utiliser un autre. Affectez des fournisseurs distincts à la traduction, au dictionnaire, à la rédaction, à l’OCR, à la détection de langue et à la synthèse vocale en ligne. Selon le service, vous disposez de suggestions de modèles, de tests de connexion, de la température, d’en-têtes personnalisés et d’un proxy par fournisseur.",
     "languagesTitle": "Langues",
     "languages": "Huit langues prédéfinies sont proposées pour les traductions et les explications :",
-    "languageNote": "L’**interface est disponible en anglais et en chinois simplifié** et suit par défaut la langue du système. La langue de l’interface et celle des résultats se règlent séparément. La qualité des traductions et les langues couvertes dépendent du fournisseur et du modèle choisis.",
+    "languageNote": "L’**interface est disponible en anglais et en chinois simplifié** et suit par défaut la langue du système. La langue de l’interface et celle des résultats se règlent séparément. La qualité des traductions et les langues couvertes dépendent du fournisseur et du modèle choisis.\n\nSi la langue du texte correspond à la langue cible, la traduction utilise la langue secondaire définie dans les paramètres généraux. Vous pouvez désactiver ce changement automatique.",
     "startTitle": "Bien démarrer",
     "buildIntro": "Pour compiler localement, installez **Node.js 24**, npm et Git. Sous Windows, installez le compilateur C# de .NET Framework 4.8 et faites pointer `JAVA_HOME` vers un OpenJDK x64 tel que Temurin 21. Sous macOS, installez les outils de ligne de commande Xcode.",
     "buildNote": "`assets:ocr` télécharge les données de reconnaissance **pendant la préparation du développement**. Elles sont incluses dans l’application : aucune langue n’est à télécharger après l’installation. Exécutez `npm run dist` sur le système cible pour créer les paquets dans `release/`.",
@@ -730,7 +769,8 @@
       "Copier le texte à l’écran par OCR hors ligne",
       "Capturer du texte par OCR",
       "Lire le presse-papiers",
-      "Traduire du texte saisi"
+      "Traduire du texte saisi",
+      "Rouvrir le dernier résultat"
     ],
     "shortcutsNote": "Les raccourcis sont modifiables sur une page dédiée. Les réglages sont enregistrés automatiquement ; l’apparence suit le système ou votre choix clair/sombre. Le démarrage à la connexion est désactivé par défaut et se règle depuis le menu de la zone de notification.",
     "platformTitle": "Plateformes prises en charge",
@@ -749,6 +789,8 @@
     "data": [
       "**Sur votre appareil.** Le contenu des carnets reste sur votre appareil. L’OCR intégré traite les images localement et les voix système hors ligne ne nécessitent pas de service vocal en ligne.",
       "**Les requêtes vont au fournisseur choisi.** La traduction et les commandes IA envoient le texte nécessaire à la requête ; la synthèse vocale en ligne envoie le texte à lire. L’OCR en ligne transmet la zone capturée ou l’image importée au fournisseur de vision sélectionné. Les comptes, la disponibilité et les frais d’utilisation relèvent de chaque service.",
+    "**Questions complémentaires.** Chaque question transmet au fournisseur choisi le texte original, le résultat, les six derniers échanges écrits au maximum et les images jointes à cette question, même après un changement de fournisseur. Fermer la fenêtre de résultat efface la conversation dans ReadFinch.",
+    "**Dernier résultat.** Rouvrez le dernier résultat obtenu sans renvoyer de requête. ReadFinch garde un seul résultat en mémoire jusqu’à la fermeture de l’application ou à la suppression du cache. Pour l’OCR, seul le texte est restauré.",
       "**Des réglages transférables.** Importez ou exportez un fichier, ou synchronisez manuellement la configuration par WebDAV. Fournisseurs, commandes, raccourcis et correspondances des champs de carnet sont transférés ensemble. Les clés API et les en-têtes personnalisés restent propres à chaque appareil. Le contenu des carnets n’est pas inclus dans la synchronisation des réglages."
     ],
     "docsTitle": "Documentation",
@@ -809,6 +851,10 @@
         "Lies Übersetzungen schon während der Ausgabe, schlage Aussprache und Beispiele nach und zerlege lange Sätze in verständliche Teile."
       ],
       [
+        "Rückfragen stellen",
+        "Frage zu einer Übersetzung, einem Wörterbucheintrag oder dem Ergebnis eines Befehls nach. Verwende ein Bild mit einem geeigneten Modell oder vergleiche die Antworten zweier Anbieter nebeneinander."
+      ],
+      [
         "Besser formulieren",
         "Sieh Änderungen im ursprünglichen Satz, verstehe die Begründungen und übernimm die überarbeitete Fassung in deinen Editor."
       ],
@@ -826,7 +872,7 @@
       ],
       [
         "Wichtiges behalten",
-        "Speichere ein Ergebnis oder übernimm einen Wortschatzvorschlag. Durchsuche lokale Notizbücher und sieh den ursprünglichen Text zusammen mit der gespeicherten Antwort wieder."
+        "Bearbeite eine Notiz vor dem Speichern oder übernimm einen Wortschatzvorschlag. Ist das Wort schon in diesem Notizbuch, kannst du die vorhandene Notiz öffnen, ohne ein Duplikat anzulegen."
       ]
     ],
     "galleryTitle": "Befehle und Notizbücher entdecken",
@@ -838,7 +884,7 @@
     "providers": "Verbinde dein eigenes API-Konto über Vorlagen für OpenAI, Anthropic, Gemini, DeepSeek, Azure, Amazon Bedrock, OpenRouter und weitere Anbieter oder nutze eine mit Chat Completions oder Responses kompatible API. Auch reine Übersetzungsdienste werden unterstützt. Jeder KI-Anbietereintrag verwendet ein Modell; dupliziere ihn für ein weiteres. Übersetzung, Wörterbuch, Schreibverbesserung, OCR, Erkennung der Textsprache und Online-Sprachausgabe können unterschiedliche Anbieter verwenden. Je nach Dienst stehen Modellvorschläge, Verbindungstests, Temperatur, eigene Header und ein Proxy pro Anbieter zur Verfügung.",
     "languagesTitle": "Sprachen",
     "languages": "Für Übersetzungen und Erklärungen stehen acht voreingestellte Zielsprachen zur Auswahl:",
-    "languageNote": "Die **Oberfläche unterstützt Englisch und vereinfachtes Chinesisch** und folgt standardmäßig der Systemsprache. Oberflächen- und Ausgabesprache lassen sich getrennt einstellen. Übersetzungsqualität und Sprachabdeckung hängen vom gewählten Anbieter und Modell ab.",
+    "languageNote": "Die **Oberfläche unterstützt Englisch und vereinfachtes Chinesisch** und folgt standardmäßig der Systemsprache. Oberflächen- und Ausgabesprache lassen sich getrennt einstellen. Übersetzungsqualität und Sprachabdeckung hängen vom gewählten Anbieter und Modell ab.\n\nWenn die Ausgangssprache der Zielsprache entspricht, übersetzt ReadFinch in die unter „Allgemein“ gewählte zweite Sprache. Du kannst den automatischen Wechsel ausschalten.",
     "startTitle": "Erste Schritte",
     "buildIntro": "Für einen lokalen Build benötigst du **Node.js 24**, npm und Git. Installiere unter Windows den C#-Compiler von .NET Framework 4.8 und setze `JAVA_HOME` auf ein x64-OpenJDK wie Temurin 21. Unter macOS benötigst du die Xcode Command Line Tools.",
     "buildNote": "`assets:ocr` lädt die Erkennungsdaten **bei der Vorbereitung des Entwicklungs-Builds** herunter. Die Daten werden mit der App ausgeliefert; nach der Installation ist kein Sprachpaket-Download nötig. Mit `npm run dist` auf dem Zielbetriebssystem entstehen Pakete im Verzeichnis `release/`.",
@@ -861,7 +907,8 @@
       "Bildschirmtext per Offline-OCR kopieren",
       "Bildschirmtext per OCR erfassen",
       "Text aus der Zwischenablage lesen",
-      "Eingegebenen Text übersetzen"
+      "Eingegebenen Text übersetzen",
+      "Letztes Ergebnis erneut öffnen"
     ],
     "shortcutsNote": "Tastenkürzel lassen sich auf einer eigenen Einstellungsseite ändern. Einstellungen werden automatisch gespeichert. Das Design folgt dem System oder deiner Wahl zwischen Hell und Dunkel. Der Start bei der Anmeldung ist standardmäßig aus und lässt sich im Tray-Menü ändern.",
     "platformTitle": "Plattformunterstützung",
@@ -880,6 +927,8 @@
     "data": [
       "**Auf deinem Gerät.** Notizbuchinhalte bleiben auf deinem Gerät. Die integrierte OCR verarbeitet Bilder lokal, und Offline-Systemstimmen benötigen keinen Online-Sprachdienst.",
       "**Anfragen gehen an den gewählten Anbieter.** Übersetzungen und KI-Befehle senden den für die Anfrage nötigen Text; Online-Sprachausgabe sendet den vorzulesenden Text. Online-OCR überträgt den Bildschirmausschnitt oder das importierte Bild an den gewählten Vision-Anbieter. Konten, Verfügbarkeit und Nutzungsgebühren verwaltet der jeweilige Dienst.",
+    "**Rückfragen.** Bei jeder Rückfrage erhält der gewählte Anbieter den Ausgangstext, das Ergebnis, bis zu sechs der letzten Fragen und Antworten in Textform sowie die aktuell angehängten Bilder. Das gilt auch nach einem Anbieterwechsel. Beim Schließen des Ergebnisfensters löscht ReadFinch den Gesprächsverlauf in der App.",
+    "**Letztes Ergebnis.** Öffne das letzte erfolgreiche Ergebnis ohne erneute Anfrage. ReadFinch hält ein Ergebnis im Arbeitsspeicher, bis du den Cache leerst oder die App beendest. Bei OCR wird nur der Text wiederhergestellt.",
       "**Einstellungen lassen sich mitnehmen.** Importiere und exportiere Dateien oder synchronisiere die Konfiguration manuell per WebDAV. Anbieter, Befehle, Tastenkürzel und Feldzuordnungen der Notizbücher werden gemeinsam übertragen. API-Schlüssel und eigene Header bleiben gerätespezifisch und müssen auf einem anderen Gerät separat eingerichtet werden. Notizbuchinhalte gehören nicht zur Konfigurationssynchronisierung."
     ],
     "docsTitle": "Dokumentation",
@@ -940,6 +989,10 @@
         "Lee las traducciones mientras se generan, consulta pronunciaciones y ejemplos, y descompón las frases largas en partes comprensibles."
       ],
       [
+        "Hacer más preguntas",
+        "Pregunta por una traducción, una entrada del diccionario o el resultado de una instrucción. Adjunta una imagen con un modelo de visión o compara en paralelo las respuestas de dos proveedores."
+      ],
+      [
         "Mejorar tu escritura",
         "Ve los cambios en el texto original, entiende los motivos de la revisión y lleva la versión mejorada a tu editor."
       ],
@@ -957,7 +1010,7 @@
       ],
       [
         "Conservar lo importante",
-        "Guarda un resultado o acepta una sugerencia de vocabulario. Busca en tus cuadernos locales y vuelve al pasaje original junto con la respuesta guardada."
+        "Edita una nota antes de guardarla o acepta una sugerencia de vocabulario. Si la palabra ya figura en ese cuaderno, abre la nota original sin crear un duplicado."
       ]
     ],
     "galleryTitle": "Explora las instrucciones y los cuadernos",
@@ -969,7 +1022,7 @@
     "providers": "Conecta tu propia cuenta de API con ajustes predefinidos para OpenAI, Anthropic, Gemini, DeepSeek, Azure, Amazon Bedrock, OpenRouter y otros, o utiliza una API compatible con Chat Completions o Responses. También se admiten servicios de traducción especializados. Cada entrada de proveedor de IA utiliza un modelo; duplícala para usar otro. Puedes asignar proveedores distintos a la traducción, el diccionario, la escritura, el OCR, la detección de idioma y la síntesis de voz en línea. Según el servicio, dispones de sugerencias de modelos, pruebas de conexión, temperatura, cabeceras personalizadas y un proxy por proveedor.",
     "languagesTitle": "Idiomas",
     "languages": "Elige entre ocho idiomas predefinidos para las traducciones y las explicaciones:",
-    "languageNote": "La **interfaz está disponible en inglés y chino simplificado** y sigue el idioma del sistema por defecto. El idioma de la interfaz y el de los resultados se configuran por separado. La calidad de la traducción y los idiomas admitidos dependen del proveedor y del modelo elegidos.",
+    "languageNote": "La **interfaz está disponible en inglés y chino simplificado** y sigue el idioma del sistema por defecto. El idioma de la interfaz y el de los resultados se configuran por separado. La calidad de la traducción y los idiomas admitidos dependen del proveedor y del modelo elegidos.\n\nSi el idioma del original coincide con el de destino, la traducción usa el idioma secundario elegido en los ajustes generales. Puedes desactivar el cambio automático.",
     "startTitle": "Primeros pasos",
     "buildIntro": "Para compilar en tu equipo necesitas **Node.js 24**, npm y Git. En Windows, instala el compilador de C# de .NET Framework 4.8 y configura `JAVA_HOME` con la ruta de un OpenJDK x64 como Temurin 21. En macOS, instala las herramientas de línea de comandos de Xcode.",
     "buildNote": "`assets:ocr` descarga los datos de reconocimiento **al preparar la compilación de desarrollo**. Los datos se incluyen en la aplicación, por lo que no hay que descargar paquetes de idiomas después de instalarla. Ejecuta `npm run dist` en el sistema de destino para generar los paquetes en `release/`.",
@@ -992,7 +1045,8 @@
       "Copiar texto de la pantalla con OCR sin conexión",
       "Capturar texto con OCR",
       "Leer texto del portapapeles",
-      "Traducir texto escrito"
+      "Traducir texto escrito",
+      "Volver a abrir el último resultado"
     ],
     "shortcutsNote": "Puedes cambiar los atajos en su página de ajustes. La configuración se guarda automáticamente y la apariencia sigue al sistema o a tu elección clara u oscura. El inicio al entrar en el sistema está desactivado por defecto y se cambia desde el menú de la bandeja.",
     "platformTitle": "Compatibilidad con plataformas",
@@ -1011,6 +1065,8 @@
     "data": [
       "**En tu dispositivo.** El contenido de los cuadernos se guarda en tu dispositivo. El OCR integrado procesa las imágenes localmente y las voces del sistema sin conexión no necesitan un servicio de voz en línea.",
       "**Las solicitudes van al proveedor elegido.** Las traducciones y las instrucciones de IA envían el texto necesario para la solicitud; la síntesis de voz en línea envía el texto que se va a leer. El OCR en línea transmite la zona capturada o la imagen importada al proveedor de visión seleccionado. Cada servicio gestiona sus cuentas, disponibilidad y tarifas de uso.",
+    "**Preguntas de seguimiento.** Cada pregunta envía al proveedor seleccionado el texto original, el resultado, hasta seis intercambios recientes de texto y las imágenes adjuntas a esa pregunta, incluso si cambias de proveedor. Al cerrar la ventana del resultado, ReadFinch borra la conversación de la aplicación.",
+    "**Último resultado.** Abre el último resultado correcto sin repetir la solicitud. ReadFinch guarda un solo resultado en memoria hasta que vacíes la caché o cierres la aplicación. Para el OCR solo se recupera el texto.",
       "**Configuración que puedes trasladar.** Importa o exporta archivos, o sincroniza manualmente los ajustes mediante WebDAV. Proveedores, instrucciones, atajos y asignaciones de campos se trasladan juntos. Las claves API y las cabeceras personalizadas son específicas de cada dispositivo y deben configurarse aparte en otro equipo. El contenido de los cuadernos no forma parte de la sincronización de ajustes."
     ],
     "docsTitle": "Documentación",

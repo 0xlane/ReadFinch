@@ -85,6 +85,81 @@ const decodeHtml = (text: string) =>
       );
     },
   );
+// The desktop Google endpoint uses a GET query. Keep layout characters out of
+// the translation and leave space in the URL for percent encoding and parameters.
+async function googleText(
+  text: string,
+  translate: (query: string) => Promise<string>,
+) {
+  const parts: string[] = [];
+  let batch: number[] = [];
+  let bytes = 0;
+  const flush = async () => {
+    if (!batch.length) return;
+    const result = await translate(batch.map((i) => parts[i]).join("\n"));
+    const lines = result.trim().split(/\r\n?|\n/);
+    if (batch.length === 1) parts[batch[0]] = result.trim();
+    else if (
+      lines.length === batch.length &&
+      lines.every((line) => line.trim())
+    )
+      batch.forEach((i, n) => {
+        parts[i] = lines[n].trim();
+      });
+    else {
+      // Some gateways collapse newlines. Never attach a translation to the
+      // wrong bullet or silently lose an entire paragraph.
+      for (const i of batch) parts[i] = (await translate(parts[i])).trim();
+    }
+    batch = [];
+    bytes = 0;
+  };
+  const limit = 1800;
+  for (const line of text.split(/(\r\n?|\n)/)) {
+    if (!line.trim() || /^\s*[-_*~=]{3,}\s*$/.test(line)) {
+      parts.push(line);
+      continue;
+    }
+    const prefix = line.match(/^[ \t]*(?:[-–—*•▪◦‣⁃][ \t]+)?/u)![0];
+    parts.push(prefix);
+    let piece = "",
+      size = 0;
+    const add = async () => {
+      const content = piece.trim();
+      if (!content) {
+        parts.push(piece);
+        return;
+      }
+      if (bytes + size + 1 > limit || batch.length >= 24) await flush();
+      const index = piece.indexOf(content);
+      parts.push(
+        piece.slice(0, index),
+        content,
+        piece.slice(index + content.length),
+      );
+      batch.push(parts.length - 2);
+      bytes += size + 1;
+    };
+    for (const char of line.slice(prefix.length)) {
+      const width = Buffer.byteLength(char);
+      // Prefer a nearby word/sentence boundary to splitting a long line mid-word.
+      if (
+        size + width > limit ||
+        (size >= 1500 && /[\s。！？.!?]$/u.test(piece))
+      ) {
+        await add();
+        piece = "";
+        size = 0;
+      }
+      piece += char;
+      size += width;
+    }
+    await add();
+  }
+  await flush();
+  return parts.join("");
+}
+
 export async function translateText(
   profile: Connection<TextProfile>,
   input: TranslationInput,
@@ -96,6 +171,7 @@ export async function translateText(
     signal,
     AbortSignal.timeout(profile.timeoutMs),
   ]);
+  if (profile.preset === "deeplx") key = key?.trim();
   const headers = providerAuth(profile, key);
   const source = language(input.sourceLanguage, profile.preset, false),
     target = language(input.targetLanguage, profile.preset, true);
@@ -121,12 +197,12 @@ export async function translateText(
       break;
     }
     case "deeplx":
-      if (url.includes("{{apiKey}}") && !key && !profile.allowAnonymous)
+      if (url.includes("{{apiKey}}") && !key)
         throw new ProviderError(
           "credential",
           t("此服务尚未配置 API Key，请在设置中添加"),
         );
-      url = url.replaceAll("{{apiKey}}", encodeURIComponent(key ?? ""));
+      url = url.replaceAll("{{apiKey}}", () => encodeURIComponent(key ?? ""));
       init = {
         method: "POST",
         headers,
@@ -145,7 +221,6 @@ export async function translateText(
         sl: source || "auto",
         tl: target || "en",
         dt: "t",
-        q: input.text,
       }))
         query.searchParams.set(name, value);
       url = query.href;
@@ -181,11 +256,25 @@ export async function translateText(
       throw new ProviderError("capability", t("纯翻译提供商只能用于翻译"));
   }
   try {
-    const data = await responseJson(
-      await request(url, init, deadline, profile.timeoutMs, profile),
-    );
-    const text = parse(data);
-    if (typeof text !== "string" || !text.trim())
+    async function fetchText(address: string) {
+      deadline.throwIfAborted();
+      const data = await responseJson(
+        await request(address, init, deadline, profile.timeoutMs, profile),
+      );
+      const value = parse(data);
+      if (typeof value !== "string" || !value.trim())
+        throw new ProviderError("protocol", t("服务未返回有效的翻译结果"));
+      return value;
+    }
+    const text =
+      profile.preset === "google-translate"
+        ? await googleText(input.text, (part) => {
+            const query = new URL(url);
+            query.searchParams.set("q", part);
+            return fetchText(query.href);
+          })
+        : await fetchText(url);
+    if (!text.trim())
       throw new ProviderError("protocol", t("服务未返回有效的翻译结果"));
     deadline.throwIfAborted();
     onText(text);

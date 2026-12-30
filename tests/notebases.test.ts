@@ -11,6 +11,7 @@ import {
 import { mapNoteToBook, type NoteInput } from "../src/shared/notes";
 import { LocalNotes } from "../src/core/local-notes";
 import { snapshotOutput } from "../src/shared/action-output";
+import { prepareNoteEdit, applyNoteEdits } from "../src/shared/note-edit";
 
 const base = defaultConfig();
 const action: Action = {
@@ -57,6 +58,52 @@ const result: NoteInput = {
   model: "fixture",
   targetLanguage: "中文",
 };
+
+test("editing a mapped note preserves the original result and nullable numbers", () => {
+  const next = createNotebase(cfg, action, "阅读", { score: "评分" });
+  const current = next.actions.at(-1)!;
+  const book = connectedBook(next, current)!;
+  const edit = prepareNoteEdit(result, current, book);
+  assert.deepEqual(
+    edit.fields.map((f) => f.label),
+    ["原文", "释义", "评分"],
+  );
+  assert.equal(edit.fields[2].value, "0");
+  const changed = applyNoteEdits(
+    edit,
+    new Map([
+      ["term", "reading"],
+      ["score", ""],
+      ["meaning", "作品"],
+    ]),
+  );
+  assert.deepEqual(JSON.parse(changed.result), { 释义: "作品", 分数: null });
+  assert.equal(changed.source, "reading");
+  assert.equal(result.source, "read");
+  assert.equal(JSON.parse(result.result).分数, 0);
+  assert.throws(() => applyNoteEdits(edit, new Map([["term", "  "]])));
+  assert.throws(() => applyNoteEdits(edit, new Map([["score", "NaN"]])));
+  current.noteConnection!.mappings.meaning = null;
+  const partial = prepareNoteEdit(changed, current, book);
+  assert.deepEqual(
+    partial.fields.map((f) => f.label),
+    ["原文", "评分"],
+  );
+  const scored = applyNoteEdits(
+    partial,
+    new Map([
+      ["score", "0"],
+      ["meaning", "ignored"],
+    ]),
+  );
+  assert.deepEqual(JSON.parse(scored.result), { 释义: "作品", 分数: 0 });
+  assert.equal(
+    mapNoteToBook(next, current, scored).cells![
+      current.noteConnection!.mappings.score!
+    ],
+    0,
+  );
+});
 
 test("new books bind stable typed columns, preserve zero and allow multiple actions to share one destination", () => {
   const next = createNotebase(

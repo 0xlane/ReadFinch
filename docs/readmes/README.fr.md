@@ -41,11 +41,12 @@ Sélectionnez du texte dans un navigateur, un lecteur PDF ou un éditeur. ReadFi
 | Votre besoin | L’aide de ReadFinch |
 | --- | --- |
 | **Lire et comprendre** | Suivez la traduction à mesure qu’elle s’affiche, consultez la prononciation et les exemples, et décomposez les phrases longues. |
+| **Poser une question complémentaire** | Posez vos questions sur une traduction, une entrée du dictionnaire ou le résultat d’une commande. Joignez une image avec un modèle de vision ou comparez les réponses de deux fournisseurs côte à côte. |
 | **Mieux écrire** | Repérez les modifications dans le texte d’origine, comprenez leur raison et reprenez la version améliorée dans votre éditeur. |
 | **Lire du texte non sélectionnable** | Capturez une zone de l’écran ou importez une image pour en extraire le texte, puis traduisez-le, consultez le dictionnaire ou lancez une commande personnalisée. |
 | **Écouter en lisant** | Écoutez sélections, traductions et exemples avec les voix système hors ligne ou la synthèse vocale en ligne. Choisissez et essayez une voix par langue ; les réglages de lecture dépendent du service vocal. |
 | **Créer vos commandes IA** | Définissez le fournisseur, les prompts, l’icône, le raccourci et les champs de sortie typés. Composez les cartes avec HTML + Liquid et associez les champs à un carnet local. |
-| **Garder l’essentiel** | Enregistrez un résultat ou acceptez une suggestion de vocabulaire. Recherchez dans vos carnets locaux et retrouvez le passage d’origine avec la réponse enregistrée. |
+| **Garder l’essentiel** | Modifiez une note avant de l’enregistrer ou acceptez une suggestion de vocabulaire. Si le mot figure déjà dans ce carnet, ouvrez la note existante sans créer de doublon. |
 
 <details>
 <summary><strong>Découvrir les commandes et les carnets</strong></summary>
@@ -79,6 +80,8 @@ Huit langues prédéfinies sont proposées pour les traductions et les explicati
 **English · 简体中文 · 繁體中文 · 日本語 · 한국어 · Français · Deutsch · Español**
 
 L’**interface est disponible en anglais et en chinois simplifié** et suit par défaut la langue du système. La langue de l’interface et celle des résultats se règlent séparément. La qualité des traductions et les langues couvertes dépendent du fournisseur et du modèle choisis.
+
+Si la langue du texte correspond à la langue cible, la traduction utilise la langue secondaire définie dans les paramètres généraux. Vous pouvez désactiver ce changement automatique.
 
 <a id="get-started"></a>
 
@@ -115,6 +118,7 @@ La recherche automatique de mises à jour est activée par défaut et se règle 
 | Capturer du texte par OCR | `Alt + Shift + S` | `Option + Shift + S` |
 | Lire le presse-papiers | `Ctrl + Shift + V` | `Command + Shift + V` |
 | Traduire du texte saisi | `Alt + A` | `Option + A` |
+| Rouvrir le dernier résultat | `Alt + Shift + A` | `Option + Shift + A` |
 
 Les raccourcis sont modifiables sur une page dédiée. Les réglages sont enregistrés automatiquement ; l’apparence suit le système ou votre choix clair/sombre. Le démarrage à la connexion est désactivé par défaut et se règle depuis le menu de la zone de notification.
 
@@ -133,6 +137,10 @@ La détection automatique dépend de l’accès au texte sélectionné fourni pa
 **Sur votre appareil.** Le contenu des carnets reste sur votre appareil. L’OCR intégré traite les images localement et les voix système hors ligne ne nécessitent pas de service vocal en ligne.
 
 **Les requêtes vont au fournisseur choisi.** La traduction et les commandes IA envoient le texte nécessaire à la requête ; la synthèse vocale en ligne envoie le texte à lire. L’OCR en ligne transmet la zone capturée ou l’image importée au fournisseur de vision sélectionné. Les comptes, la disponibilité et les frais d’utilisation relèvent de chaque service.
+
+**Questions complémentaires.** Chaque question transmet au fournisseur choisi le texte original, le résultat, les six derniers échanges écrits au maximum et les images jointes à cette question, même après un changement de fournisseur. Fermer la fenêtre de résultat efface la conversation dans ReadFinch.
+
+**Dernier résultat.** Rouvrez le dernier résultat obtenu sans renvoyer de requête. ReadFinch garde un seul résultat en mémoire jusqu’à la fermeture de l’application ou à la suppression du cache. Pour l’OCR, seul le texte est restauré.
 
 **Des réglages transférables.** Importez ou exportez un fichier, ou synchronisez manuellement la configuration par WebDAV. Fournisseurs, commandes, raccourcis et correspondances des champs de carnet sont transférés ensemble. Les clés API et les en-têtes personnalisés restent propres à chaque appareil. Le contenu des carnets n’est pas inclus dans la synchronisation des réglages.
 

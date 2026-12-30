@@ -3,7 +3,14 @@ import { MacPanels } from "./macos-panel";
 import { readPanelImage } from "./panel-image";
 import { isTranslationOnly, requiresApiKey } from "../shared/provider-presets";
 import { modelKind } from "../shared/model-capabilities";
-import { catalogKey } from "../shared/models";
+import { catalogKey, providerCanServe, supportsImages } from "../shared/models";
+import {
+  FOLLOW_UP_FILE_BYTES,
+  FollowUpSchema,
+  followUpMessages,
+} from "../shared/follow-up";
+import { capturePixels } from "../shared/capture";
+import { textPrefix } from "../shared/text";
 import { PublicModelDirectory } from "../core/public-model-directory";
 import { APP_NAME, APP_ID } from "../shared/brand";
 import { OnlineVoiceIdSchema, onlineVoices, speechTag } from "../shared/tts";
@@ -93,7 +100,11 @@ import {
   localizeBuiltinConfig,
   matchingBuiltinOutput,
 } from "../shared/action-language";
-import { resultLanguageName } from "../shared/languages";
+import {
+  resultLanguageName,
+  translationTarget,
+  withPrimaryLanguage,
+} from "../shared/languages";
 import { createToolbarEditor } from "../core/toolbar-edits";
 import {
   appExclusion,
@@ -139,11 +150,13 @@ import type {
   EventMap,
   CallMap,
   Interaction,
+  CompletedResult,
   SettingsTab,
   SettingsLocation,
 } from "../shared/api";
 import {
   planPanel,
+  comparisonPanels,
   panelBounds,
   type PanelPlacement,
   type Point,
@@ -248,6 +261,7 @@ type PanelState = {
   inputState?: "blank" | "draft" | "submitted";
   hiddenOnBlur?: boolean;
   lastSuggestions?: PendingSuggestion;
+  resultOrder?: number;
   pinned: boolean;
   placedByUser: boolean;
   placement: PanelPlacement;
@@ -257,6 +271,10 @@ type PanelState = {
   hadKeyFocus: boolean;
 };
 const panels = new Map<BrowserWindow, PanelState>();
+// Start order is important when a slow pinned window finishes after a newer one.
+let resultOrder = 0;
+let lastCompletedOrder = 0;
+let lastResult: (CompletedResult & { sourceApp: string }) | undefined;
 let focusedPanel: BrowserWindow | undefined;
 let panelFocusTimer: ReturnType<typeof setInterval> | undefined;
 type PendingSuggestion = {
@@ -623,6 +641,11 @@ function updateTray() {
       click: openInput,
     },
     {
+      label: t("打开上次结果"),
+      accelerator: store.config.shortcuts.lastResult || undefined,
+      click: openLastResult,
+    },
+    {
       label: t("截图翻译"),
       accelerator: store.config.shortcuts.captureTranslate || undefined,
       click: () =>
@@ -968,6 +991,7 @@ function selectionAnchor(selection: Selection) {
     cursor,
     point,
     screen.getDisplayNearestPoint(point).bounds,
+    store.config.selection.toolbarPosition !== "auto",
   );
 }
 function currentToolbarLayout() {
@@ -979,6 +1003,7 @@ function currentToolbarLayout() {
     items.length,
     toolbarMenu,
     false,
+    store.config.selection.toolbarPosition,
   );
 }
 function updateToolbar(): ToolbarView | null {
@@ -1321,7 +1346,7 @@ function clipboardFallback(clipboardNotice: string): Interaction {
 }
 async function clipboardInteraction(): Promise<Interaction> {
   const raw = await clipboard.readText();
-  const text = raw.slice(0, 100000).replace(/[\uD800-\uDBFF]$/, "");
+  const text = textPrefix(raw, 100000);
   if (text.trim())
     return {
       id: randomUUID(),
@@ -1419,16 +1444,50 @@ function openInput() {
     actionId: "translate",
   });
 }
-function openPanel(value: Interaction, anchor = screen.getCursorScreenPoint()) {
+function openLastResult() {
+  if (quitting || captureBusy) return;
+  shortcutGeneration++;
+  hideToolbar();
+  if (!lastResult) {
+    // A press during the first request or while typing must not discard it.
+    if (panel && !panel.isDestroyed() && panel.isVisible()) {
+      macPanels.show(panel);
+      return;
+    }
+    contextError(new Error(t("本次启动后还没有可恢复的结果。")));
+    return;
+  }
+  for (const [win, state] of panels) {
+    if (state.resultOrder !== lastCompletedOrder || win.isDestroyed()) continue;
+    if (win.isMinimized()) win.restore();
+    if (!win.isVisible()) continue;
+    // Preserve the active follow-up, scroll position, pin and any manual sizing.
+    macPanels.show(win);
+    focusedPanel = win;
+    watchPanelFocus();
+    return;
+  }
+  const { text, sourceApp, card } = lastResult;
+  openPanel({
+    id: randomUUID(),
+    source: "last-result",
+    text,
+    restored: { sourceApp, card },
+  });
+}
+function openPanel(
+  value: Interaction,
+  anchor = screen.getCursorScreenPoint(),
+  position?: PanelPlacement,
+) {
   shortcutGeneration++;
   endSetup();
   // A pinned result owns its session, jobs and suggestions until explicitly closed.
   if (panel && panels.get(panel)?.pinned) panel = undefined;
   cancelWindowJobs(panel);
-  const placement = planPanel(
-    anchor,
-    screen.getDisplayNearestPoint(anchor).workArea,
-  );
+  const placement =
+    position ??
+    planPanel(anchor, screen.getDisplayNearestPoint(anchor).workArea);
   hideToolbar();
   if (!panel || panel.isDestroyed()) {
     const win = createWindow("panel", {
@@ -1470,8 +1529,9 @@ function openPanel(value: Interaction, anchor = screen.getCursorScreenPoint()) {
     });
   }
   panels.set(panel, {
-    interaction: { ...value, pinned: false },
-    pinned: false,
+    interaction: { ...value, pinned: !!value.pinned },
+    resultOrder: value.restored ? lastCompletedOrder : undefined,
+    pinned: !!value.pinned,
     placement,
     placedByUser: false,
     frame: "",
@@ -1551,6 +1611,10 @@ async function dispatchShortcut(id: string) {
   if (!binding) return;
   if (id === "input") {
     openInput();
+    return;
+  }
+  if (id === "lastResult") {
+    openLastResult();
     return;
   }
   if (id === "capture" || id === "captureTranslate" || id === "captureCopy") {
@@ -1816,7 +1880,7 @@ function publishSuggestions(run: PendingSuggestion) {
     !run.notes.length
   )
     return;
-  const cfg = store.config,
+  const cfg = runtimeConfig(),
     action = cfg.actions.find((a) => a.id === run.notes[0].note.actionId);
   if (!action) return;
   // A failed regeneration can restore this completed translation. Retain
@@ -1831,6 +1895,7 @@ function publishSuggestions(run: PendingSuggestion) {
     items: run.notes.map(({ note, summary }) => ({
       term: note.source,
       summary,
+      existingId: existingNote(note, cfg),
     })),
   });
 }
@@ -1888,15 +1953,18 @@ function startSuggestions(
 async function beginJob(
   win: BrowserWindow,
   id: string,
-  kind: "text" | "ocr",
+  kind: JobEvent["kind"],
   operation: (
     signal: AbortSignal,
     emit: (event: Partial<JobEvent>) => void,
-  ) => Promise<void>,
+  ) => Promise<void | CompletedResult>,
 ) {
   jobId.parse(id);
   const controller = jobs.begin(id);
-  cancelSuggestion(win);
+  const state = kind === "follow-up" ? undefined : panels.get(win);
+  const order = state ? ++resultOrder : 0;
+  if (state) state.resultOrder = order;
+  if (kind !== "follow-up") cancelSuggestion(win);
   const owner = { webContentsId: win.webContents.id, kind };
   owners.set(id, owner);
   const emit = (event: Partial<JobEvent>) => {
@@ -1927,8 +1995,24 @@ async function beginJob(
     else timer ??= setTimeout(flush, delay);
   };
   void operation(controller.signal, stream)
-    .then(() => {
-      const state = panels.get(win);
+    .then((completed) => {
+      if (
+        completed &&
+        state &&
+        order > lastCompletedOrder &&
+        panels.get(win) === state &&
+        state.resultOrder === order &&
+        !controller.signal.aborted &&
+        jobs.active(id, controller) &&
+        completed.text.trim() &&
+        (!completed.card || completed.card.result.trim())
+      ) {
+        lastResult = {
+          ...completed,
+          sourceApp: noteSourceApp(state.interaction),
+        };
+        lastCompletedOrder = order;
+      }
       if (
         state?.lastSuggestions &&
         state.lastSuggestions.id !== id &&
@@ -2005,9 +2089,10 @@ async function recognize(
         text: output.text,
         confidence: output.confidence,
       });
+      return { text: output.text };
     } else {
       const { key, headers } = await credentials(profile);
-      await recognizeVision(
+      const text = await recognizeVision(
         { ...profile, headers },
         dataUrl,
         key,
@@ -2015,6 +2100,7 @@ async function recognize(
         (text) => emit({ text }),
         (...args) => cachedComplete(...args, refresh),
       );
+      return { text };
     }
   });
 }
@@ -2037,6 +2123,25 @@ async function visionTestImage() {
   } finally {
     win.destroy();
   }
+}
+function existingNote(input: NoteInput, config = runtimeConfig()) {
+  const action = config.actions.find((a) => a.id === input.actionId);
+  if (!action?.noteConnection) return;
+  const current = matchingBuiltinOutput(action, input.outputView?.outputSchema);
+  if (!current || !connectedBook(config, current)) return;
+  try {
+    const mapped = mapNoteToBook(config, current, input);
+    return localNotes.existingId(mapped);
+  } catch {
+    // Lookup is optional. A stale mapping or unavailable database must not
+    // invalidate a completed translation or interrupt a save or delete.
+    return;
+  }
+}
+function notifyNotesChanged() {
+  send(main, "notesChanged", undefined);
+  for (const win of panels.keys()) send(win, "notesChanged", undefined);
+  for (const run of pendingSuggestions.values()) publishSuggestions(run);
 }
 function noteWriteError(error: unknown) {
   const issue = error as { code?: string; errcode?: number };
@@ -2101,8 +2206,7 @@ async function saveActionNotes(
       )
         suggestion.bindingKey = key;
     } else ids = localNotes.saveMany(mapped);
-    send(main, "notesChanged", undefined);
-    if (creating && suggestion) publishSuggestions(suggestion);
+    notifyNotesChanged();
     return ids;
   } catch (error) {
     throw noteWriteError(error);
@@ -2196,7 +2300,10 @@ async function handle(
         .parse(arg);
       const config = store.config;
       if ("targetLanguage" in preference)
-        config.defaults.targetLanguage = preference.targetLanguage;
+        config.defaults = withPrimaryLanguage(
+          config.defaults,
+          preference.targetLanguage,
+        );
       else if ("sourceLanguage" in preference)
         config.defaults.sourceLanguage = preference.sourceLanguage;
       else {
@@ -2257,6 +2364,11 @@ async function handle(
           : undefined,
         win,
       );
+    case "existingNote": {
+      if (!panels.has(win)) throw Error(t("仅可从结果窗口保存笔记"));
+      await prepareNotes();
+      return existingNote(NoteInputSchema.parse(arg.note)) ?? null;
+    }
     case "saveNote": {
       if (!panels.has(win)) throw Error(t("仅可从结果窗口保存笔记"));
       const { note, create } = z
@@ -2348,12 +2460,14 @@ async function handle(
       } catch (error) {
         throw noteWriteError(error);
       }
-      send(main, "notesChanged", undefined);
+      notifyNotesChanged();
       return;
     }
     case "clearCache":
       if (win !== main) throw Error(t("仅设置窗口可操作"));
       resultCache.clear();
+      lastResult = undefined;
+      lastCompletedOrder = ++resultOrder;
       return;
     case "settingsTab":
       return settingsLocation.tab;
@@ -2670,6 +2784,101 @@ async function handle(
         credentialScope(arg.id),
       );
       return publishSnapshot();
+    case "compareAction": {
+      const input = z
+        .strictObject({
+          sessionId: z.string().min(1).max(100),
+          actionId: z.string().min(1).max(100),
+          providerId: z.string().min(1).max(100),
+          text: safeText.min(1),
+          context: safeText,
+          sourceLanguage: SourceLanguageSchema,
+          targetLanguage: TargetLanguageSchema,
+        })
+        .parse(arg);
+      const state = panels.get(win);
+      if (
+        !state ||
+        state.interaction.id !== input.sessionId ||
+        !win.isVisible()
+      )
+        throw Error(t("当前结果已失效，请重新运行指令。"));
+      const {
+        actionId,
+        providerId,
+        text,
+        sourceLanguage,
+        targetLanguage,
+        context,
+      } = input;
+      const cfg = runtimeConfig();
+      if (!cfg.actions.some((a) => a.id === actionId && a.enabled))
+        throw Error(t("指令不存在或已停用"));
+      const other = cfg.providers.find((p) => p.id === providerId);
+      if (!other?.enabled || !providerCanServe(other, "action:" + actionId))
+        throw Error(t("文字服务不存在"));
+      const original = win.getBounds();
+      const [left, right] = comparisonPanels(
+        original,
+        screen.getDisplayMatching(original).workArea,
+      );
+      state.pinned = state.interaction.pinned = true;
+      state.placement = left;
+      state.placedByUser = false;
+      const bounds = panelBounds(left, original.height);
+      state.frame = JSON.stringify(bounds);
+      win.setBounds(bounds);
+      // Only the reviewed text is copied across, never the OCR image, chat or replacement token.
+      openPanel(
+        {
+          id: randomUUID(),
+          source: state.interaction.source,
+          text,
+          actionId,
+          pinned: true,
+          comparison: {
+            providerId,
+            context,
+            sourceLanguage,
+            targetLanguage,
+            sourceApp: noteSourceApp(state.interaction),
+          },
+        },
+        original,
+        right,
+      );
+      return;
+    }
+    case "followUp": {
+      const input = FollowUpSchema.parse(arg);
+      if (
+        panels.get(win)?.interaction.id !== input.sessionId ||
+        !win.isVisible()
+      )
+        throw Error(t("当前结果已失效，请重新运行指令。"));
+      const provider = store.config.providers.find(
+        (p) => p.id === input.providerId,
+      );
+      if (
+        !provider?.enabled ||
+        !provider.model.trim() ||
+        !providerCanServe(provider, "default")
+      )
+        throw Error(t("请选择可用于追问的 AI 提供商。"));
+      if (input.images.length && !supportsImages(provider))
+        throw Error(t("当前模型不支持图片，请切换到视觉模型。"));
+      return beginJob(win, input.id, "follow-up", async (signal, emit) => {
+        const { key, headers } = await credentials(provider);
+        signal.throwIfAborted();
+        await complete(
+          { ...provider, headers },
+          followUpMessages(input),
+          key,
+          signal,
+          (text, thinking) => emit({ text, thinking }),
+        );
+      });
+    }
     case "runAction": {
       const input = z
         .object({
@@ -2680,6 +2889,7 @@ async function handle(
           sourceLanguage: SourceLanguageSchema,
           targetLanguage: TargetLanguageSchema,
           providerId: z.string().optional(),
+          fixedTarget: z.boolean().optional(),
           refresh: z.boolean().optional(),
         })
         .parse(arg);
@@ -2703,7 +2913,6 @@ async function handle(
       if (!provider.enabled)
         throw Error(t("此 API 提供商已停用，请选择其他模型"));
       return beginJob(win, input.id, "text", async (signal, emit) => {
-        const targetLanguage = resultLanguageName(input.targetLanguage);
         let sourceLanguage = input.sourceLanguage;
         if (
           sourceLanguage === "auto" &&
@@ -2731,10 +2940,23 @@ async function handle(
           });
         }
         signal.throwIfAborted();
+        const requested = resultLanguageName(input.targetLanguage);
+        const targetLanguage =
+          action.id === "translate" && !input.fixedTarget
+            ? translationTarget(
+                sourceLanguage,
+                requested,
+                cfg.defaults.secondaryLanguage,
+              )
+            : requested;
+        const autoSwitched = targetLanguage !== requested;
+        if (action.id === "translate")
+          emit({ translation: { targetLanguage, autoSwitched } });
         const { key, headers } = await credentials(provider);
         signal.throwIfAborted();
         if (
           panels.has(win) &&
+          !panels.get(win)?.interaction.comparison &&
           action.id === "translate" &&
           (provider.model.trim() || isTranslationOnly(provider)) &&
           (!requiresApiKey(provider) ||
@@ -2787,6 +3009,24 @@ async function handle(
           suggestion.translated = true;
           publishSuggestions(suggestion);
         }
+        return {
+          text: input.text,
+          card: {
+            action,
+            model: provider.model,
+            providerId: provider.id,
+            context: input.context,
+            sourceLanguage: input.sourceLanguage,
+            detectedLanguage:
+              input.sourceLanguage === "auto" && sourceLanguage !== "auto"
+                ? sourceLanguage
+                : undefined,
+            fixedTarget: action.id === "translate" && !!input.fixedTarget,
+            targetLanguage,
+            autoSwitched,
+            result: answer,
+          },
+        };
       });
     }
     case "speechBegin": {
@@ -3046,14 +3286,11 @@ async function handle(
       // Pointer coordinates refer to the actual renderer viewport. On Windows,
       // native window bounds can differ after DPI/frame rounding; using display
       // bounds here crops different pixels from the area the user selected.
-      const scaleX = activeCapture.width / r.viewportWidth;
-      const scaleY = activeCapture.height / r.viewportHeight;
-      const rect = {
-        x: Math.round(r.x * scaleX),
-        y: Math.round(r.y * scaleY),
-        width: Math.round(r.width * scaleX),
-        height: Math.round(r.height * scaleY),
-      };
+      const rect = capturePixels(
+        r,
+        { width: r.viewportWidth, height: r.viewportHeight },
+        activeCapture,
+      );
       if (
         rect.width < 3 ||
         rect.height < 3 ||
@@ -3067,6 +3304,7 @@ async function handle(
       completeCapture(cropped, activeCapture.mode);
       return;
     }
+    case "pickFollowUpImage":
     case "imageImport": {
       const state = panels.get(win);
       if (!state || state.dialog || !win.isVisible()) return null;
@@ -3086,7 +3324,10 @@ async function handle(
           !win.isVisible()
         )
           return null;
-        return await readPanelImage(result.filePaths[0]);
+        return await readPanelImage(
+          result.filePaths[0],
+          method === "pickFollowUpImage" ? FOLLOW_UP_FILE_BYTES : undefined,
+        );
       } finally {
         state.dialog = false;
         if (
@@ -3099,7 +3340,7 @@ async function handle(
       }
     }
     case "clipboardRead":
-      return (await clipboard.readText()).slice(0, 100000);
+      return textPrefix(await clipboard.readText(), 100000);
     case "clipboardWrite":
       await clipboard.writeText(clipboardText.parse(arg.text));
       return;

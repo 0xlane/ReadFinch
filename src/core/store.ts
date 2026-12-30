@@ -127,14 +127,15 @@ export class ConfigStore {
       return;
     }
     const original = parseJsonFile(raw);
+    const persistUpgrade = [14, 15, 16, 17].includes(original.schemaVersion);
     if (
-      [14, 15, 16].includes(original.schemaVersion) ||
+      persistUpgrade ||
       original.defaults.targetLanguage === "system" ||
       original.defaults.targetLanguage === "auto"
     ) {
       // Older schemas may still need credential moves on startup. Freeze only
       // their language until the existing credential migration has finished.
-      const upgraded = [14, 15, 16].includes(original.schemaVersion)
+      const upgraded = persistUpgrade
         ? this.value
         : {
             ...original,

@@ -1,6 +1,30 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { besideCursor, planPanel, panelBounds } from "../src/core/placement";
+import {
+  besideCursor,
+  planPanel,
+  panelBounds,
+  comparisonPanels,
+} from "../src/core/placement";
+
+test("two model results fit side by side or stack on a narrow work area", () => {
+  for (const width of [1440, 1024, 768, 650, 480]) {
+    const area = { x: -width, y: -200, width, height: 780 };
+    const pair = comparisonPanels(
+      { x: -450, y: 340, width: 420, height: 240 },
+      area,
+    );
+    const [a, b] = pair.map((p) => panelBounds(p, 3000));
+    for (const r of [a, b]) {
+      assert.ok(r.x >= area.x + 8 && r.x + r.width <= -8);
+      assert.ok(
+        r.y >= area.y + 8 && r.y + r.height <= area.y + area.height - 8,
+      );
+      assert.ok(r.width >= 320 && r.height >= 180);
+    }
+    assert.ok(a.x + a.width < b.x || a.y + a.height < b.y);
+  }
+});
 
 test("floating windows stay inside negative-coordinate and small display work areas", () => {
   const areas = [

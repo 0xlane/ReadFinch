@@ -58,6 +58,7 @@ export function AdvancedFieldHeading({
 }
 
 export function ProviderJsonField({
+  anchor,
   label,
   help,
   example,
@@ -70,6 +71,7 @@ export function ProviderJsonField({
   docs,
   visibility,
 }: {
+  anchor: string;
   label: string;
   help: string;
   example: string;
@@ -95,7 +97,7 @@ export function ProviderJsonField({
     </div>
   );
   return (
-    <div className="provider-json-field" data-invalid={!!message}>
+    <div id={anchor} className="provider-json-field" data-invalid={!!message}>
       <AdvancedFieldHeading
         id={id}
         label={label}
@@ -191,6 +193,7 @@ export function ProviderOptionsField({
   }, [stored]);
   return (
     <ProviderJsonField
+      anchor="provider-options"
       label={t("提供商选项")}
       help={t("填写此提供商支持的额外模型参数。留空使用默认选项。")}
       docs

@@ -41,11 +41,12 @@ Selecciona texto en un navegador, lector de PDF o editor. ReadFinch muestra una 
 | Lo que quieres hacer | Cómo te ayuda ReadFinch |
 | --- | --- |
 | **Leer y comprender** | Lee las traducciones mientras se generan, consulta pronunciaciones y ejemplos, y descompón las frases largas en partes comprensibles. |
+| **Hacer más preguntas** | Pregunta por una traducción, una entrada del diccionario o el resultado de una instrucción. Adjunta una imagen con un modelo de visión o compara en paralelo las respuestas de dos proveedores. |
 | **Mejorar tu escritura** | Ve los cambios en el texto original, entiende los motivos de la revisión y lleva la versión mejorada a tu editor. |
 | **Leer texto que no se puede seleccionar** | Captura una zona de la pantalla o importa una imagen para extraer el texto y después traducirlo, consultar palabras o ejecutar una instrucción personalizada. |
 | **Escuchar mientras lees** | Escucha selecciones, traducciones y ejemplos con voces del sistema sin conexión o síntesis de voz en línea. Elige y prueba voces por idioma; los ajustes de reproducción dependen del servicio de voz. |
 | **Crear tus propias instrucciones de IA** | Configura el proveedor, los prompts, el icono, el atajo y los campos de salida con tipo. Diseña las tarjetas con HTML + Liquid y vincula los campos a un cuaderno local. |
-| **Conservar lo importante** | Guarda un resultado o acepta una sugerencia de vocabulario. Busca en tus cuadernos locales y vuelve al pasaje original junto con la respuesta guardada. |
+| **Conservar lo importante** | Edita una nota antes de guardarla o acepta una sugerencia de vocabulario. Si la palabra ya figura en ese cuaderno, abre la nota original sin crear un duplicado. |
 
 <details>
 <summary><strong>Explora las instrucciones y los cuadernos</strong></summary>
@@ -79,6 +80,8 @@ Elige entre ocho idiomas predefinidos para las traducciones y las explicaciones:
 **English · 简体中文 · 繁體中文 · 日本語 · 한국어 · Français · Deutsch · Español**
 
 La **interfaz está disponible en inglés y chino simplificado** y sigue el idioma del sistema por defecto. El idioma de la interfaz y el de los resultados se configuran por separado. La calidad de la traducción y los idiomas admitidos dependen del proveedor y del modelo elegidos.
+
+Si el idioma del original coincide con el de destino, la traducción usa el idioma secundario elegido en los ajustes generales. Puedes desactivar el cambio automático.
 
 <a id="get-started"></a>
 
@@ -115,6 +118,7 @@ La búsqueda automática de actualizaciones está activada por defecto y se conf
 | Capturar texto con OCR | `Alt + Shift + S` | `Option + Shift + S` |
 | Leer texto del portapapeles | `Ctrl + Shift + V` | `Command + Shift + V` |
 | Traducir texto escrito | `Alt + A` | `Option + A` |
+| Volver a abrir el último resultado | `Alt + Shift + A` | `Option + Shift + A` |
 
 Puedes cambiar los atajos en su página de ajustes. La configuración se guarda automáticamente y la apariencia sigue al sistema o a tu elección clara u oscura. El inicio al entrar en el sistema está desactivado por defecto y se cambia desde el menú de la bandeja.
 
@@ -133,6 +137,10 @@ La detección automática requiere que la aplicación activa permita leer el tex
 **En tu dispositivo.** El contenido de los cuadernos se guarda en tu dispositivo. El OCR integrado procesa las imágenes localmente y las voces del sistema sin conexión no necesitan un servicio de voz en línea.
 
 **Las solicitudes van al proveedor elegido.** Las traducciones y las instrucciones de IA envían el texto necesario para la solicitud; la síntesis de voz en línea envía el texto que se va a leer. El OCR en línea transmite la zona capturada o la imagen importada al proveedor de visión seleccionado. Cada servicio gestiona sus cuentas, disponibilidad y tarifas de uso.
+
+**Preguntas de seguimiento.** Cada pregunta envía al proveedor seleccionado el texto original, el resultado, hasta seis intercambios recientes de texto y las imágenes adjuntas a esa pregunta, incluso si cambias de proveedor. Al cerrar la ventana del resultado, ReadFinch borra la conversación de la aplicación.
+
+**Último resultado.** Abre el último resultado correcto sin repetir la solicitud. ReadFinch guarda un solo resultado en memoria hasta que vacíes la caché o cierres la aplicación. Para el OCR solo se recupera el texto.
 
 **Configuración que puedes trasladar.** Importa o exporta archivos, o sincroniza manualmente los ajustes mediante WebDAV. Proveedores, instrucciones, atajos y asignaciones de campos se trasladan juntos. Las claves API y las cabeceras personalizadas son específicas de cada dispositivo y deben configurarse aparte en otro equipo. El contenido de los cuadernos no forma parte de la sincronización de ajustes.
 

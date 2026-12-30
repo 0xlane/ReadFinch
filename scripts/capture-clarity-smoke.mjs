@@ -64,6 +64,56 @@ try {
   await overlay.mouse.click(25, 25);
   await overlay.mouse.move(35, 35);
   assert.equal(await overlay.locator(".crop-selection").count(), 0);
+  const { width: w, height: h } = viewport;
+  for (const [x, y, dx, dy] of [
+    [0, 0, 5, 6],
+    [w - 2, 2, -6, 5],
+    [2, h - 2, 7, -5],
+    [w - 1, h - 1, -10, -6],
+    [150, 80, 12, -7],
+    [5, 1, 6, h - 2],
+    [w - 1, h - 1, -6, 2 - h],
+  ]) {
+    await overlay.mouse.move(x, y);
+    await overlay.mouse.down();
+    await overlay.mouse.move(x + dx, y + dy);
+    await overlay.locator(".crop-selection > span").waitFor();
+    const crop = await overlay.locator(".crop-selection").boundingBox();
+    const label = await overlay.locator(".crop-selection > span").boundingBox();
+    const actualSize = await overlay
+      .locator(".crop-selection > span")
+      .innerText();
+    assert.equal(
+      actualSize,
+      Math.round((crop.width * source.width) / w) +
+        " × " +
+        Math.round((crop.height * source.height) / h),
+    );
+    assert.ok(
+      label.x >= 0 &&
+        label.y >= 0 &&
+        label.x + label.width <= w &&
+        label.y + label.height <= h,
+    );
+    assert.ok(
+      label.y + label.height < crop.y ||
+        label.y > crop.y + crop.height ||
+        label.x + label.width < crop.x ||
+        label.x > crop.x + crop.width,
+    );
+    // Return to the starting point to cancel this drag without starting OCR.
+    await overlay.mouse.move(x, y);
+    await overlay.mouse.up();
+    await overlay.locator(".crop-selection").waitFor({ state: "detached" });
+  }
+  await overlay.mouse.move(1, 1);
+  await overlay.mouse.down();
+  await overlay.mouse.move(w - 1, h - 1);
+  await overlay.locator(".crop-selection").waitFor();
+  await overlay.locator(".crop-selection > span").waitFor({ state: "hidden" });
+  await overlay.mouse.move(1, 1);
+  await overlay.mouse.up();
+  await overlay.locator(".crop-selection").waitFor({ state: "detached" });
   const rect = {
     x: 40,
     y: 40,
@@ -115,7 +165,7 @@ try {
   await closed;
   assert.deepEqual(errors, []);
   await writeFile(
-    "docs/" +
+    (process.argv.includes("--isolated") ? dir + "/" : "docs/") +
       (packaged ? "packaged-" : "") +
       "capture-clarity-verification.json",
     JSON.stringify(
@@ -128,6 +178,7 @@ try {
         pixels,
         clickWithoutDragResets: true,
         hintHiddenDuringDrag: true,
+        sizeOutsideSmallSelections: true,
         escapeCancels: true,
         rendererErrors: errors,
         scope:

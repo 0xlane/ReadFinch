@@ -154,7 +154,7 @@ export function OcrSettings({
           </details>
         )}
       </section>
-      <section className="settings-card">
+      <section className="settings-card" id="ocr-test">
         <div className="section-heading">
           <div>
             <h3>{t("识别测试")}</h3>

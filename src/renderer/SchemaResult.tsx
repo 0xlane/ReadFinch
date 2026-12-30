@@ -172,17 +172,22 @@ export function SchemaResult({
       const reader = controls.get(el);
       if (reader?.words) {
         speaking.current = reader;
-        void speakText(reader.words, reader.language, { key: reader.key });
+        return speakText(reader.words, reader.language, { key: reader.key });
       }
+      return true;
     };
     const unbind =
       state === "done" ? bindCardSpeech(wrap, controls, voice) : undefined;
     if (state === "streaming") played.current = false;
     if (autoplay && !played.current && state === "done") {
-      const first = wrap.querySelector<HTMLElement>("[data-speak-autoplay]");
-      if (first) {
+      const queue = wrap.querySelectorAll<HTMLElement>("[data-speak-autoplay]");
+      if (queue.length) {
         played.current = true;
-        voice(first);
+        void (async () => {
+          for (const el of queue) {
+            if (!host.current || !(await voice(el))) break;
+          }
+        })();
       }
     }
     return unbind;

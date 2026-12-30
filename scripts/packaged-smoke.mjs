@@ -46,6 +46,7 @@ try {
       const state = await window.readfinch.call("snapshot");
       state.config.shortcuts = {
         input: "Control+Alt+Shift+F4",
+        lastResult: "Control+Alt+Shift+F3",
         selection: "Control+Alt+Shift+F8",
         captureTranslate: "Control+Alt+Shift+F9",
         captureCopy: "Control+Alt+Shift+F10",
@@ -67,7 +68,7 @@ try {
       });
     });
   const state = await page.evaluate(() => window.readfinch.call("snapshot"));
-  assert.equal(state.config.schemaVersion, 17);
+  assert.equal(state.config.schemaVersion, 18);
   assert.equal(state.config.noteSuggestion.enabled, true);
   assert.deepEqual(state.shortcutErrors, []);
   assert.equal(
@@ -106,7 +107,7 @@ try {
     .getByRole("button", { name: "API 提供商", exact: true })
     .click();
   await page.getByRole("button", { name: "添加提供商", exact: true }).click();
-  assert.equal(await page.locator(".provider-catalog > button").count(), 34);
+  assert.equal(await page.locator(".provider-catalog > button").count(), 35);
   await page.getByRole("button", { name: /Xiaomi MiMo/ }).waitFor();
   await page
     .getByRole("button", { name: "关闭添加提供商", exact: true })

@@ -21,6 +21,8 @@
     "test:reasoning": "node scripts/reasoning-smoke.mjs",
     "test:panels": "node scripts/panel-smoke.mjs",
     "test:input": "node scripts/input-flow.mjs",
+    "test:reading": "node scripts/reading-flow.mjs",
+    "test:results": "node scripts/result-flow.mjs",
     "test:shortcuts": "node scripts/shortcut-smoke.mjs",
     "test:toolbar": "node scripts/toolbar-smoke.mjs",
     "test:speech": "node scripts/speech-smoke.mjs",

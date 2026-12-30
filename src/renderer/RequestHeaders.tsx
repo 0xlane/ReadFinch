@@ -70,6 +70,7 @@ export function RequestHeaders({
   }, [expanded]);
   return (
     <ProviderJsonField
+      anchor="provider-headers"
       label={t("自定义请求头")}
       help={t("填写 JSON 对象。请求头以明文保存在本机。")}
       ready={ready}

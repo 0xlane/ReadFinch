@@ -56,6 +56,7 @@ export function ModelOverride({
       : provider;
   return (
     <Field
+      id="model-capability"
       label={t("模型能力")}
       hint={t("仅在自定义部署需要更正识别结果时修改。")}
     >

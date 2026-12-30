@@ -5,18 +5,30 @@ import type { SuggestionCardData } from "../shared/notes";
 import { CreateNotebookDialog } from "./CreateNotebookDialog";
 
 export function NoteSuggestionCard({ data }: { data: SuggestionCardData }) {
-  const [selected, setSelected] = useState(() => data.items.map(() => true));
+  const [selected, setSelected] = useState(() =>
+    data.items.map((item) => !item.existingId),
+  );
   const [busy, setBusy] = useState(false);
   const [saved, setSaved] = useState("");
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
+  const indexes = data.items.flatMap((item, index) =>
+    !item.existingId && selected[index] ? [index] : [],
+  );
+  const allSaved = data.items.every((item) => item.existingId);
+  const savedId =
+    data.items.find((item) => item.existingId === saved)?.existingId ??
+    data.items.find((item) => item.existingId)?.existingId;
+  const showSaved = allSaved || (saved === savedId && !indexes.length);
+  function view(noteId: string) {
+    void window.readfinch
+      .call("settingsOpen", { tab: "notes", noteId })
+      .catch((e) => setError(e.message));
+  }
   async function save(create = false) {
     setBusy(true);
     setError("");
     try {
-      const indexes = selected.flatMap((checked, index) =>
-        checked ? [index] : [],
-      );
       const [id] = await window.readfinch.call("saveSuggestions", {
         id: data.id,
         indexes,
@@ -56,24 +68,36 @@ export function NoteSuggestionCard({ data }: { data: SuggestionCardData }) {
       </header>
       <p>{t("勾选想要复习的词或短语。")}</p>
       <div className="suggestion-choices">
-        {data.items.map(({ term, summary }, i) => (
-          <label key={term}>
-            <input
-              type="checkbox"
-              checked={selected[i]}
-              disabled={busy || !!saved}
-              aria-label={term}
-              onChange={(e) =>
-                setSelected(
-                  selected.map((v, j) => (j === i ? e.target.checked : v)),
-                )
-              }
-            />
-            <span>
-              <strong>{term}</strong>
-              <small>{summary}</small>
-            </span>
-          </label>
+        {data.items.map(({ term, summary, existingId }, i) => (
+          <div className="suggestion-choice" key={term}>
+            <label>
+              <input
+                type="checkbox"
+                checked={!existingId && selected[i]}
+                disabled={busy || !!existingId}
+                aria-label={term}
+                onChange={(e) =>
+                  setSelected(
+                    selected.map((v, j) => (j === i ? e.target.checked : v)),
+                  )
+                }
+              />
+              <span>
+                <strong>{term}</strong>
+                <small>{summary}</small>
+              </span>
+            </label>
+            {existingId && (
+              <button
+                className="text-button"
+                onClick={() => view(existingId)}
+                title={t("在笔记库中查看")}
+              >
+                <Check size={13} />
+                {t("已收录")}
+              </button>
+            )}
+          </div>
         ))}
       </div>
       {error && !confirm && <p role="alert">{error}</p>}
@@ -93,14 +117,10 @@ export function NoteSuggestionCard({ data }: { data: SuggestionCardData }) {
         />
       )}
       <footer>
-        {saved ? (
+        {savedId ? (
           <button
             className="text-button suggestion-link"
-            onClick={() =>
-              void window.readfinch
-                .call("settingsOpen", { tab: "notes", noteId: saved })
-                .catch((e) => setError(e.message))
-            }
+            onClick={() => view(savedId)}
           >
             <BookOpen size={14} />
             {data.notebook}
@@ -114,13 +134,13 @@ export function NoteSuggestionCard({ data }: { data: SuggestionCardData }) {
         )}
         <button
           className="primary suggestion-save"
-          disabled={busy || !!saved || !selected.some(Boolean)}
+          disabled={busy || !indexes.length}
           onClick={() =>
             data.needsConnection ? setConfirm(true) : void save()
           }
         >
-          {saved && <Check size={14} />}
-          {t(saved ? "已保存" : busy ? "保存中…" : "保存")}
+          {showSaved && <Check size={14} />}
+          {t(busy ? "保存中…" : showSaved ? "已保存" : "保存")}
         </button>
       </footer>
     </section>

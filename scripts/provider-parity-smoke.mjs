@@ -94,7 +94,7 @@ try {
   await api("settingsOpen", { tab: "text" });
   assert.equal(await modelField().inputValue(), "gpt-6-luna");
   await page.getByRole("button", { name: "添加提供商", exact: true }).click();
-  assert.equal(await page.locator("[data-provider-preset]").count(), 34);
+  assert.equal(await page.locator("[data-provider-preset]").count(), 35);
   for (const theme of ["light", "dark"]) {
     await api("setTheme", { theme });
     await page.waitForTimeout(100);
@@ -119,7 +119,7 @@ try {
   await page.getByRole("button", { name: "关闭添加提供商" }).click();
   await api("setTheme", { theme: "light" });
   checks.push(
-    "All 34 provider choices have working offline icons and no horizontal overflow in both themes",
+    "All 35 provider choices have working offline icons and no horizontal overflow in both themes",
   );
   for (const [preset, expected] of Object.entries({
     ...catalog.providers,
@@ -186,6 +186,8 @@ try {
   await selectFirst();
   let input = modelField();
   await input.click();
+  // The picker restores locally saved model lists asynchronously on first open.
+  await page.locator(".model-dropdown").getByRole("option").first().waitFor();
   assert.equal(
     await input.inputValue(),
     "gpt-6-luna",
@@ -193,7 +195,7 @@ try {
   );
   assert.equal(
     await page.locator(".model-dropdown").getByRole("option").count(),
-    34,
+    catalog.providers.openai.models.length + 3,
   );
   assert.equal(
     await page

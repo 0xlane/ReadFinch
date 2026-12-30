@@ -31,7 +31,6 @@ import { flushSync } from "react-dom";
 import {
   Pin,
   PinOff,
-  Bookmark,
   X,
   Settings2,
   Copy,
@@ -50,7 +49,14 @@ import {
   GripHorizontal,
   ArrowLeftRight,
 } from "lucide-react";
-import type { EventMap, Interaction, Snapshot, Capture } from "../shared/api";
+import type {
+  EventMap,
+  Interaction,
+  Snapshot,
+  Capture,
+  Comparison,
+  TranslationDirection,
+} from "../shared/api";
 import type { Action } from "../shared/config";
 import { ProviderSelect } from "./ProviderSelect";
 import {
@@ -69,14 +75,35 @@ import {
   type SuggestionCardData,
 } from "../shared/notes";
 import { NoteSuggestionCard } from "./NoteSuggestionCard";
-import { CreateNotebookDialog } from "./CreateNotebookDialog";
 import { Result, Speak, copyableResult } from "./Result";
 import { StreamingParagraph } from "./StreamingParagraph";
 import { replacementText } from "../shared/result-text";
 import { ResultFind } from "./ResultFind";
 import { snapshotOutput, streamingValues } from "../shared/action-output";
-import { connectedBook, notebaseLabel } from "../shared/notebases";
+import { SaveNote } from "./SaveNote";
+import { CompareAction } from "./CompareAction";
 import { Thinking, finishThinking, type ThinkingState } from "./Thinking";
+import { FollowUp } from "./FollowUp";
+
+function noteForResult(
+  action: Action,
+  source: string,
+  session: Interaction | null,
+  model: string,
+  targetLanguage: string,
+): Omit<NoteInput, "result"> {
+  return {
+    notebook: notebookKey(action),
+    actionId: action.id,
+    actionName: actionLabel(action),
+    format: action.format,
+    outputView: snapshotOutput(action),
+    source,
+    sourceApp: noteSourceApp(session),
+    model,
+    targetLanguage,
+  };
+}
 
 function selectionHint(javaBridgeUnavailable?: boolean) {
   return t(
@@ -94,6 +121,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     text.length > MAX_INPUT_LENGTH || context.length > MAX_INPUT_LENGTH;
   const [image, setImage] = useState<Capture | null>(null);
   const [target, setTarget] = useState(snapshot.config.defaults.targetLanguage);
+  const [direction, setDirection] = useState<TranslationDirection>();
+  const fixedTargetFor = useRef<string | null>(null);
   const [sourceLanguage, setSourceLanguage] = useState(
     snapshot.config.defaults.sourceLanguage,
   );
@@ -146,9 +175,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const sourceText = useRef<HTMLParagraphElement>(null);
   const clickedText = useRef<Element | null>(null);
   const sourceEditor = useRef<HTMLTextAreaElement>(null);
-  const [savedNote, setSavedNote] = useState("");
-  const [confirmBook, setConfirmBook] = useState(false),
-    [savingNote, setSavingNote] = useState(false);
   const [suggestions, setSuggestions] = useState<SuggestionCardData | null>(
     null,
   );
@@ -162,9 +188,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     thinking: ThinkingState | null;
     note: Omit<NoteInput, "result">;
     suggestionId?: string;
-    reverse?: { image: Capture | null };
-    savedNote: string;
+    reverse?: { image: Capture | null; fixedTarget: string | null };
+    direction?: TranslationDirection;
+    request: Comparison | null;
   } | null>(null);
+  const request = useRef<Comparison | null>(null);
   const [showImage, setShowImage] = useState(true);
   const [providerId, setProviderId] = useState(
     snapshot.config.defaults.textProfileId,
@@ -317,14 +345,33 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       clickedText.current = null;
       setInputProvider(null);
       setPrevious(null);
+      const saved = value.restored?.card;
+      const restoredOcr = !!value.restored && !saved;
+      fixedTargetFor.current =
+        value.comparison || saved?.fixedTarget ? value.text : null;
       setSession(value);
       setText(value.text);
       setImage(value.capture ?? null);
-      setContext("");
-      setResult("");
+      setContext(saved?.context ?? value.comparison?.context ?? "");
+      setResult(saved?.result ?? "");
       setThinking(null);
-      setSubmitted(null);
-      setPhase("idle");
+      setThinkingRun(value.id);
+      const primaryTarget = saved?.fixedTarget
+        ? saved.targetLanguage
+        : (value.comparison?.targetLanguage ?? defaults.current.targetLanguage);
+      setSubmitted(
+        saved
+          ? {
+              text: value.text,
+              context: saved.context,
+              sourceLanguage: saved.sourceLanguage,
+              detectedLanguage: saved.detectedLanguage,
+              targetLanguage: primaryTarget,
+              providerId: saved.providerId,
+            }
+          : null,
+      );
+      setPhase(value.restored ? "done" : "idle");
       setKind(value.capture ? "ocr" : "text");
       setError(value.error ?? "");
       setConfidence(undefined);
@@ -334,19 +381,52 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       );
       setShowImage(true);
       setPinned(!!value.pinned);
-      setExpanded(false);
-      noteDraft.current = null;
-      setSavedNote("");
-      setConfirmBook(false);
-      setSavingNote(false);
+      setExpanded(restoredOcr);
+      noteDraft.current = saved
+        ? noteForResult(
+            saved.action,
+            value.text,
+            value,
+            saved.model,
+            saved.targetLanguage,
+          )
+        : null;
+      request.current = saved
+        ? {
+            actionId: saved.action.id,
+            providerId: saved.providerId,
+            text: value.text,
+            context: saved.context,
+            sourceLanguage: saved.sourceLanguage,
+            targetLanguage: saved.targetLanguage,
+          }
+        : null;
+      setDirection(
+        saved?.action.id === "translate"
+          ? {
+              targetLanguage: saved.targetLanguage,
+              autoSwitched: saved.autoSwitched,
+            }
+          : undefined,
+      );
       setNoteError("");
-      setTarget(defaults.current.targetLanguage);
-      setSourceLanguage(defaults.current.sourceLanguage);
+      setTarget(primaryTarget);
+      setSourceLanguage(
+        saved?.sourceLanguage ??
+          value.comparison?.sourceLanguage ??
+          defaults.current.sourceLanguage,
+      );
       setOcrProfile(defaults.current.ocrProfileId);
       setStartedOcrProfile("");
-      setActiveAction(null);
-      setProviderId(defaults.current.textProfileId);
-      modelChoice.current = undefined;
+      setActiveAction(saved?.action ?? null);
+      setProviderId(saved?.providerId ?? defaults.current.textProfileId);
+      modelChoice.current = saved
+        ? {
+            actionId: saved.action.id,
+            ref: { providerId: saved.providerId, model: saved.model },
+          }
+        : undefined;
+      content.current?.closest(".panel-scroll")?.scrollTo({ top: 0 });
       stopSpeaking();
     }
     const offs = [
@@ -383,6 +463,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
             (current) =>
               current && { ...current, languageDetection, detectedLanguage },
           );
+        if (event.translation) {
+          setDirection(event.translation);
+          if (noteDraft.current)
+            noteDraft.current.targetLanguage = event.translation.targetLanguage;
+          if (request.current)
+            request.current.targetLanguage = event.translation.targetLanguage;
+        }
         if (event.kind === "text" && event.thinking)
           setThinking(event.thinking);
         if (event.kind === "ocr") {
@@ -492,7 +579,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   useEffect(() => {
     if (
       !session?.actionId ||
-      (session.source !== "selection" && session.source !== "clipboard") ||
+      (session.source !== "selection" &&
+        session.source !== "clipboard" &&
+        !session.comparison) ||
       !!session.capture ||
       autoRan.current === session.id
     )
@@ -502,7 +591,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     );
     if (action) {
       autoRan.current = session.id;
-      void run(action);
+      void run(action, session.comparison?.providerId);
     }
   }, [session?.id]);
   useEffect(() => {
@@ -611,7 +700,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       thinking,
       note: noteDraft.current,
       suggestionId: suggestions?.id,
-      savedNote,
+      direction,
+      request: request.current,
     };
   }
   async function run(
@@ -638,16 +728,15 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
     stop();
     setActiveAction(action);
+    setDirection(undefined);
     setResult("");
     setThinking(null);
-    setSavedNote("");
-    setConfirmBook(false);
-    setSavingNote(false);
     setNoteError("");
     setError("");
     setKind("text");
     setKeptOcrText(false);
     setEditor(null);
+    if (fixedTargetFor.current !== text) fixedTargetFor.current = null;
     setShowImage(false);
     const resultLanguage = resultLanguageName(targetOverride ?? target);
     const requested =
@@ -717,17 +806,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setPhase("setup");
       return;
     }
-    noteDraft.current = {
-      notebook: notebookKey(action),
-      actionId: action.id,
-      actionName: actionLabel(action),
-      format: action.format,
-      outputView: snapshotOutput(action),
-      source: text,
-      sourceApp: noteSourceApp(session),
-      model: binding.model,
-      targetLanguage: resultLanguage,
-    };
+    noteDraft.current = noteForResult(
+      action,
+      text,
+      session,
+      binding.model,
+      resultLanguage,
+    );
     const id = crypto.randomUUID();
     currentJob.current = id;
     resultRun.current = id;
@@ -739,14 +824,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     );
     setPhase("running");
     try {
-      await window.readfinch.call("runAction", {
-        id,
+      request.current = {
         actionId: action.id,
         text,
         context,
         sourceLanguage,
         targetLanguage: resultLanguage,
         providerId: selectedId,
+      };
+      await window.readfinch.call("runAction", {
+        ...request.current,
+        id,
+        fixedTarget: fixedTargetFor.current === text || !!targetOverride,
         refresh,
       });
     } catch (error) {
@@ -815,7 +904,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       session?.source === "action-test" && action.id === session.actionId,
   );
   const currentCommand = cfg.actions.find((a) => a.id === activeAction?.id);
-  const destination = currentCommand && connectedBook(cfg, currentCommand);
   const translationWrite = useRef(Promise.resolve());
   function rememberTranslation(
     preference:
@@ -848,26 +936,6 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           setNoteError((error as Error).message);
       },
     );
-  }
-  async function saveResult(create = false) {
-    const draft = noteDraft.current;
-    if (!draft || savingNote) return;
-    setSavingNote(true);
-    setNoteError("");
-    try {
-      const id = await window.readfinch.call("saveNote", {
-        note: { ...draft, result },
-        create,
-      });
-      if (noteDraft.current === draft) {
-        setSavedNote(id);
-        setConfirmBook(false);
-      }
-    } catch (e) {
-      if (noteDraft.current === draft) setNoteError((e as Error).message);
-    } finally {
-      if (noteDraft.current === draft) setSavingNote(false);
-    }
   }
   const working = !!activeAction && kind === "text";
   const autoSource =
@@ -1187,7 +1255,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
   const reversePair = reverseLanguages(
     sourceLanguage,
     detectedLanguage,
-    target,
+    direction?.targetLanguage ?? target,
   );
   const reverseLabel = previous?.reverse ? t("返回原译文") : t("反向翻译");
   function reverseTranslation() {
@@ -1210,7 +1278,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       output.length > MAX_INPUT_LENGTH
     )
       return;
-    const reverse = { image };
+    const reverse = { image, fixedTarget: fixedTargetFor.current };
     // Swap the displayed pair locally, keeping the user's automatic defaults.
     // The original context and screenshot belong to the first direction only.
     stopSpeaking();
@@ -1220,6 +1288,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setImage(null);
       setSourceLanguage(reversePair.source);
       setTarget(reversePair.target);
+      fixedTargetFor.current = output;
+      setDirection(undefined);
     });
     void latestRun.current(card.action, undefined, reversePair.target);
     setPrevious({ ...card, reverse });
@@ -1235,6 +1305,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       setSourceLanguage(previous.submitted.sourceLanguage);
       setTarget(previous.submitted.targetLanguage);
       setImage(previous.reverse.image);
+      fixedTargetFor.current = previous.reverse.fixedTarget;
     }
     setActiveAction(previous.action);
     setSubmitted(previous.submitted);
@@ -1256,7 +1327,8 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       });
     }
     noteDraft.current = previous.note;
-    setSavedNote(previous.savedNote);
+    setDirection(previous.direction);
+    request.current = previous.request;
     setPrevious(null);
     setError("");
     setNoteError("");
@@ -1343,9 +1415,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
         : t("图片取词")
       : missingSelection
         ? t("选取文字")
-        : session?.source === "empty" && session.actionId === "translate"
-          ? t("输入翻译")
-          : t("选择指令");
+        : session?.restored && !session.restored.card
+          ? t("上次识别结果")
+          : session?.source === "empty" && session.actionId === "translate"
+            ? t("输入翻译")
+            : t("选择指令");
   return (
     <div
       className={
@@ -1394,11 +1468,27 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           )}
         </div>
         <div className="grow" />
+        {working &&
+          activeAction.id === "translate" &&
+          direction?.autoSwitched && (
+            <span
+              className="auto-language"
+              title={t(
+                "原文与目标语言相同，已自动译为{0}。",
+                direction.targetLanguage,
+              )}
+            >
+              {t("自动切换")}
+            </span>
+          )}
         {working && activeAction.id === "translate" && (
           <LanguageSelect
             label={t("目标语言")}
-            value={target}
+            value={direction?.targetLanguage ?? target}
             onChange={(value) => {
+              // An explicit choice must win even when it matches the source.
+              fixedTargetFor.current = text;
+              setDirection(undefined);
               setTarget(value);
               rememberTranslation({ targetLanguage: value });
             }}
@@ -1710,7 +1800,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   )}
                 </div>
               )}
-              {expanded && (!choosing || !!image) && (
+              {(!choosing || (expanded && !!image)) && (
                 <div className="rf-inline-tools">
                   <button
                     className="icon-button"
@@ -1726,6 +1816,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                     )}
                   </button>
                   <Speak
+                    settings={cfg.tts}
                     sourceShortcut
                     text={text}
                     language={
@@ -1768,6 +1859,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       detectedLanguage={detectedLanguage}
                       onChange={(value) => {
                         setSourceLanguage(value);
+                        fixedTargetFor.current = null;
                         rememberTranslation({ sourceLanguage: value });
                       }}
                     />
@@ -1784,7 +1876,9 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   <span role="status">
                     {running && draftChanged
                       ? t("更新时会停止当前请求。")
-                      : t("输入已修改，结果尚未更新。")}
+                      : resultSource !== text
+                        ? t("原文已修改，请重新生成结果。")
+                        : t("输入已修改，结果尚未更新。")}
                   </span>
                   <button
                     className="text-button"
@@ -1911,6 +2005,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   />
                 ) : (
                   <Result
+                    key={thinkingRun}
                     text={result}
                     format={activeAction.format}
                     view={snapshotOutput(activeAction)}
@@ -1951,6 +2046,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   </button>
                   {!hasEdits && (
                     <Speak
+                      settings={cfg.tts}
                       language={
                         activeAction.id === "translate"
                           ? noteDraft.current?.targetLanguage
@@ -1983,46 +2079,18 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                       </button>
                     )}
                   {phase === "done" && currentCommand && noteDraft.current && (
-                    <button
-                      className={
-                        "icon-button note-bookmark" +
-                        (savedNote ? " saved" : "")
-                      }
-                      aria-label={
-                        savedNote ? t("在笔记库中查看") : t("保存到本地笔记库")
-                      }
-                      title={
-                        savedNote
-                          ? t("在笔记库中查看")
-                          : destination
-                            ? t(
-                                "保存到「{0}」",
-                                notebaseLabel(cfg, destination),
-                              )
-                            : t("保存到本地笔记库")
-                      }
-                      {...panelButton("save")}
-                      disabled={savingNote}
-                      onClick={async () => {
-                        if (savedNote) {
-                          await window.readfinch.call("settingsOpen", {
-                            tab: "notes",
-                            noteId: savedNote,
-                          });
-                          return;
-                        }
-                        if (!currentCommand.noteConnection)
-                          setConfirmBook(true);
-                        else await saveResult();
-                      }}
-                    >
-                      {savedNote ? <Check size={16} /> : <Bookmark size={16} />}
-                    </button>
+                    <SaveNote
+                      key={"note-" + thinkingRun}
+                      config={cfg}
+                      draft={noteDraft.current}
+                      result={result}
+                    />
                   )}
                   {!image &&
                     session?.source === "selection" &&
                     session.selection?.canReplace &&
                     phase === "done" &&
+                    resultSource === text &&
                     !!revision &&
                     revision !== resultSource &&
                     resultSource === session.selection.text && (
@@ -2045,26 +2113,24 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                         {t("替换原文")}
                       </button>
                     )}
+                  {phase === "done" && noteDraft.current && session && (
+                    <FollowUp
+                      key={"follow-up-" + thinkingRun}
+                      sessionId={session.id}
+                      initialProvider={providerId}
+                      credentialIds={snapshot.credentialIds}
+                      config={cfg}
+                      card={{
+                        source: resultSource,
+                        result,
+                        command: actionLabel(activeAction),
+                        targetLanguage: noteDraft.current.targetLanguage,
+                      }}
+                    />
+                  )}
                 </div>
               )}
-              {confirmBook && currentCommand && !hasEdits && (
-                <CreateNotebookDialog
-                  description={t(
-                    "按「{0}」的输出字段创建本地笔记库，并保存这次结果。",
-                    actionLabel(activeAction),
-                  )}
-                  busy={savingNote}
-                  error={noteError}
-                  onCancel={() => {
-                    setNoteError("");
-                    setConfirmBook(false);
-                  }}
-                  onCreate={() => void saveResult(true)}
-                />
-              )}
-              {noteError && !confirmBook && (
-                <span role="alert">{noteError}</span>
-              )}
+              {noteError && <span role="alert">{noteError}</span>}
             </section>
           )}
           {phase === "done" &&
@@ -2227,6 +2293,20 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
           />
         )}
         <span className="grow" />
+        {working &&
+          !inactive &&
+          session &&
+          phase === "done" &&
+          !hasEdits &&
+          request.current && (
+            <CompareAction
+              key={thinkingRun}
+              config={cfg}
+              sessionId={session.id}
+              original={request.current}
+              onPin={() => setPinned(true)}
+            />
+          )}
         <button
           className="icon-button"
           aria-label={t("打开设置")}

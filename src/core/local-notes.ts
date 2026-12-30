@@ -1,10 +1,11 @@
 import type { Config } from "../shared/config";
 import { legacyBookId, type LocalNotebase } from "../shared/notebases";
-import { DatabaseSync } from "node:sqlite";
+import { DatabaseSync, type StatementSync } from "node:sqlite";
 import { digest } from "./store";
 import { parseOutput } from "../shared/action-output";
 import {
   NoteInputSchema,
+  normalizeTerm,
   NOTE_PAGE_SIZE,
   type NoteInput,
   type LocalNote,
@@ -12,6 +13,68 @@ import {
   type NoteQuery,
   type NoteSummary,
 } from "../shared/notes";
+
+type WordEntry = Pick<
+  NoteInput,
+  | "notebaseId"
+  | "notebook"
+  | "source"
+  | "format"
+  | "title"
+  | "excerpt"
+  | "outputView"
+  | "result"
+>;
+
+function termKeys(entry: WordEntry) {
+  const word = normalizeTerm(entry.source);
+  const terms = new Set<string>();
+  // Different translations or revisions of a passage are useful independent notes.
+  // Dictionary entries and vocabulary suggestions may also be multi-word phrases.
+  if (
+    word &&
+    word.length <= 250 &&
+    (entry.format === "dictionary" ||
+      entry.excerpt ||
+      (/^[\p{L}\p{M}\p{N}]+(?:[-'’][\p{L}\p{M}\p{N}]+)*[+#]*$/u.test(word) &&
+        /\p{L}/u.test(word)))
+  )
+    terms.add(word);
+  if (entry.format === "dictionary" && entry.title) {
+    // The user can make a definition or part of speech the title. Only a real
+    // headword is an alias of the selection.
+    const field = entry.outputView?.outputSchema.find(
+      (f) => f?.id === "dictionary-term",
+    );
+    try {
+      const value = JSON.parse(entry.result)?.[field?.name ?? "term"];
+      if (typeof value === "string" && entry.title === value && value.trim())
+        terms.add(normalizeTerm(value));
+    } catch {
+      // Legacy free-form results can still be matched by their source.
+    }
+  }
+  const book = entry.notebaseId ?? legacyBookId(entry.notebook);
+  return Array.from(terms, (term) => digest([book, term]));
+}
+
+const addTerm = "INSERT OR IGNORE INTO note_terms (term, noteId) VALUES (?, ?)";
+
+function noteId(n: NoteInput) {
+  return digest([
+    n.notebaseId ?? n.notebook,
+    n.actionId,
+    n.source,
+    n.result,
+    n.sourceApp,
+    n.model,
+    n.targetLanguage,
+    n.format,
+    ...(n.excerpt ? [n.excerpt] : []),
+    ...(n.outputView ? [n.outputView] : []),
+    ...(n.title ? [n.title] : []),
+  ]);
+}
 
 function storedJson(json: unknown): unknown {
   if (typeof json !== "string") return;
@@ -25,6 +88,42 @@ function storedJson(json: unknown): unknown {
 
 function storedView(json: unknown) {
   return NoteInputSchema.shape.outputView.safeParse(storedJson(json)).data;
+}
+
+// Store an index separately so historical notes, including pre-existing duplicates,
+// keep their IDs, contents and links. Deleting a note releases only its own keys.
+function ensureTermIndex(db: DatabaseSync) {
+  db.exec("PRAGMA foreign_keys = ON");
+  if (
+    db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'note_terms'",
+      )
+      .get()
+  )
+    return;
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.exec(`CREATE TABLE IF NOT EXISTS note_terms (
+      term TEXT NOT NULL, noteId TEXT NOT NULL REFERENCES notes(id) ON DELETE CASCADE,
+      PRIMARY KEY(term, noteId)
+    ); CREATE INDEX IF NOT EXISTS terms_by_note ON note_terms(noteId);`);
+    const insert = db.prepare(addTerm);
+    for (const row of db
+      .prepare(
+        `SELECT id, notebook, notebaseId, source, format, title, excerpt,
+      CASE WHEN format='dictionary' THEN outputView END AS outputView,
+      CASE WHEN format='dictionary' THEN result END AS result FROM notes`,
+      )
+      .iterate()) {
+      const entry = { ...row, outputView: storedView(row.outputView) };
+      for (const key of termKeys(entry as WordEntry)) insert.run(key, row.id);
+    }
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
 }
 
 // SQLite's lower() only folds ASCII. Keep the original note, including its
@@ -87,6 +186,7 @@ export class LocalNotes {
         db.exec("ALTER TABLE notes ADD COLUMN notebaseId TEXT");
       if (!columns.some((c) => c.name === "cells"))
         db.exec("ALTER TABLE notes ADD COLUMN cells TEXT");
+      ensureTermIndex(db);
       this.connection = db;
     } catch (error) {
       // A failed schema read must release the handle before the next retry.
@@ -153,22 +253,30 @@ export class LocalNotes {
       throw e;
     }
   }
-  save(input: NoteInput) {
+  private findTerm(keys: string[]) {
+    if (!keys.length) return;
+    const query = this.db().prepare(
+      "SELECT noteId FROM note_terms JOIN notes ON notes.id = noteId WHERE term = ? ORDER BY created DESC, notes.rowid DESC LIMIT 1",
+    );
+    for (const key of keys) {
+      const row = query.get(key);
+      if (row) return String(row.noteId);
+    }
+  }
+  existingId(entry: NoteInput) {
+    const found = this.findTerm(termKeys(entry));
+    if (found) return found;
+    const id = noteId(entry);
+    if (this.db().prepare("SELECT 1 FROM notes WHERE id = ?").get(id))
+      return id;
+  }
+  private insert(input: NoteInput, insertTerm: StatementSync) {
     const n = NoteInputSchema.parse(input);
     if (n.outputView) parseOutput(n.result, n.outputView.outputSchema);
-    const id = digest([
-      n.notebaseId ?? n.notebook,
-      n.actionId,
-      n.source,
-      n.result,
-      n.sourceApp,
-      n.model,
-      n.targetLanguage,
-      n.format,
-      ...(n.excerpt ? [n.excerpt] : []),
-      ...(n.outputView ? [n.outputView] : []),
-      ...(n.title ? [n.title] : []),
-    ]);
+    const keys = termKeys(n);
+    const existing = this.findTerm(keys);
+    if (existing) return existing;
+    const id = noteId(n);
     this.db()
       .prepare(
         "INSERT OR IGNORE INTO notes (id, created, notebook, actionId, actionName, format, source, result, sourceApp, model, targetLanguage, excerpt, outputView,title,notebaseId,cells) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -191,10 +299,15 @@ export class LocalNotes {
         n.notebaseId ?? null,
         n.cells ? JSON.stringify(n.cells) : null,
       );
+    for (const key of keys) insertTerm.run(key, id);
     return id;
   }
+  save(input: NoteInput) {
+    return this.saveMany([input])[0];
+  }
   private insertMany(inputs: NoteInput[]) {
-    return inputs.map((input) => this.save(input));
+    const insertTerm = this.db().prepare(addTerm);
+    return inputs.map((input) => this.insert(input, insertTerm));
   }
   // The first save also persists a new binding outside SQLite. Acquire
   // the write lock and stage every row before that binding becomes visible.

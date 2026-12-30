@@ -4,7 +4,7 @@
   "properties": {
     "schemaVersion": {
       "type": "number",
-      "const": 16
+      "const": 18
     },
     "tts": {
       "type": "object",
@@ -276,6 +276,7 @@
               "custom",
               "open-responses",
               "jalapenocloud",
+              "ifapi",
               "atlascloud",
               "openrouter",
               "minimax",
@@ -771,13 +772,26 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 80
+        },
+        "secondaryLanguage": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            {
+              "type": "null"
+            }
+          ]
         }
       },
       "required": [
         "textProfileId",
         "ocrProfileId",
         "sourceLanguage",
-        "targetLanguage"
+        "targetLanguage",
+        "secondaryLanguage"
       ],
       "additionalProperties": false
     },
@@ -820,6 +834,15 @@
         "automatic": {
           "type": "boolean"
         },
+        "toolbarPosition": {
+          "default": "auto",
+          "type": "string",
+          "enum": [
+            "auto",
+            "above",
+            "below"
+          ]
+        },
         "excludedApps": {
           "maxItems": 100,
           "type": "array",
@@ -852,6 +875,7 @@
       },
       "required": [
         "automatic",
+        "toolbarPosition",
         "excludedApps",
         "disabledToolbarApps",
         "speechPinned",
@@ -863,6 +887,11 @@
       "type": "object",
       "properties": {
         "input": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "lastResult": {
+          "default": "",
           "type": "string",
           "maxLength": 100
         },
@@ -896,6 +925,7 @@
       },
       "required": [
         "input",
+        "lastResult",
         "selection",
         "captureTranslate",
         "captureCopy",
@@ -954,6 +984,6 @@
       ]
     }
   },
-  "$id": "https://readfinch.local/schema/config-v16.json",
+  "$id": "https://readfinch.local/schema/config-v18.json",
   "$comment": "Unique IDs, enabled provider references and shortcut conflicts are checked by src/shared/config.ts."
 }

@@ -25,6 +25,7 @@ export const PROVIDER_IDS = [
   "custom",
   "open-responses",
   "jalapenocloud",
+  "ifapi",
   "atlascloud",
   "openrouter",
   "minimax",
@@ -278,6 +279,15 @@ const definitions: Record<ProviderPreset, Omit<ProviderDefinition, "id">> = {
     hint: "填写服务商 API Key；默认模型可直接使用，也可选择或输入自定义模型 ID。",
     requiresKey: true,
   },
+  ifapi: {
+    name: "IF API",
+    endpoint: "https://cn.ifapi.org/v1",
+    protocol: "chat",
+    group: "compatible",
+    description: "IF API 模型",
+    hint: "填写服务商 API Key；默认模型可直接使用，也可选择或输入自定义模型 ID。",
+    requiresKey: true,
+  },
   atlascloud: {
     name: "Atlas Cloud",
     endpoint: "https://api.atlascloud.ai/v1",
@@ -412,7 +422,10 @@ export function supportsSpeechConnection(provider: {
 export function requiresApiKey(provider: {
   preset: string;
   requiresKey: boolean;
+  endpoint?: string;
 }) {
+  if (provider.preset === "deeplx" && provider.endpoint !== undefined)
+    return provider.endpoint.includes("{{apiKey}}");
   return provider.requiresKey && !isCustomProvider(provider.preset);
 }
 export function canDiscoverModels(provider: { preset: string }) {

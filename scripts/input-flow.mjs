@@ -227,7 +227,11 @@ try {
     "Small steps makes a meaningful difference. Corrected by the reader.";
   await panel.getByLabel("原文", { exact: true }).fill(corrected);
   await panel.getByRole("button", { name: "写作改进", exact: true }).click();
-  await panel.getByRole("button", { name: "复制结果", exact: true }).waitFor();
+  // The writing card can also expose its own copy action in the shadow root.
+  await panel
+    .locator(".rf-result > .rf-inline-tools")
+    .getByRole("button", { name: "复制结果", exact: true })
+    .waitFor();
   assert.ok(JSON.stringify(requests[0].messages).includes(corrected));
   assert.ok(
     requests[0].messages.every(

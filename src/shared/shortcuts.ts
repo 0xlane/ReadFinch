@@ -1,6 +1,18 @@
 import { t } from "./i18n";
 import type { Config } from "./config";
 
+export const LAST_RESULT_SHORTCUT = "Alt+Shift+A";
+export const shortcutNames: Record<keyof Config["shortcuts"], string> = {
+  input: "输入翻译",
+  lastResult: "打开上次结果",
+  selection: "选区指令菜单",
+  captureTranslate: "截图翻译",
+  captureCopy: "静默截图 OCR",
+  capture: "框选屏幕文字（OCR）",
+  clipboard: "读取剪贴板",
+  clipboardTranslate: "剪贴板翻译",
+};
+
 export const DEFAULT_ACTION_SHORTCUTS: Record<string, string> = {
   translate: "Alt+D",
   dictionary: "Alt+Shift+D",
@@ -191,37 +203,9 @@ export function shortcutBindings(
   includeDisabled = false,
 ): ShortcutBinding[] {
   return [
-    { id: "input", label: t("输入翻译"), key: config.shortcuts.input },
-    {
-      id: "selection",
-      label: t("选区指令菜单"),
-      key: config.shortcuts.selection,
-    },
-    {
-      id: "captureTranslate",
-      label: t("截图翻译"),
-      key: config.shortcuts.captureTranslate,
-    },
-    {
-      id: "captureCopy",
-      label: t("静默截图 OCR"),
-      key: config.shortcuts.captureCopy,
-    },
-    {
-      id: "capture",
-      label: t("框选屏幕文字（OCR）"),
-      key: config.shortcuts.capture,
-    },
-    {
-      id: "clipboard",
-      label: t("读取剪贴板"),
-      key: config.shortcuts.clipboard,
-    },
-    {
-      id: "clipboardTranslate",
-      label: t("剪贴板翻译"),
-      key: config.shortcuts.clipboardTranslate,
-    },
+    ...(Object.keys(shortcutNames) as (keyof Config["shortcuts"])[]).map(
+      (id) => ({ id, label: t(shortcutNames[id]), key: config.shortcuts[id] }),
+    ),
     ...config.actions
       .filter((action) => includeDisabled || action.enabled)
       .map((action) => ({

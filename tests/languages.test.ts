@@ -10,9 +10,15 @@ import {
   matchingBuiltinOutput,
 } from "../src/shared/action-language";
 import {
+  defaultSecondaryLanguage,
+  effectiveSecondaryLanguage,
   initialTargetLanguage,
   resultLanguageName,
+  sameLanguage,
+  translationTarget,
+  withPrimaryLanguage,
 } from "../src/shared/languages";
+import { basicLanguage, detectLanguage } from "../src/core/language";
 import { setLocale } from "../src/shared/i18n";
 import languages from "../src/shared/target-languages.json";
 import history from "../src/shared/action-default-history.json";
@@ -25,6 +31,149 @@ import {
 import { ConfigStore } from "../src/core/store";
 import { buildActionHelperPrompt } from "../src/shared/action-ai-helper";
 import { definition } from "../src/shared/action-templates";
+
+test("translation direction compares language tags, never treating an unknown as English", () => {
+  for (const source of [
+    "zh",
+    "zh-CN",
+    "zh_Hant_TW",
+    "zh-HK",
+    "cmn",
+    "繁體中文",
+    "简体中文",
+  ]) {
+    assert.equal(
+      translationTarget(source, "简体中文", "English"),
+      "English",
+      source,
+    );
+  }
+  for (const source of ["en", "en-GB", "en_US", "eng", "English"]) {
+    assert.equal(
+      translationTarget(source, "English", "简体中文"),
+      "简体中文",
+      source,
+    );
+  }
+  for (const lang of languages) {
+    assert.equal(sameLanguage(lang.name, lang.code), true);
+    assert.equal(
+      sameLanguage(lang.name, defaultSecondaryLanguage(lang.name)),
+      false,
+    );
+  }
+  assert.equal(translationTarget("de-CH", "Deutsch", "Français"), "Français");
+  assert.equal(translationTarget("fr", "zh-CN", "English"), "简体中文");
+  assert.equal(translationTarget("ja", "日本語", null), "日本語");
+  assert.equal(translationTarget("zh", "简体中文", "繁體中文"), "简体中文");
+  for (const source of ["und", "auto", "", "123", "it-IT", "not_a_language"]) {
+    assert.equal(translationTarget(source, "English", "简体中文"), "English");
+  }
+});
+
+test("the main and secondary targets swap without losing disabled or custom choices", () => {
+  const original = defaultConfig(["zh-TW"]).defaults;
+  const chosen = withPrimaryLanguage(original, "English");
+  assert.equal(original.targetLanguage, "繁體中文");
+  assert.equal(original.secondaryLanguage, "English");
+  assert.equal(chosen.secondaryLanguage, "繁體中文");
+  assert.deepEqual(withPrimaryLanguage(chosen, "繁體中文"), original);
+  assert.equal(
+    withPrimaryLanguage(chosen, "Français").secondaryLanguage,
+    "繁體中文",
+  );
+  assert.equal(
+    withPrimaryLanguage({ ...chosen, secondaryLanguage: null }, "Deutsch")
+      .secondaryLanguage,
+    null,
+  );
+  const imported = defaultConfig(["zh-CN"]);
+  imported.defaults.secondaryLanguage = "zh-TW";
+  assert.equal(effectiveSecondaryLanguage(imported.defaults), null);
+  assert.equal(parseConfig(imported).defaults.secondaryLanguage, "zh-TW");
+});
+
+test("short selections, Chinese with digits, and mixed technical text keep the intended direction", () => {
+  for (const text of [
+    "好",
+    "謝謝！",
+    "今晚8点见 😊",
+    "我爱 Python。",
+    "看下 VS Code",
+    "这是「ありがとう」的中文意思。",
+    "请执行 `npm run build -- --watch`。",
+    "“我说中文”",
+    "请检查 PDF 里的 API Key",
+    "第 2 次，跑一下 npm test",
+    "链接 https://example.com/readme?mode=EN",
+    "看下 2026 年的计划",
+  ]) {
+    assert.equal(basicLanguage(text), "zh", text);
+    assert.equal(
+      translationTarget(basicLanguage(text), "简体中文", "English"),
+      "English",
+    );
+  }
+  for (const text of [
+    "Hello!",
+    "Good morning",
+    "How are you?",
+    "I love 中国",
+    'What does "こんにちは" mean?',
+    "The term 中文 means Chinese.",
+  ]) {
+    assert.equal(basicLanguage(text), "en", text);
+  }
+  for (const text of [
+    "Bonjour le monde",
+    "明日の予定です",
+    "「こんにちは」",
+    "오늘은 좋은 날",
+    "Hola mundo",
+    "Guten Tag",
+  ]) {
+    assert.equal(
+      translationTarget(basicLanguage(text), "简体中文", "English"),
+      "简体中文",
+      text,
+    );
+  }
+  for (const text of ["123 + 456", "✅ !?", "https://example.com/中文"])
+    assert.equal(basicLanguage(text), "und");
+});
+
+test("language-model detection is respected and failed detection falls back to local text", async () => {
+  const config = defaultConfig(["zh-CN"]);
+  config.languageDetection = {
+    mode: "llm",
+    providerId: config.defaults.textProfileId,
+  };
+  for (const response of [
+    "zh-Hant",
+    "en-US",
+    "und",
+    "not a language",
+    "error",
+  ]) {
+    let calls = 0;
+    const code = await detectLanguage(
+      config,
+      "请帮我看一下这个 API 的用法。",
+      new AbortController().signal,
+      async () => ({}),
+      async () => {
+        calls++;
+        if (response === "error") throw new Error("unavailable");
+        return response;
+      },
+    );
+    assert.equal(calls, 1);
+    assert.equal(
+      translationTarget(code, "简体中文", "English"),
+      response === "en-US" ? "简体中文" : "English",
+    );
+  }
+});
 
 test("writing prompt updates reach existing defaults while retaining user edits", () => {
   for (const locale of ["zh-CN", "en"] as const) {
@@ -145,7 +294,7 @@ test("first-run and v14 follow-mode initialization is written once; restarts, im
     const stored = JSON.parse(await readFile(file, "utf8"));
     assert.equal(stored.defaults.targetLanguage, old ? old[2] : "日本語");
     assert.equal(stored.defaults.sourceLanguage, old ? "Deutsch" : "auto");
-    assert.equal(stored.schemaVersion, 17);
+    assert.equal(stored.schemaVersion, 18);
     assert.ok(!("explanationLanguage" in stored.defaults));
     assert.equal(
       reads,
@@ -360,6 +509,9 @@ test("note suggestions, old custom language tokens and the editor helper use the
   const before = suggestionBinding(config)!.key;
   config.defaults.targetLanguage = "한국어";
   assert.notEqual(suggestionBinding(config)!.key, before);
+  const primaryOnly = suggestionBinding(config)!.key;
+  config.defaults.secondaryLanguage = "Français";
+  assert.notEqual(suggestionBinding(config)!.key, primaryOnly);
   const guide = buildActionHelperPrompt({
     action,
     otherActionNames: [],

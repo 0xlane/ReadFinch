@@ -9,6 +9,7 @@ import {
   type VoiceChoice,
 } from "../shared/tts";
 import { t } from "../shared/i18n";
+import { textPrefix } from "../shared/text";
 
 let voices: VoiceChoice[] = [];
 const voiceListeners = new Set<() => void>();
@@ -236,7 +237,7 @@ export async function speakText(
         ? known
         : window.readfinch
             .call("detectLanguage", {
-              text: text.slice(0, 2000),
+              text: textPrefix(text, 2000),
               localOnly: true,
             })
             .catch(() => "und"),
@@ -266,7 +267,10 @@ export async function speakText(
         await playOnlineChunk(job, chunk, choice.id.slice(4), settings);
       else await speakChunk(job, chunk, voice!, settings);
     }
+    // Only natural completion may start the next item in an autoplay sequence.
+    if (active !== job) return;
     finish(job);
+    return true;
   } catch (error) {
     finish(job, (error as Error).message || t("朗读失败"));
   }

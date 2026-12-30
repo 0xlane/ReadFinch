@@ -1,5 +1,6 @@
 import { t } from "../shared/i18n";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useLayoutEffect, useState, useRef } from "react";
+import { captureLabelPosition, capturePixels } from "../shared/capture";
 import { ScanLine } from "lucide-react";
 import type { Capture as ImageCapture } from "../shared/api";
 export function CaptureOverlay() {
@@ -11,6 +12,7 @@ export function CaptureOverlay() {
   const submitting = useRef(false);
   const pointer = useRef<number | null>(null);
   const imageReady = useRef(false);
+  const sizeLabel = useRef<HTMLSpanElement>(null);
   function cancelDrag(id = pointer.current) {
     if (id === null || pointer.current !== id) return;
     pointer.current = null;
@@ -62,11 +64,23 @@ export function CaptureOverlay() {
       : null;
   const physicalSize =
     rect && image
-      ? {
-          width: Math.round((rect.width * image.width) / innerWidth),
-          height: Math.round((rect.height * image.height) / innerHeight),
-        }
+      ? capturePixels(rect, { width: innerWidth, height: innerHeight }, image)
       : null;
+  useLayoutEffect(() => {
+    const label = sizeLabel.current;
+    if (!label || !rect || !start || !end) return;
+    const position = captureLabelPosition(
+      rect,
+      label.getBoundingClientRect(),
+      { width: innerWidth, height: innerHeight },
+      end.y < start.y,
+    );
+    label.style.visibility = position ? "visible" : "hidden";
+    if (position) {
+      label.style.left = position.left - rect.x + "px";
+      label.style.top = position.top - rect.y + "px";
+    }
+  }, [start, end, image]);
   return (
     <div
       className="capture-overlay"
@@ -164,14 +178,7 @@ export function CaptureOverlay() {
             height: rect.height,
           }}
         >
-          <span
-            style={{
-              ...(rect.y + rect.height + 28 > innerHeight
-                ? { bottom: "auto", top: -28 }
-                : {}),
-              left: Math.max(-rect.x, Math.min(0, innerWidth - rect.x - 140)),
-            }}
-          >
+          <span ref={sizeLabel}>
             {physicalSize?.width} × {physicalSize?.height}
           </span>
         </div>

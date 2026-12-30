@@ -6,7 +6,7 @@ import { parseJsonFile } from "./json-file";
 import { actionLabel, t } from "./i18n";
 import { providerName } from "./provider-labels";
 import { z } from "zod";
-import { initialTargetLanguage } from "./languages";
+import { defaultSecondaryLanguage, initialTargetLanguage } from "./languages";
 import { inferredModelKind } from "./model-capabilities";
 import {
   LayoutSchema,
@@ -45,6 +45,7 @@ export const MAX_EXCLUDED_APPS = 100;
 export const MAX_EXCLUDED_APP_LENGTH = 200;
 import {
   DEFAULT_ACTION_SHORTCUTS,
+  LAST_RESULT_SHORTCUT,
   currentShortcutPlatform,
   formatShortcut,
   normalizeShortcut,
@@ -214,7 +215,7 @@ export const ActionSchema = z
   .strict();
 export const ConfigSchema = z
   .object({
-    schemaVersion: z.literal(17),
+    schemaVersion: z.literal(18),
     tts: SpeechConfigSchema,
     localNotebases: z.array(LocalNotebaseSchema).max(1000),
     noteSuggestion: z.strictObject({
@@ -240,6 +241,7 @@ export const ConfigSchema = z
         ocrProfileId: id,
         sourceLanguage: SourceLanguageSchema,
         targetLanguage: TargetLanguageSchema,
+        secondaryLanguage: TargetLanguageSchema.nullable(),
       })
       .strict(),
     appearance: z
@@ -252,6 +254,7 @@ export const ConfigSchema = z
     selection: z
       .object({
         automatic: z.boolean(),
+        toolbarPosition: z.enum(["auto", "above", "below"]).default("auto"),
         excludedApps: z
           .array(z.string().min(1).max(MAX_EXCLUDED_APP_LENGTH))
           .max(MAX_EXCLUDED_APPS),
@@ -266,6 +269,7 @@ export const ConfigSchema = z
     shortcuts: z
       .object({
         input: shortcut,
+        lastResult: shortcut.default(""),
         selection: shortcut,
         captureTranslate: shortcut.default(""),
         captureCopy: shortcut.default(""),
@@ -511,8 +515,9 @@ const retiredDefaults = [
   ),
 ];
 function baseConfig(preferred: readonly string[] = []): Config {
+  const targetLanguage = initialTargetLanguage(preferred);
   return {
-    schemaVersion: 17,
+    schemaVersion: 18,
     tts: defaultSpeech(),
     localNotebases: [],
     noteSuggestion: { enabled: true, actionId: null, providerId: null },
@@ -550,11 +555,13 @@ function baseConfig(preferred: readonly string[] = []): Config {
       textProfileId: "text-default",
       ocrProfileId: "ocr-offline",
       sourceLanguage: "auto",
-      targetLanguage: initialTargetLanguage(preferred),
+      targetLanguage,
+      secondaryLanguage: defaultSecondaryLanguage(targetLanguage),
     },
     appearance: { theme: "system", fontSize: 15, language: "system" },
     selection: {
       automatic: true,
+      toolbarPosition: "auto",
       disabledToolbarApps: [],
       speechPinned: true,
       speechIndex: 1,
@@ -562,6 +569,7 @@ function baseConfig(preferred: readonly string[] = []): Config {
     },
     shortcuts: {
       input: "Alt+A",
+      lastResult: LAST_RESULT_SHORTCUT,
       selection: "CommandOrControl+Shift+Space",
       ...captureDefaults,
       capture: "Alt+Shift+S",
@@ -771,6 +779,27 @@ function migrateSingleModel(raw: Record<string, any>, moves: CredentialMove[]) {
     })),
   };
 }
+function migrationKey(key: unknown) {
+  try {
+    return typeof key === "string" ? shortcutIdentity(key) : "";
+  } catch {
+    return String(key); // ConfigSchema reports invalid bindings after migration.
+  }
+}
+
+// Reserve even disabled commands so re-enabling them won't introduce a conflict.
+function assignedShortcuts(
+  shortcuts: Record<string, unknown>,
+  actions: unknown,
+) {
+  return new Set(
+    [
+      ...Object.values(shortcuts),
+      ...(Array.isArray(actions) ? actions.map((a) => a?.shortcut) : []),
+    ].map(migrationKey),
+  );
+}
+
 export function parseConfig(
   raw: unknown,
   moves: CredentialMove[] = [],
@@ -1125,7 +1154,7 @@ export function parseConfig(
     candidate &&
     typeof candidate === "object" &&
     "schemaVersion" in candidate &&
-    [12, 13, 14, 15, 16, 17].includes(Number(candidate.schemaVersion)) &&
+    [12, 13, 14, 15, 16, 17, 18].includes(Number(candidate.schemaVersion)) &&
     "actions" in candidate &&
     Array.isArray(candidate.actions)
   ) {
@@ -1245,41 +1274,25 @@ export function parseConfig(
     const actions = Array.isArray(old.actions)
       ? old.actions.map((a: any) => ({ ...a }))
       : old.actions;
-    // Change only known old defaults, and reserve even disabled custom action
-    // keys so re-enabling an action will not introduce a new collision.
-    const identity = (key: unknown) => {
-      try {
-        return typeof key === "string" ? shortcutIdentity(key) : "";
-      } catch {
-        return String(key);
-      } // The schema still reports invalid bindings.
-    };
-    const occupied = () =>
-      new Set(
-        [
-          ...Object.values(shortcuts),
-          ...(Array.isArray(actions)
-            ? actions.map((a: any) => a.shortcut)
-            : []),
-        ].map(identity),
-      );
+    const occupied = () => assignedShortcuts(shortcuts, actions);
     const translate = Array.isArray(actions)
       ? actions.find((a: any) => a.id === "translate")
       : undefined;
     if (
       currentShortcutPlatform() === "darwin" &&
       translate &&
-      identity(translate.shortcut) === identity("Alt+T") &&
-      !occupied().has(identity("Alt+D"))
+      migrationKey(translate.shortcut) === migrationKey("Alt+T") &&
+      !occupied().has(migrationKey("Alt+D"))
     )
       translate.shortcut = "Alt+D";
     if (
       currentShortcutPlatform() === "darwin" &&
-      identity(shortcuts.capture) === identity("CommandOrControl+Shift+2") &&
-      !occupied().has(identity("Alt+Shift+S"))
+      migrationKey(shortcuts.capture) ===
+        migrationKey("CommandOrControl+Shift+2") &&
+      !occupied().has(migrationKey("Alt+Shift+S"))
     )
       shortcuts.capture = "Alt+Shift+S";
-    shortcuts.input = occupied().has(identity("Alt+A")) ? "" : "Alt+A";
+    shortcuts.input = occupied().has(migrationKey("Alt+A")) ? "" : "Alt+A";
     candidate = { ...old, schemaVersion: 16, shortcuts, actions };
   }
   if (
@@ -1293,36 +1306,47 @@ export function parseConfig(
     const actions = Array.isArray(old.actions)
       ? old.actions.map((a: any) => ({ ...a }))
       : old.actions;
-    const identity = (key: unknown) => {
-      try {
-        return typeof key === "string" ? shortcutIdentity(key) : "";
-      } catch {
-        return String(key);
-      }
-    };
-    // Reserve every assigned key, including disabled commands. A migration
-    // must not take a user's binding or create a conflict on re-enabling it.
-    const occupied = new Set(
-      [
-        ...Object.values(shortcuts),
-        ...(Array.isArray(actions) ? actions.map((a: any) => a.shortcut) : []),
-      ].map(identity),
-    );
+    const occupied = assignedShortcuts(shortcuts, actions);
     const translate = Array.isArray(actions)
       ? actions.find((a: any) => a.id === "translate")
       : undefined;
     if (
       translate &&
-      identity(translate.shortcut) === identity("Alt+T") &&
-      !occupied.has(identity("Alt+D"))
+      migrationKey(translate.shortcut) === migrationKey("Alt+T") &&
+      !occupied.has(migrationKey("Alt+D"))
     )
       translate.shortcut = "Alt+D";
     if (
-      identity(shortcuts.capture) === identity("CommandOrControl+Shift+2") &&
-      !occupied.has(identity("Alt+Shift+S"))
+      migrationKey(shortcuts.capture) ===
+        migrationKey("CommandOrControl+Shift+2") &&
+      !occupied.has(migrationKey("Alt+Shift+S"))
     )
       shortcuts.capture = "Alt+Shift+S";
     candidate = { ...old, schemaVersion: 17, shortcuts, actions };
+  }
+  if (
+    candidate &&
+    typeof candidate === "object" &&
+    "schemaVersion" in candidate &&
+    candidate.schemaVersion === 17
+  ) {
+    const old = candidate as Record<string, any>;
+    const shortcuts = { ...old.shortcuts };
+    const defaults = { ...old.defaults };
+    if (
+      typeof defaults.targetLanguage === "string" &&
+      !("secondaryLanguage" in defaults)
+    )
+      defaults.secondaryLanguage = defaultSecondaryLanguage(
+        defaults.targetLanguage,
+      );
+    if (!("lastResult" in shortcuts)) {
+      const occupied = assignedShortcuts(shortcuts, old.actions);
+      shortcuts.lastResult = occupied.has(migrationKey(LAST_RESULT_SHORTCUT))
+        ? ""
+        : LAST_RESULT_SHORTCUT;
+    }
+    candidate = { ...old, schemaVersion: 18, defaults, shortcuts };
   }
   const result = ConfigSchema.safeParse(candidate);
   if (!result.success)

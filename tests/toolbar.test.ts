@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { defaultConfig } from "../src/shared/config";
+import { defaultConfig, parseConfig } from "../src/shared/config";
 import {
   appExclusion,
   toolbarEnabled,
@@ -61,6 +61,41 @@ test("menu expansion stays on the monitor and keeps the toolbar anchored", () =>
             bounds.y >= area.y &&
             bounds.y + bounds.height <= 568,
         );
+      }
+    }
+  }
+});
+test("toolbar position defaults to the previous placement and flips at screen edges", () => {
+  const config = defaultConfig();
+  const { toolbarPosition, ...selection } = config.selection;
+  assert.equal(
+    parseConfig({ ...config, selection }).selection.toolbarPosition,
+    "auto",
+  );
+  assert.throws(() =>
+    parseConfig({
+      ...config,
+      selection: { ...selection, toolbarPosition: "left" },
+    }),
+  );
+  const area = { x: -1200, y: -100, width: 1200, height: 800 };
+  for (const position of ["above", "below"] as const) {
+    for (const y of [-95, 250, 695]) {
+      const anchor = { x: -640, y };
+      const up = y === 695 || (position === "above" && y === 250);
+      for (const mode of ["none", "more", "disable"] as const) {
+        const { bar, bounds } = toolbarWindowLayout(
+          anchor,
+          area,
+          4,
+          7,
+          mode,
+          true,
+          position,
+        );
+        assert.ok(Math.abs(bounds.x + bar.x + bar.width / 2 - anchor.x) <= 1);
+        assert.equal(bounds.y + bar.y, up ? y - 56 : y + 24);
+        assert.ok(bounds.y >= area.y && bounds.y + bounds.height <= 700);
       }
     }
   }

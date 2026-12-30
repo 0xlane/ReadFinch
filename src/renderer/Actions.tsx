@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   Copy,
   GripVertical,
@@ -12,6 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { actionLabel, t } from "../shared/i18n";
+import { withPrimaryLanguage } from "../shared/languages";
 import { type Action, type Config } from "../shared/config";
 import {
   connectedBook,
@@ -48,6 +49,7 @@ export function Actions({
   createRequest = 0,
   focusId,
   focusRequest,
+  focusNotes,
 }: {
   config: Config;
   onChange: (c: Config) => void;
@@ -56,6 +58,7 @@ export function Actions({
   createRequest?: number;
   focusId?: string;
   focusRequest?: number;
+  focusNotes?: boolean;
 }) {
   const [selected, setSelected] = useState("dictionary"),
     [tab, setTab] = useState<"config" | "notes">("config");
@@ -140,10 +143,11 @@ export function Actions({
       setDialog("templates");
     }
   }, [createRequest]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (focusId && config.actions.some((a) => a.id === focusId))
       select(focusId);
-  }, [focusId, focusRequest]);
+    if (focusNotes) setTab("notes");
+  }, [focusId, focusRequest, focusNotes]);
   const listRef = useSettingsRail(current?.id, focusRequest);
   function move(id: string, to: string) {
     if (id === to || builtinId(id) || builtinId(to)) return;
@@ -335,7 +339,10 @@ export function Actions({
                       onChange={(targetLanguage) =>
                         onChange({
                           ...config,
-                          defaults: { ...config.defaults, targetLanguage },
+                          defaults: withPrimaryLanguage(
+                            config.defaults,
+                            targetLanguage,
+                          ),
                         })
                       }
                     />

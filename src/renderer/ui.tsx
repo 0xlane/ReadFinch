@@ -2,6 +2,7 @@ import { iconPosition, type legacyIcons } from "../shared/icons";
 import { t } from "../shared/i18n";
 import { SelectCaption } from "./panel-select";
 import { languageCaption, useLanguagePicker } from "./language-picker";
+import { sameLanguage } from "../shared/languages";
 import {
   Languages,
   BookOpen,
@@ -162,16 +163,18 @@ export function Toggle({
   );
 }
 export function Field({
+  id,
   label,
   hint,
   children,
 }: {
+  id?: string;
   label: string;
   hint?: string;
   children: ReactNode;
 }) {
   return (
-    <label className="field">
+    <label className="field" id={id}>
       <span>{label}</span>
       {children}
       {hint && <small>{hint}</small>}
@@ -192,12 +195,14 @@ export function LanguageSelect({
   onChange,
   auto = false,
   detectedLanguage,
+  secondaryFor,
   label,
 }: {
   value: string;
   onChange: (v: string) => void;
   auto?: boolean;
   detectedLanguage?: string;
+  secondaryFor?: string;
   label: string;
 }) {
   const { locale, choices, selected, onKeyDown, resetPrefix } =
@@ -224,17 +229,22 @@ export function LanguageSelect({
         {value === "auto" ? autoLabel : selected?.local}
       </SelectCaption>
       {auto && <option value="auto">{autoLabel}</option>}
-      {choices.map(({ code, value, local, native, label }) => (
-        <option
-          key={code}
-          value={value}
-          data-code={code}
-          data-native-name={native}
-          aria-label={label}
-        >
-          {local}
-        </option>
-      ))}
+      {secondaryFor && <option value="">{t("不自动切换")}</option>}
+      {choices
+        .filter(
+          ({ value }) => !secondaryFor || !sameLanguage(value, secondaryFor),
+        )
+        .map(({ code, value, local, native, label }) => (
+          <option
+            key={code}
+            value={value}
+            data-code={code}
+            data-native-name={native}
+            aria-label={label}
+          >
+            {local}
+          </option>
+        ))}
     </select>
   );
 }

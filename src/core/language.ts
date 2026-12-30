@@ -152,8 +152,34 @@ export function basicLanguage(text: string): string {
   // A word selected for lookup is often shorter than franc's ten-letter threshold.
   if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(sample)) return "ja";
   if (/\p{Script=Hangul}/u.test(sample)) return "ko";
-  if (/^\p{Script=Han}[\p{Script=Han}\p{P}\s]*$/u.test(sample)) return "zh";
-  return francLanguage(sample);
+  const han = sample.match(/\p{Script=Han}/gu)?.length ?? 0;
+  // Count words rather than individual letters so an embedded product name or
+  // acronym doesn't outweigh the surrounding Chinese sentence.
+  const other = sample.replace(/\p{Script=Han}/gu, " ");
+  const words = other.match(/\p{L}+/gu) ?? [];
+  if (han > words.length) return "zh";
+  if (!words.length) return "und";
+  // Trigram guesses for short phrases can be very noisy. Prefer familiar
+  // function words, and leave numbers and non-language input undetermined.
+  if (sample.length <= 80 && /^[\p{Script=Latin}\s]+$/u.test(words.join(" "))) {
+    const phrase = words.join(" ").toLowerCase();
+    if (
+      /\b(the|this|that|these|those|you|your|we|are|what|how|which|would|will|with|from|please|hello|good|thanks|thank|english)\b/.test(
+        phrase,
+      ) ||
+      /^(hi|i|it is)( |$)/.test(phrase)
+    )
+      return "en";
+    if (/\b(bonjour|merci|vous|nous|avec|pour|une|les|des)\b/.test(phrase))
+      return "fr";
+    if (/\b(hola|gracias|buenos|buenas|estoy|una|los|las)\b/.test(phrase))
+      return "es";
+    if (/\b(hallo|danke|guten|ich|das|ist|und|ein|eine)\b/.test(phrase))
+      return "de";
+  }
+  // When the counts tie, prefer Chinese unless the other text had a clear
+  // language marker, as in “I love 中国”.
+  return han === words.length ? "zh" : francLanguage(sample);
 }
 
 export async function detectLanguageWithSource(

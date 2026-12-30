@@ -371,7 +371,11 @@ try {
     await button(pill, "停止朗读").waitFor();
     await app.evaluate(
       (_, point) => globalThis.__readfinchTest.pointer(point),
-      { x: frame.x - 40, y: frame.y - 40 },
+      // Leave horizontally. The menu can be above the strip at the lower screen edge.
+      {
+        x: frame.x > 24 ? frame.x - 20 : frame.x + frame.width + 20,
+        y: frame.y + frame.height / 2,
+      },
     );
     await until(
       () =>

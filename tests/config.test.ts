@@ -95,7 +95,7 @@ test("v0 migration adds font size, unknown fields remain rejected", () => {
   old.schemaVersion = 0;
   delete old.appearance.fontSize;
   const next = parseConfig(old);
-  assert.equal(next.schemaVersion, 17);
+  assert.equal(next.schemaVersion, 18);
   assert.equal(next.appearance.fontSize, 15);
 });
 test("substitution is single-pass and preserves source tokens literally", () => {
@@ -161,7 +161,7 @@ test("v15 shortcut migration is persisted once with a recoverable original", asy
   await store.init();
   assert.equal(
     JSON.parse(await readFile(store.file, "utf8")).schemaVersion,
-    17,
+    18,
   );
   assert.equal(await readFile(store.file + ".bak", "utf8"), original);
   const config = store.config;
@@ -183,7 +183,7 @@ test("v16 shortcut upgrade is saved once and clearing OCR remains disabled after
   await writeFile(store.file, original);
   await store.init();
   const saved = JSON.parse(await readFile(store.file, "utf8"));
-  assert.equal(saved.schemaVersion, 17);
+  assert.equal(saved.schemaVersion, 18);
   assert.equal(saved.shortcuts.capture, "Alt+Shift+S");
   assert.equal(saved.actions[0].shortcut, "Alt+D");
   assert.equal(await readFile(store.file + ".bak", "utf8"), original);
@@ -196,4 +196,36 @@ test("v16 shortcut upgrade is saved once and clearing OCR remains disabled after
   await reopened.init();
   assert.deepEqual(reopened.config, changed);
   assert.equal(await readFile(store.file, "utf8"), before);
+});
+
+test("v17 profiles keep a byte-for-byte backup and respect both opt-outs after restart", async () => {
+  const dir = await mkdtemp(
+    path.join(os.tmpdir(), "readfinch-result-upgrade-"),
+  );
+  const old: any = defaultConfig(["zh-CN"]);
+  old.schemaVersion = 17;
+  delete old.defaults.secondaryLanguage;
+  delete old.shortcuts.lastResult;
+  old.shortcuts.input = "Ctrl+Alt+I";
+  const original = JSON.stringify(old, null, 2) + "\n";
+  const store = new ConfigStore(dir);
+  await writeFile(store.file, original);
+  await store.init();
+  const upgraded = JSON.parse(await readFile(store.file, "utf8"));
+  assert.equal(upgraded.schemaVersion, 18);
+  assert.deepEqual(upgraded.defaults, {
+    ...old.defaults,
+    secondaryLanguage: "English",
+  });
+  assert.deepEqual(upgraded.shortcuts, {
+    ...old.shortcuts,
+    lastResult: "Alt+Shift+A",
+  });
+  assert.equal(await readFile(store.file + ".bak", "utf8"), original);
+  upgraded.shortcuts.lastResult = "";
+  upgraded.defaults.secondaryLanguage = null;
+  await store.save(upgraded);
+  const restarted = new ConfigStore(dir);
+  await restarted.init();
+  assert.deepEqual(restarted.config, upgraded);
 });

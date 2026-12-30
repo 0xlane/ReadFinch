@@ -55,11 +55,57 @@ export function panelBounds(
     height,
   };
 }
+
+// Arrange an existing reading window and a new result on the same display.
+// On narrow displays stack them so that both titles and controls remain visible.
+export function comparisonPanels(
+  original: Bounds,
+  area: Bounds,
+): [PanelPlacement, PanelPlacement] {
+  const gap = 10,
+    margin = 8;
+  const available = area.width - margin * 2;
+  const stack = available < 2 * 320 + gap;
+  const width = Math.min(
+    500,
+    stack ? available : Math.floor((available - gap) / 2),
+  );
+  const maxHeight = Math.min(
+    680,
+    Math.floor(
+      (area.height - margin * 2 - (stack ? gap : 0)) / (stack ? 2 : 1),
+    ),
+  );
+  const x = Math.max(
+    area.x + margin,
+    Math.min(
+      original.x,
+      area.x + area.width - margin - (stack ? width : 2 * width + gap),
+    ),
+  );
+  const y = Math.max(
+    area.y + margin,
+    Math.min(
+      original.y,
+      area.y + area.height - margin - (stack ? 2 * maxHeight + gap : maxHeight),
+    ),
+  );
+  const first: PanelPlacement = { x, y, width, maxHeight, side: "below" };
+  return [
+    first,
+    {
+      ...first,
+      x: stack ? x : x + width + gap,
+      y: stack ? y + maxHeight + gap : y,
+    },
+  ];
+}
 // Coordinates are Electron screen DIPs throughout; do not convert them twice.
 export function besideCursor(
   anchor: Point,
   size: { width: number; height: number },
   area: Bounds,
+  position: "auto" | "above" | "below" = "auto",
 ) {
   const margin = 8;
   const width = Math.min(size.width, Math.max(1, area.width - margin * 2));
@@ -68,9 +114,20 @@ export function besideCursor(
   const right = area.x + area.width - margin;
   const beside =
     anchor.x + 10 + width <= right ? anchor.x + 10 : anchor.x - 10 - width;
-  const x = Math.max(left, Math.min(beside, right - width));
-  let y = anchor.y + 16;
-  if (y + height > area.y + area.height - margin) y = anchor.y - height - 10;
+  const x = Math.max(
+    left,
+    Math.min(
+      position === "auto" ? beside : anchor.x - width / 2,
+      right - width,
+    ),
+  );
+  const above = anchor.y - height - (position === "auto" ? 10 : 16);
+  const below = anchor.y + 16;
+  const preferAbove = position === "above" && above >= area.y + margin;
+  let y =
+    preferAbove || below + height > area.y + area.height - margin
+      ? above
+      : below;
   y = Math.max(
     area.y + margin,
     Math.min(y, area.y + area.height - height - margin),

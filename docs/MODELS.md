@@ -1,14 +1,14 @@
 # API 提供商与功能分配
 
-伴读雀提供 **34 种连接选项**：21 种 LLM 提供商、9 种兼容 API 提供商，以及 4 种纯翻译服务。安装后只创建一个 OpenAI 示例，按需添加账户。每个 AI 提供商条目使用一个模型；同一账户需要多个模型时可点击「复制」。
+伴读雀提供 **35 种连接选项**，包括 21 种 LLM 提供商、10 种兼容 API 提供商和 4 种纯翻译服务。安装后只创建一个 OpenAI 示例，按需添加账户。每个 AI 提供商条目使用一个模型，同一账户需要多个模型时可点击「复制」。
 
 ## 提供商范围
 
 - **LLM**：OpenAI、Xiaomi MiMo、DeepSeek、Gemini、Anthropic、Grok、Azure、Amazon Bedrock、Groq、DeepInfra、Mistral AI、Together.ai、Cohere、Fireworks AI、Cerebras、Replicate、Perplexity、Ollama、阿里云百炼、Moonshot AI、Hugging Face。
-- **兼容 API**：自定义 Chat Complete、自定义 Responses、Jalapeno Cloud、Atlas Cloud、OpenRouter、MiniMax、硅基流动、Tensdaq、Volcengine。
+- **兼容 API**：自定义 Chat Complete、自定义 Responses、Jalapeno Cloud、IF API、Atlas Cloud、OpenRouter、MiniMax、硅基流动、Tensdaq、Volcengine。
 - **纯翻译**：DeepL、DeepLX、Google 翻译、Microsoft 翻译。它们无需模型 ID，只能分配给翻译；不显示温度、推理强度和流式输出选项。
 
-目录覆盖 Read Frog 的全部 31 种可配置 API 类型，并提供其 Google 与微软翻译选项。Read Frog 的「内置 AI」「高级内置 AI」属于其账号和托管服务，不是可直接复用的第三方 API，伴读雀不使用这些服务或登录入口。
+目录覆盖 Read Frog 的 32 种可配置 API 类型，并提供其 Google 与微软翻译选项。Read Frog 的「内置 AI」「高级内置 AI」依赖其账号和托管服务，伴读雀不接入这些服务。
 
 ## 连接设置
 
@@ -35,39 +35,40 @@
 
 ## 默认模型与候选
 
-默认值、候选 ID 和顺序取自 Read Frog 提交 [96083134](https://github.com/mengxi-ream/read-frog/tree/96083134b111e56762f578b143bcd48e85058ba3)，共 **418 个文字模型候选**。候选不等于账户已开通该模型，实际可用性由服务端决定。
+默认值、候选 ID 和顺序取自 [Read Frog v1.70.0](https://github.com/mengxi-ream/read-frog/tree/b2e3a310cc06896fe92a059b0054a49c84cee28b) 锁定的 `@read-frog/providers@0.6.2`，共 **364 个文字模型候选**。实际可用性由服务商和账户权限决定。
 
 | 提供商 | 新增时的模型 | 文字候选数 |
 | --- | --- | --- |
-| openrouter | `google/gemma-4-31b-it:free` | 6 |
-| jalapenocloud | `GLM-5.2` | 13 |
-| atlascloud | `deepseek-ai/deepseek-v4-flash` | 17 |
+| openrouter | `google/gemma-4-31b-it:free` | 8 |
+| jalapenocloud | `GLM-5.3` | 19 |
+| IF API | `claude-haiku-5-5` | 5 |
+| atlascloud | `deepseek-ai/deepseek-v4-flash` | 19 |
 | 自定义 Chat Complete | 用户填写 | 0 |
 | 自定义 Responses | 用户填写 | 0 |
-| openai | `gpt-6-luna` | 31 |
+| openai | `gpt-6-luna` | 23 |
 | azure | `gpt-5.6-luna` | 28 |
-| deepseek | `deepseek-v4-flash` | 4 |
-| Gemini | `gemini-3.5-flash-lite` | 20 |
-| anthropic | `claude-haiku-5-5` | 17 |
-| xai | `grok-4.3` | 7 |
-| bedrock | `us.amazon.nova-micro-v1:0` | 71 |
-| groq | `openai/gpt-oss-20b` | 18 |
-| deepinfra | `Qwen/Qwen3.5-9B` | 30 |
-| mistral | `mistral-small-latest` | 19 |
-| togetherai | `Qwen/Qwen3.5-9B` | 18 |
-| cohere | `command-a-translate-08-2025` | 8 |
+| deepseek | `deepseek-flash` | 2 |
+| Gemini | `gemini-3.5-flash-lite` | 15 |
+| anthropic | `claude-haiku-5-5` | 14 |
+| xai | `grok-4.3` | 8 |
+| bedrock | `us.amazon.nova-micro-v1:0` | 61 |
+| groq | `openai/gpt-oss-20b` | 3 |
+| deepinfra | `Qwen/Qwen3.5-9B` | 32 |
+| mistral | `mistral-small-latest` | 13 |
+| togetherai | `Qwen/Qwen3.5-9B` | 8 |
+| cohere | `command-a-translate-08-2025` | 11 |
 | fireworks | `accounts/fireworks/models/gpt-oss-120b` | 23 |
-| cerebras | `gpt-oss-120b` | 9 |
+| cerebras | `gpt-oss-120b` | 1 |
 | replicate | `meta/meta-llama-3.1-70b-instruct` | 2 |
 | perplexity | `perplexity/sonar` | 6 |
 | ollama | `gemma3:4b` | 4 |
 | 硅基流动 | `Qwen/Qwen3-Next-80B-A3B-Instruct` | 1 |
 | tensdaq | `Qwen3-30B-A3B-Instruct-2507` | 2 |
 | volcengine | `doubao-seed-1-6-flash-250828` | 3 |
-| minimax | `MiniMax-M2.7` | 9 |
-| 阿里云百炼 | `qwen3.8-flash` | 23 |
-| moonshotai | `kimi-k2.6` | 10 |
-| huggingface | `Qwen/Qwen3.5-9B` | 19 |
+| minimax | `MiniMax-M2.7` | 10 |
+| 阿里云百炼 | `qwen3.8-flash` | 18 |
+| moonshotai | `kimi-k3` | 4 |
+| huggingface | `Qwen/Qwen3.5-9B` | 21 |
 
 模型列表直接在输入框下展开，支持搜索、键盘选择和自定义 ID。硅基流动、Tensdaq、Volcengine 按上游开启自定义模式并预填默认值；两个自定义协议入口保留空 ID。已有非空模型不会被目录更新覆盖。
 
@@ -101,7 +102,7 @@
 
 OpenAI 额外提供 `gpt-4o-mini-tts`、`tts-1`、`tts-1-hd` 语音分组。图片标签表示模型可以读取图片；有选错部署或接口不兼容的疑问时，可在 OCR 设置中发送样例图片测试。Replicate 当前仅接入文字预测。
 
-通过 `npm run models:sync -- .reference/read-frog <commit>` 可重新提取目录。脚本读取静态数据，不执行参考项目代码；上游来源随快照记录。
+复现当前目录时，在 `.reference/read-frog` 准备上述提交，运行 `npm pack @read-frog/providers@0.6.2 --ignore-scripts --pack-destination .reference`，再执行 `npm run models:sync`。脚本用上游锁文件校验归档的 SHA-512，只解析模型 ID 和默认值，不执行包内代码。也可以用 `npm run models:sync -- .reference/read-frog <commit>` 指定其他版本并准备对应的包。
 
 ## 连接测试
 
@@ -137,6 +138,6 @@ OCR 默认使用内置离线引擎；远程识别需选择支持图片的 LLM。
 
 ## 验证范围
 
-协议测试覆盖所有 Chat Completions 预设，以及原生 JSON、流式终止与截断、图片输入、翻译语言映射、Replicate 任务处理、模型发现和错误脱敏。桌面回归检查 34 项添加、默认模型、自动保存、复制、功能分配、原生设置、深浅色图标、代理与结果显示；语音测试通过本地协议服务验证音频解码、播放、取消和按模型切换音色，不代表各平台真实账户的可用性。
+协议测试覆盖所有 Chat Completions 预设，以及原生 JSON、流式终止与截断、图片输入、翻译语言映射、Replicate 任务处理、模型发现和错误脱敏。桌面回归检查 35 项添加、默认模型、自动保存、复制、功能分配、原生设置、深浅色图标、代理与结果显示。语音测试通过本地协议服务验证音频解码、播放、取消和按模型切换音色，实际账户可用性需以服务商为准。
 
 测试使用隔离配置与本地 HTTP 服务，不代表拥有或逐一验收了所有供应商的付费账户。[桌面验证记录](provider-parity-verification.json)

@@ -41,11 +41,12 @@ Markiere Text im Browser, PDF-Reader oder Editor. ReadFinch zeigt eine kleine We
 | Was du vorhast | Wie ReadFinch hilft |
 | --- | --- |
 | **Lesen und verstehen** | Lies Übersetzungen schon während der Ausgabe, schlage Aussprache und Beispiele nach und zerlege lange Sätze in verständliche Teile. |
+| **Rückfragen stellen** | Frage zu einer Übersetzung, einem Wörterbucheintrag oder dem Ergebnis eines Befehls nach. Verwende ein Bild mit einem geeigneten Modell oder vergleiche die Antworten zweier Anbieter nebeneinander. |
 | **Besser formulieren** | Sieh Änderungen im ursprünglichen Satz, verstehe die Begründungen und übernimm die überarbeitete Fassung in deinen Editor. |
 | **Nicht markierbaren Text lesen** | Erfasse einen Bildschirmausschnitt oder importiere ein Bild, um Text zu erkennen. Übersetze ihn anschließend, schlage Wörter nach oder führe einen eigenen KI-Befehl aus. |
 | **Beim Lesen zuhören** | Lass dir markierten Text, Übersetzungen und Beispiele mit Offline-Systemstimmen oder Online-Sprachausgabe vorlesen. Wähle und teste Stimmen je Sprache; die Wiedergabeeinstellungen hängen vom Sprachdienst ab. |
 | **Eigene KI-Befehle erstellen** | Lege Anbieter, Prompts, Symbol, Tastenkürzel und typisierte Ausgabefelder fest. Gestalte Ergebniskarten mit HTML + Liquid und ordne die Felder einem lokalen Notizbuch zu. |
-| **Wichtiges behalten** | Speichere ein Ergebnis oder übernimm einen Wortschatzvorschlag. Durchsuche lokale Notizbücher und sieh den ursprünglichen Text zusammen mit der gespeicherten Antwort wieder. |
+| **Wichtiges behalten** | Bearbeite eine Notiz vor dem Speichern oder übernimm einen Wortschatzvorschlag. Ist das Wort schon in diesem Notizbuch, kannst du die vorhandene Notiz öffnen, ohne ein Duplikat anzulegen. |
 
 <details>
 <summary><strong>Befehle und Notizbücher entdecken</strong></summary>
@@ -79,6 +80,8 @@ Für Übersetzungen und Erklärungen stehen acht voreingestellte Zielsprachen zu
 **English · 简体中文 · 繁體中文 · 日本語 · 한국어 · Français · Deutsch · Español**
 
 Die **Oberfläche unterstützt Englisch und vereinfachtes Chinesisch** und folgt standardmäßig der Systemsprache. Oberflächen- und Ausgabesprache lassen sich getrennt einstellen. Übersetzungsqualität und Sprachabdeckung hängen vom gewählten Anbieter und Modell ab.
+
+Wenn die Ausgangssprache der Zielsprache entspricht, übersetzt ReadFinch in die unter „Allgemein“ gewählte zweite Sprache. Du kannst den automatischen Wechsel ausschalten.
 
 <a id="get-started"></a>
 
@@ -115,6 +118,7 @@ Die automatische Update-Suche ist standardmäßig aktiviert und lässt sich unte
 | Bildschirmtext per OCR erfassen | `Alt + Shift + S` | `Option + Shift + S` |
 | Text aus der Zwischenablage lesen | `Ctrl + Shift + V` | `Command + Shift + V` |
 | Eingegebenen Text übersetzen | `Alt + A` | `Option + A` |
+| Letztes Ergebnis erneut öffnen | `Alt + Shift + A` | `Option + Shift + A` |
 
 Tastenkürzel lassen sich auf einer eigenen Einstellungsseite ändern. Einstellungen werden automatisch gespeichert. Das Design folgt dem System oder deiner Wahl zwischen Hell und Dunkel. Der Start bei der Anmeldung ist standardmäßig aus und lässt sich im Tray-Menü ändern.
 
@@ -133,6 +137,10 @@ Die automatische Auswahl setzt voraus, dass die aktive App ihren markierten Text
 **Auf deinem Gerät.** Notizbuchinhalte bleiben auf deinem Gerät. Die integrierte OCR verarbeitet Bilder lokal, und Offline-Systemstimmen benötigen keinen Online-Sprachdienst.
 
 **Anfragen gehen an den gewählten Anbieter.** Übersetzungen und KI-Befehle senden den für die Anfrage nötigen Text; Online-Sprachausgabe sendet den vorzulesenden Text. Online-OCR überträgt den Bildschirmausschnitt oder das importierte Bild an den gewählten Vision-Anbieter. Konten, Verfügbarkeit und Nutzungsgebühren verwaltet der jeweilige Dienst.
+
+**Rückfragen.** Bei jeder Rückfrage erhält der gewählte Anbieter den Ausgangstext, das Ergebnis, bis zu sechs der letzten Fragen und Antworten in Textform sowie die aktuell angehängten Bilder. Das gilt auch nach einem Anbieterwechsel. Beim Schließen des Ergebnisfensters löscht ReadFinch den Gesprächsverlauf in der App.
+
+**Letztes Ergebnis.** Öffne das letzte erfolgreiche Ergebnis ohne erneute Anfrage. ReadFinch hält ein Ergebnis im Arbeitsspeicher, bis du den Cache leerst oder die App beendest. Bei OCR wird nur der Text wiederhergestellt.
 
 **Einstellungen lassen sich mitnehmen.** Importiere und exportiere Dateien oder synchronisiere die Konfiguration manuell per WebDAV. Anbieter, Befehle, Tastenkürzel und Feldzuordnungen der Notizbücher werden gemeinsam übertragen. API-Schlüssel und eigene Header bleiben gerätespezifisch und müssen auf einem anderen Gerät separat eingerichtet werden. Notizbuchinhalte gehören nicht zur Konfigurationssynchronisierung.
 

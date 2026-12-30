@@ -288,8 +288,22 @@ try {
   checks.push(
     "Regeneration uses the new UI schema and the selected Japanese target for definitions and translations.",
   );
-  await btn(panel, "保存到本地笔记库").click();
   await btn(panel, "在笔记库中查看").waitFor();
+  assert.equal(await btn(panel, "保存到本地笔记库").count(), 0);
+  const refreshed = await api("notesList", {
+    search: "",
+    notebook: "",
+    offset: 0,
+  });
+  assert.equal(refreshed.total, 1);
+  assert.equal(refreshed.notes[0].id, note.id);
+  assert.equal(
+    (await api("noteGet", { id: note.id })).targetLanguage,
+    "English",
+  );
+  checks.push(
+    "A new definition in another language links to the existing word and preserves its original result.",
+  );
   const after = await api("snapshot");
   assert.equal(
     after.config.actions.find((a) => a.id === "my-command").system,
