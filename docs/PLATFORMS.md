@@ -20,7 +20,9 @@ Windows 单物理屏已验证 125% 下的选区与 OCR，并在 100% 和 150% �
 
 2026-11-04 在 macOS 15.8.1 / Intel x64 / 2× Retina 桌面完成了本机验证，见 [Mac 验证记录](macos-verification.json)。多显示器、负坐标屏幕、不同 DPI 混合布局仍需人工检查，不能用单显示器测试推断这些场景。
 
-`test:macos` 使用独立 Cocoa 样例窗口验证真实 AX 选区、浮标焦点、密码框排除和 Option+T；`test:credentials` 验证明文保存、显示已存密钥及真实重启，追加 `-- --packaged` 可测试 Mac 打包产物。
+`test:macos` 使用独立 Cocoa 样例窗口验证真实 AX 选区、浮标焦点、密码框排除和当前默认的 Option+D。上表中的 Option+T 是旧版实机记录。自动构建会检查样例能否编译，实际跨应用按键仍需在授予辅助功能权限的 Mac 上验证。
+
+`test:credentials` 验证明文保存、显示已存密钥及真实重启，追加 `-- --packaged` 可测试 Mac 打包产物。
 
 工具栏按选区所在显示器的工作区定位。指针右侧或下方放不下时，会分别向左或向上展开。重复上报同一选区时沿用已显示的窗口。选中另一处相同单词时会重新定位。可参阅 [STranslate 的跨屏定位实现](https://github.com/STranslate/STranslate/blob/8925ba829d1749fc90da1b8ec0cc8efbde77a5f9/src/STranslate/Views/MouseSelectionIconWindow.xaml.cs#L55-L102) 和 [GoldenDict 的取词窗口实现](https://github.com/goldendict/goldendict/blob/b4f3fcdc4861975ec49ae2bb894f907c072fc8f6/scanpopup.cc)。
 

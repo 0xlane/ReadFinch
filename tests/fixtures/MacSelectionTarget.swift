@@ -112,8 +112,9 @@ window.initialFirstResponder = textView
       down?.post(tap: .cghidEventTap); up?.post(tap: .cghidEventTap)
     case "secure": window.makeFirstResponder(password); password.selectText(nil)
     case "shortcut":
-      let down = CGEvent(keyboardEventSource: nil, virtualKey: 17, keyDown: true)
-      let up = CGEvent(keyboardEventSource: nil, virtualKey: 17, keyDown: false)
+      let key = CGKeyCode(kVK_ANSI_D)
+      let down = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: true)
+      let up = CGEvent(keyboardEventSource: nil, virtualKey: key, keyDown: false)
       down?.flags = .maskAlternate; up?.flags = .maskAlternate
       down?.post(tap: .cghidEventTap); up?.post(tap: .cghidEventTap)
     default: break

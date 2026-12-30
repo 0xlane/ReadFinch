@@ -90,8 +90,14 @@ try {
   state.config.noteSuggestion.enabled = false;
   for (const key of Object.keys(state.config.shortcuts))
     state.config.shortcuts[key] = "";
-  state.config.actions.forEach((a) => (a.shortcut = ""));
-  state.config.actions.find((a) => a.id === "translate").shortcut = "Alt+T";
+  const translation = state.config.actions.find((a) => a.id === "translate");
+  assert.equal(
+    translation?.shortcut,
+    "Alt+D",
+    "macOS default for selection translation",
+  );
+  for (const action of state.config.actions)
+    if (action !== translation) action.shortcut = "";
   Object.assign(state.config.providers[0], {
     endpoint: `http://127.0.0.1:${server.address().port}/v1`,
     requiresKey: false,
@@ -455,7 +461,7 @@ try {
   } else {
     const before = requests.length;
     await command("shortcut");
-    await until(() => requests.length > before, "real Option+T key event");
+    await until(() => requests.length > before, "real Option+D key event");
     await panel
       .getByRole("button", { name: "复制结果", exact: true })
       .waitFor();
@@ -464,7 +470,7 @@ try {
       /A fresh selection for the shortcut/,
     );
     check(
-      "真实 Option+T 全局快捷键刷新原生选区并完成翻译（未注入测试选区或快捷键回调）",
+      "真实 Option+D 全局快捷键刷新原生选区并完成翻译（未注入测试选区或快捷键回调）",
     );
   }
   await panel.evaluate(() =>

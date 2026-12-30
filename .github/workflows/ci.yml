@@ -29,6 +29,11 @@ jobs:
       - name: Verify native macOS panel loading and shutdown
         if: runner.os == 'macOS'
         run: node .github/scripts/retry-network.mjs node scripts/macos-panel-smoke.mjs
+      - name: Check the Cocoa selection fixture and exercise panel shortcuts on macOS
+        if: runner.os == 'macOS'
+        run: |
+          swiftc -typecheck tests/fixtures/MacSelectionTarget.swift
+          node --import tsx scripts/panel-keys-smoke.mjs
       - name: Exercise the macOS selection toolbar
         if: runner.os == 'macOS'
         run: node scripts/toolbar-smoke.mjs --verify-only
