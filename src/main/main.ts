@@ -108,7 +108,11 @@ import {
   toolbarWindowLayout,
   toolbarSurfaces,
 } from "../core/toolbar-placement";
-import { basicLanguage, detectLanguage } from "../core/language";
+import {
+  basicLanguage,
+  detectLanguage,
+  detectLanguageWithSource,
+} from "../core/language";
 import { jsonContract } from "../shared/action-output";
 import { canReplaceWith, validateActionResult } from "../shared/result-text";
 import { promptVariables } from "../shared/config";
@@ -2588,17 +2592,19 @@ async function handle(
               ].join("\n"),
             ))
         ) {
-          const code = await detectLanguage(
+          const { code, source } = await detectLanguageWithSource(
             cfg,
             input.text,
             signal,
             credentials,
             cachedComplete,
+            () => emit({ languageDetection: "pending" }),
           );
-          if (code !== "und") {
-            sourceLanguage = code;
-            emit({ detectedLanguage: code });
-          }
+          if (code !== "und") sourceLanguage = code;
+          emit({
+            languageDetection: source,
+            detectedLanguage: code === "und" ? undefined : code,
+          });
         }
         signal.throwIfAborted();
         const { key, headers } = await credentials(provider);

@@ -108,6 +108,7 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     context: string;
     sourceLanguage: string;
     detectedLanguage?: string;
+    languageDetection?: EventMap["job"]["languageDetection"];
     targetLanguage: string;
     providerId: string;
   } | null>(null);
@@ -365,10 +366,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
       }),
       window.readfinch.on("job", (event) => {
         if (event.id !== currentJob.current) return;
-        const { detectedLanguage } = event;
-        if (detectedLanguage)
+        const { languageDetection, detectedLanguage } = event;
+        if (languageDetection)
           setSubmitted(
-            (current) => current && { ...current, detectedLanguage },
+            (current) =>
+              current && { ...current, languageDetection, detectedLanguage },
           );
         if (event.kind === "text" && event.thinking)
           setThinking(event.thinking);
@@ -819,10 +821,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
     }
   }
   const working = !!activeAction && kind === "text";
-  const detectedLanguage =
+  const autoSource =
     working && sourceLanguage === "auto" && submitted?.text === text
-      ? submitted.detectedLanguage
+      ? submitted
       : undefined;
+  const detectedLanguage = autoSource?.detectedLanguage;
+  const detectingLanguage =
+    working && running && submitted?.languageDetection === "pending";
   const inactive = working && !currentCommand?.enabled;
   const unavailableProvider = !inactive && !!selectedProviderId && !provider;
   const blocked = inactive || unavailableProvider;
@@ -1641,6 +1646,11 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
                   </label>
                 </div>
               )}
+              {autoSource?.languageDetection === "fallback" && (
+                <p className="microcopy" role="status">
+                  {t("模型未能确定源语言，已改用本地检测。")}
+                </p>
+              )}
               {working && phase !== "setup" && hasEdits && (
                 <div className="source-changes">
                   <span role="status">
@@ -1744,8 +1754,13 @@ export function InteractionPanel({ snapshot }: { snapshot: Snapshot }) {
               ref={resultArea}
               aria-label={t("处理结果")}
             >
-              {thinking && <Thinking value={thinking} />}
+              {detectingLanguage ? (
+                <Thinking value={{ status: "detecting", text: "" }} />
+              ) : (
+                thinking && <Thinking value={thinking} />
+              )}
               {running &&
+                !detectingLanguage &&
                 !thinking &&
                 !result &&
                 !(

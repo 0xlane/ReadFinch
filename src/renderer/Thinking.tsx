@@ -88,20 +88,25 @@ export function finishThinking(
 }
 
 const labels = {
+  detecting: "正在检测源语言",
   thinking: "思考中",
   complete: "思考完成",
   cancelled: "思考已停止",
   interrupted: "思考中断",
 };
 
-export function Thinking({ value }: { value: ThinkingState }) {
+export function Thinking({
+  value,
+}: {
+  value: ThinkingState | { status: "detecting"; text: "" };
+}) {
   const [open, setOpen] = useState(false);
   const content = useRef<HTMLDivElement>(null);
   const autoScroll = useRef(true);
   const lastTop = useRef(0);
   const contentId = useId();
   const text = value.text.trim();
-  const active = value.status === "thinking";
+  const active = value.status === "thinking" || value.status === "detecting";
   useEffect(() => {
     if (open) autoScroll.current = true;
   }, [open]);

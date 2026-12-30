@@ -104,7 +104,7 @@ export function basicLanguage(text: string): string {
   return francLanguage(sample);
 }
 
-export async function detectLanguage(
+export async function detectLanguageWithSource(
   config: Config,
   text: string,
   signal: AbortSignal,
@@ -112,15 +112,19 @@ export async function detectLanguage(
     provider: TextProfile,
   ) => Promise<{ key?: string; headers?: Record<string, string> }>,
   run: typeof complete = complete,
-): Promise<string> {
+  onModelStart?: () => void,
+): Promise<{ code: string; source: "local" | "model" | "fallback" }> {
+  signal.throwIfAborted();
   const detection = config.languageDetection;
   const sample = text.trim().slice(0, 500);
   // Short selections rarely give a detector enough context; keep them local.
-  if (sample.length >= 10 && detection.mode === "llm") {
+  const useModel = sample.length >= 10 && detection.mode === "llm";
+  if (useModel) {
     const provider = config.providers.find(
       (p) => p.enabled && p.id === detection.providerId,
     );
     if (provider) {
+      onModelStart?.();
       try {
         const { key, headers } = await credentials(provider);
         signal.throwIfAborted();
@@ -143,13 +147,20 @@ export async function detectLanguage(
           signal,
           () => {},
         );
+        signal.throwIfAborted();
         const code = modelLanguage(reply);
-        if (code !== "und") return code;
+        if (code !== "und") return { code, source: "model" };
       } catch {
         signal.throwIfAborted();
       }
     }
   }
   signal.throwIfAborted();
-  return basicLanguage(text);
+  return { code: basicLanguage(text), source: useModel ? "fallback" : "local" };
+}
+
+export async function detectLanguage(
+  ...args: Parameters<typeof detectLanguageWithSource>
+): Promise<string> {
+  return (await detectLanguageWithSource(...args)).code;
 }

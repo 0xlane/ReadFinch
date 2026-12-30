@@ -30,6 +30,7 @@ export type JobEvent = {
   progress?: number;
   confidence?: number;
   detectedLanguage?: string;
+  languageDetection?: "pending" | "local" | "model" | "fallback";
 };
 export type ShortcutError = { id: string; key: string; message: string };
 export type ConfigRecovery = {

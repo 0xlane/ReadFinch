@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { basicLanguage, detectLanguage } from "../src/core/language";
+import {
+  basicLanguage,
+  detectLanguage,
+  detectLanguageWithSource,
+} from "../src/core/language";
 import { defaultConfig } from "../src/shared/config";
 
 test("single-script lookups can select a local voice below the trigram length threshold", async () => {
@@ -151,4 +155,72 @@ test("a single model tag can be quoted, fenced or returned in a code object", as
   ];
   for (const reply of invalid) assert.equal(await detect(reply), "zh", reply);
   assert.equal(calls, valid.length + invalid.length);
+});
+
+test("local classification, successful model detection and fallback are distinguishable", async () => {
+  const config = defaultConfig();
+  const phrase = "请帮我看一下这个词是什么意思。";
+  let starts = 0;
+  const classify = (
+    sample: string,
+    reply = "en-US",
+    credentials = async () => ({}),
+  ) =>
+    detectLanguageWithSource(
+      config,
+      sample,
+      new AbortController().signal,
+      credentials,
+      async () => reply,
+      () => starts++,
+    );
+  assert.deepEqual(await classify(phrase), { code: "zh", source: "local" });
+  config.languageDetection = {
+    mode: "llm",
+    providerId: config.defaults.textProfileId,
+  };
+  assert.deepEqual(await classify("안녕"), { code: "ko", source: "local" });
+  assert.equal(starts, 0);
+  assert.deepEqual(await classify(phrase), { code: "en-US", source: "model" });
+  assert.deepEqual(await classify(phrase, "und"), {
+    code: "zh",
+    source: "fallback",
+  });
+  assert.deepEqual(await classify(phrase, "{"), {
+    code: "zh",
+    source: "fallback",
+  });
+  assert.deepEqual(
+    await classify(phrase, "en", async () => {
+      throw Error("unavailable");
+    }),
+    { code: "zh", source: "fallback" },
+  );
+  assert.equal(starts, 4);
+});
+
+test("cancelling language detection never reports a late result or a fallback", async () => {
+  const config = defaultConfig();
+  config.languageDetection = {
+    mode: "llm",
+    providerId: config.defaults.textProfileId,
+  };
+  const abort = new AbortController();
+  let calls = 0;
+  const detect = () =>
+    detectLanguageWithSource(
+      config,
+      "请帮忙检查一下这个词。",
+      abort.signal,
+      async () => ({}),
+      async () => {
+        calls++;
+        abort.abort();
+        return "de";
+      },
+      () => calls++,
+    );
+  await assert.rejects(detect, { name: "AbortError" });
+  await assert.rejects(detect, { name: "AbortError" });
+  assert.equal(calls, 2);
 });

@@ -455,6 +455,8 @@
   "{0} 上下文": "{0} context",
   "仅在自定义部署需要更正识别结果时修改。": "Override the detected capability for a custom deployment.",
   "自动检测": "Auto-detect",
+  "正在检测源语言": "Detecting source language",
+  "模型未能确定源语言，已改用本地检测。": "Model detection failed. ReadFinch checked locally.",
   "选择原文的语言，或自动检测所选文字。": "Choose the original language or detect it from the selected text.",
   "译文、词典释义和写作建议使用此语言。": "Used for translations, dictionary definitions and writing feedback.",
   "解释语言": "Explanation language",
