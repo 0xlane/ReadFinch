@@ -1,6 +1,13 @@
 import test, { type TestContext } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises";
+import {
+  mkdtemp,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Secrets } from "../src/main/secrets";
@@ -89,4 +96,77 @@ test("legacy migration preserves unreadable originals and never resurrects a del
   assert.equal(calls, 2);
   assert.equal(await secrets.get("text:provider", scope), undefined);
   assert.equal(await secrets.get("text:unreadable", scope), "new-key");
+});
+
+test("invalid local credential files do not block startup, trigger legacy migration or get overwritten", async (t) => {
+  const dir = await fixture(t);
+  const file = path.join(dir, "credentials.json");
+  const legacy = path.join(dir, "credentials.enc.json");
+  await writeFile(
+    legacy,
+    JSON.stringify({ "text:provider": { scope, ciphertext: "fixture" } }),
+  );
+  let calls = 0;
+  const secrets = new Secrets(dir, async () => {
+    calls++;
+    return "old-fixture";
+  });
+  for (const broken of [
+    '{"unfinished":',
+    "null",
+    "[]",
+    "false",
+    '{"text:provider":null}',
+    '{"webdav":{"scope":"account","value":5}}',
+  ]) {
+    await writeFile(file, broken);
+    await secrets.init();
+    assert.equal(secrets.unavailable, "credentials.json");
+    assert.deepEqual(
+      secrets.ids(() => scope),
+      [],
+    );
+    await assert.rejects(secrets.get("text:provider", scope), /凭据/);
+    await assert.rejects(
+      secrets.set("text:provider", "new-fixture", scope),
+      /凭据/,
+    );
+    assert.equal(await readFile(file, "utf8"), broken);
+    assert.equal(calls, 0);
+  }
+  await rename(file, path.join(dir, "original.json"));
+  await secrets.init();
+  assert.equal(secrets.unavailable, "credentials.json");
+  assert.equal(calls, 0);
+  await assert.rejects(stat(file), { code: "ENOENT" });
+  await writeFile(
+    file,
+    JSON.stringify({ "text:provider": { scope, value: "restored" } }),
+  );
+  await secrets.init();
+  assert.equal(secrets.unavailable, undefined);
+  assert.equal(await secrets.get("text:provider", scope), "restored");
+  assert.equal(await secrets.get("text:provider", "another"), undefined);
+  await secrets.set("text:provider", "after-retry", scope);
+  assert.equal(await secrets.get("text:provider", scope), "after-retry");
+});
+
+test("a damaged legacy credential file stays intact and can be retried", async (t) => {
+  const dir = await fixture(t);
+  const file = path.join(dir, "credentials.enc.json");
+  await writeFile(file, '{"broken":');
+  const secrets = new Secrets(dir, async () => "fixture");
+  await secrets.init();
+  assert.equal(secrets.unavailable, "credentials.enc.json");
+  await assert.rejects(stat(path.join(dir, "credentials.json")), {
+    code: "ENOENT",
+  });
+  assert.equal(await readFile(file, "utf8"), '{"broken":');
+  await writeFile(
+    file,
+    JSON.stringify({ "text:provider": { scope, ciphertext: "repaired" } }),
+  );
+  await secrets.init();
+  assert.equal(secrets.unavailable, undefined);
+  assert.equal(await secrets.get("text:provider", scope), "fixture");
 });

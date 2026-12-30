@@ -28,6 +28,7 @@ import { BrandMark } from "./ui";
 import { useDesktop } from "./useDesktop";
 import { PermissionNotice } from "./PermissionNotice";
 import { ConfigRecoveryNotice } from "./ConfigRecoveryNotice";
+import { CredentialRecoveryNotice } from "./CredentialRecoveryNotice";
 import { dismissPanelSelect, panelSelectEvents } from "./panel-select";
 
 const navigation = [
@@ -230,6 +231,9 @@ function SettingsApp({
       <main className="settings-content" ref={content}>
         {snapshot.recovery && (
           <ConfigRecoveryNotice recovery={snapshot.recovery} />
+        )}
+        {snapshot.credentialIssue && (
+          <CredentialRecoveryNotice file={snapshot.credentialIssue} />
         )}
         <PermissionNotice snapshot={snapshot} tab={tab} />
         <Settings

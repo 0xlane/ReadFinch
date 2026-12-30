@@ -423,6 +423,7 @@ async function snapshot(): Promise<Snapshot> {
     config: runtimeConfig(),
     revision: store.revision,
     credentialIds,
+    credentialIssue: secrets.unavailable,
     ocrReady: await assetsReady(await assetDir()),
     platform:
       process.platform +
@@ -436,7 +437,9 @@ async function snapshot(): Promise<Snapshot> {
       lastSync,
       historyUnavailable: baseline.status === "unreadable",
       settingsUnavailable: syncFile.unavailable,
-      hasPassword: !!(await secrets.get("webdav", davScope(settings))),
+      hasPassword:
+        !secrets.unavailable &&
+        !!(await secrets.get("webdav", davScope(settings))),
     },
     recovery: store.recovery,
   };
@@ -2435,6 +2438,15 @@ async function handle(
       }
       return;
     }
+    case "retryCredentials":
+      if (win !== main) throw Error(t("仅设置窗口可重新读取本机凭据"));
+      if (secrets.unavailable) {
+        await loadCredentials();
+        await publishSnapshot();
+        if (secrets.unavailable)
+          throw Error(t("仍然无法读取凭据文件。请检查文件内容和访问权限。"));
+      }
+      return;
     case "retryShortcuts":
       if (win !== main) throw Error(t("仅设置窗口可重试注册快捷键"));
       registerShortcuts();
@@ -3154,7 +3166,17 @@ async function handle(
       return;
     }
     case "openData":
-      if (arg?.recovery && win === main && store.recovery) {
+      if (
+        arg?.recovery === "credentials" &&
+        win === main &&
+        secrets.unavailable
+      ) {
+        const file = path.join(dataDir, secrets.unavailable);
+        if (existsSync(file)) shell.showItemInFolder(file);
+        else await shell.openPath(dataDir);
+        return;
+      }
+      if (arg?.recovery === true && win === main && store.recovery) {
         const file = path.join(dataDir, store.recovery.originalFile);
         if (!existsSync(file)) throw Error(t("原配置文件已移动或删除。"));
         shell.showItemInFolder(file);
@@ -3191,6 +3213,17 @@ function prepareNotes() {
   }));
 }
 
+async function loadCredentials() {
+  await secrets.init();
+  if (secrets.unavailable) return;
+  for (const move of store.credentialMoves) {
+    if (move.from === move.to) continue;
+    const scope = move.endpoint.replace(/\/+$/, "");
+    const key = await secrets.get(move.from, scope);
+    if (key && !(await secrets.get(move.to, scope)))
+      await secrets.set(move.to, key, scope);
+  }
+}
 async function boot() {
   const atLogin = startsInTray(process.argv);
   const firstLaunch = !existsSync(store.file);
@@ -3214,14 +3247,7 @@ async function boot() {
   armToolbarResume();
   nativeTheme.themeSource = store.config.appearance.theme;
   nativeTheme.on("updated", applyTheme);
-  await secrets.init();
-  for (const move of store.credentialMoves) {
-    if (move.from === move.to) continue;
-    const scope = move.endpoint.replace(/\/+$/, "");
-    const key = await secrets.get(move.from, scope);
-    if (key && !(await secrets.get(move.to, scope)))
-      await secrets.set(move.to, key, scope);
-  }
+  await loadCredentials();
   settings = await syncFile.read(settings);
   Menu.setApplicationMenu(null);
   session.defaultSession.setPermissionRequestHandler(
@@ -3290,6 +3316,7 @@ async function boot() {
       !atLogin &&
       (firstLaunch ||
         store.recovery ||
+        secrets.unavailable ||
         process.argv.includes("--settings") ||
         !tray ||
         needsPermissions)

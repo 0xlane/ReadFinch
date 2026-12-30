@@ -22,3 +22,8 @@
 .config-recovery .icon-button {
   margin: -4px;
 }
+.credential-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+}

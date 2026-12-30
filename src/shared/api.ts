@@ -48,6 +48,7 @@ export type Snapshot = {
   revision: string;
   // "headers:<id>" denotes an authentication header, not arbitrary metadata.
   credentialIds: string[];
+  credentialIssue?: "credentials.json" | "credentials.enc.json";
   ocrReady: boolean;
   platform: string;
   nativeStatus: string;
@@ -203,6 +204,7 @@ export type CallMap = {
   cancelInputRead: { arg: { generation: number }; result: void };
   shortcutRecording: { arg: { id: string; active: boolean }; result: void };
   retryShortcuts: { arg: void; result: Snapshot };
+  retryCredentials: { arg: void; result: void };
   setTranslationPreference: {
     arg:
       | { sourceLanguage: string }
@@ -339,7 +341,7 @@ export type CallMap = {
       | { command: "returnToPanel"; sessionId: string };
     result: void;
   };
-  openData: { arg: void | { recovery: true }; result: void };
+  openData: { arg: void | { recovery: true | "credentials" }; result: void };
   openPermissionSettings: {
     arg: { permission: "accessibility" | "screen" };
     result: void;
