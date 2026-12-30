@@ -106,18 +106,49 @@ function languageSample(text: string, limit: number) {
     : prose.replace(/^[\s，。；：！？、）】》」』]+/u, "").trimEnd();
 }
 
+// A learner may type a foreign term directly in a question. Only override
+// script-based detection for short, recognizable frames around those terms.
+function questionLanguage(sample: string, quoted: boolean) {
+  const mixed =
+    sample.length <= 120 &&
+    /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u.test(
+      sample,
+    ) &&
+    !/[!?。！？]\s*\p{L}/u.test(sample);
+  if (
+    (quoted || mixed) &&
+    /^(?:(?:what|which|where|when|why|how) (?:do|does|did|is|are|can|should)|what['’]s|please (?:look up|translate|explain)|(?:can|could) you|is|are)\b/i.test(
+      sample,
+    ) &&
+    (sample.match(/[A-Za-z]/g)?.length ?? 0) * 2 >=
+      (sample.match(/\p{L}/gu)?.length ?? 0)
+  )
+    return "en";
+  if (!mixed) return;
+  const kana =
+    sample.match(
+      /[\p{Script=Hiragana}\p{Script=Katakana}][\p{Script=Hiragana}\p{Script=Katakana}ー]*/gu,
+    )?.length ?? 0;
+  const hangul = sample.match(/\p{Script=Hangul}+/gu)?.length ?? 0;
+  if (
+    kana + hangul > 0 &&
+    kana + hangul <= 2 &&
+    (sample.match(/\p{Script=Han}/gu)?.length ?? 0) >= 3 &&
+    /什[么麼]|怎[么麼样樣]|如何(?:用|[读讀]|表[达達])|[请請][問问]|的(?:意思|用法|[读讀]音|[区區][别別])/u.test(
+      sample,
+    )
+  )
+    return "zh";
+  if (kana === 1 && hangul >= 2 && /[요까다야니죠지][\s\p{P}]*$/u.test(sample))
+    return "ko";
+}
+
 export function basicLanguage(text: string): string {
   const cleaned = languageSample(text, 2000);
   if (!/\p{L}/u.test(cleaned)) return "und";
   const sample = surroundingText(cleaned);
-  // Short questions about a word give trigrams very little context.
-  if (
-    sample !== cleaned &&
-    /^(?:what(?:['’]s| (?:do|does|is|are))|how (?:do|does|is|can)|please (?:look up|translate|explain))\b/i.test(
-      sample,
-    )
-  )
-    return "en";
+  const question = questionLanguage(sample, sample !== cleaned);
+  if (question) return question;
   // A word selected for lookup is often shorter than franc's ten-letter threshold.
   if (/[\p{Script=Hiragana}\p{Script=Katakana}]/u.test(sample)) return "ja";
   if (/\p{Script=Hangul}/u.test(sample)) return "ko";

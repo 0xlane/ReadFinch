@@ -294,3 +294,37 @@ test("language samples preserve prose after an address and complete characters a
     assert.equal(samples.at(-1), "a".repeat(499));
   }
 });
+
+test("short questions can contain unquoted foreign words without changing direction", () => {
+  for (const [text, language] of [
+    ["What does こんにちは mean?", "en"],
+    ["How do I pronounce 한글?", "en"],
+    ["Where do you hear 안녕하세요?", "en"],
+    ["What is the difference between は and が?", "en"],
+    ["Please look up 日本語 in the dictionary.", "en"],
+    ["Is は really the right particle?", "en"],
+    ["How do I say 谢谢?", "en"],
+    ["我想知道ありがとう是什么意思。", "zh"],
+    ["韩语 안녕하세요 用中文怎么说？", "zh"],
+    ["韓文 안녕하세요 用中文怎麼說？", "zh"],
+    ["中文句子里出现 한글 会怎样？", "zh"],
+    ["你好和こんにちは的区别是什么？", "zh"],
+    ["请问ありがとう怎么读？", "zh"],
+    ["如何用日文表达こんにちは？", "zh"],
+    ["한국어로 ありがとう는 뭐예요?", "ko"],
+    ["한국어 と 한글", "ja"],
+    ["안녕하세요 は日本語で何と言いますか。", "ja"],
+    ["今日は本当にありがとう。", "ja"],
+    ["新幹線 の 時間 を 調べて", "ja"],
+    ["韓國語는 재미있어요", "ko"],
+    ["日本語 ありがとう", "ja"],
+    ["如何（いかが）", "ja"],
+    ["ご予定は如何ですか？", "ja"],
+    ["The Beatles の歌詞", "ja"],
+    [
+      "What does it mean? この記事の意味を日本語で詳しく説明してください。",
+      "ja",
+    ],
+  ])
+    assert.equal(basicLanguage(text), language, text);
+});
